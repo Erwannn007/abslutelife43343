@@ -1,0 +1,37 @@
+// Boucle à pas fixe pour la simulation, rendu à chaque frame.
+export class Loop {
+  constructor(step, maxSteps, update, render) {
+    this.step = step;
+    this.maxSteps = maxSteps;
+    this.update = update;
+    this.render = render;
+    this.acc = 0;
+    this.last = 0;
+    this.running = false;
+    this.tick = this.tick.bind(this);
+  }
+
+  start() {
+    if (this.running) return;
+    this.running = true;
+    this.last = performance.now() / 1000;
+    requestAnimationFrame(this.tick);
+  }
+
+  tick(now) {
+    if (!this.running) return;
+    const t = now / 1000;
+    const dt = Math.min(0.1, t - this.last);
+    this.last = t;
+    this.acc += dt;
+    let n = 0;
+    while (this.acc >= this.step && n < this.maxSteps) {
+      this.update(this.step);
+      this.acc -= this.step;
+      n++;
+    }
+    if (n >= this.maxSteps) this.acc = 0;
+    this.render(t);
+    requestAnimationFrame(this.tick);
+  }
+}
