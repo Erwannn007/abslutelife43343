@@ -6,7 +6,7 @@
 // Elle apparaît automatiquement dans la barre d'outils et le HUD.
 
 // Expérience totale pour atteindre chaque niveau.
-export const LEVEL_XP = [0, 40, 110, 230, 420];
+export const LEVEL_XP = [0, 60, 160, 320, 560];
 export const MAX_LEVEL = 5;
 
 // Gains de stats par niveau (index = niveau - 1).
