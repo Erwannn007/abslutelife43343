@@ -16,55 +16,78 @@ export function frameAt(meta, time) {
   return { index: i % meta.frames, done: false };
 }
 
-// Cuit les sprites à la demande (8 directions x images) et les garde en mémoire.
+// Rogne un buffer au plus près du dessin (beaucoup moins de mémoire).
+function cropped(buf) {
+  const { w, h, data } = buf;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (data[(y * w + x) * 4 + 3]) {
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+    }
+  }
+  if (x1 < 0) { x0 = y0 = 0; x1 = y1 = 0; }
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+  const c = document.createElement('canvas');
+  c.width = cw;
+  c.height = ch;
+  c.getContext('2d').putImageData(new ImageData(data, w, h), -x0, -y0);
+  return { img: c, ox: SPRITE.AX - x0, oy: SPRITE.AY - y0 };
+}
+
+// Cuit les sprites à la demande (niveau x animation x 8 directions x images) et les garde en mémoire.
 export class SpriteCache {
   constructor() {
     this.map = new Map();
     this.icons = new Map();
   }
 
-  get(type, anim, dir, frame, flash = false) {
-    const key = `${type.id}|${anim}|${dir}|${frame}|${flash ? 1 : 0}`;
-    let c = this.map.get(key);
-    if (c) return c;
+  get(type, level, anim, dir, frame, flash = false) {
+    const key = `${type.id}|${level}|${anim}|${dir}|${frame}|${flash ? 1 : 0}`;
+    let s = this.map.get(key);
+    if (s) return s;
     if (flash) {
-      c = silhouette(this.get(type, anim, dir, frame), '#ffffff');
+      const base = this.get(type, level, anim, dir, frame);
+      s = { img: silhouette(base.img, '#ffffff'), ox: base.ox, oy: base.oy };
     } else {
-      const M = MODELS[type.model], meta = M.anims[anim];
+      const M = MODELS[type.model], meta = M.anims[anim], L = M.looks[level - 1];
       const t = meta.once ? frame / Math.max(1, meta.frames - 1) : frame / meta.frames;
-      const buf = renderModel(M.parts(M.pose(anim, t)), {
-        w: SPRITE.W, h: SPRITE.H, ox: SPRITE.AX, oy: SPRITE.AY, facing: dirFacing(dir), scale: M.scale,
-      });
-      c = document.createElement('canvas');
-      c.width = buf.w;
-      c.height = buf.h;
-      c.getContext('2d').putImageData(new ImageData(buf.data, buf.w, buf.h), 0, 0);
+      s = cropped(renderModel(M.parts(M.pose(anim, t), L), {
+        w: SPRITE.W, h: SPRITE.H, ox: SPRITE.AX, oy: SPRITE.AY, facing: dirFacing(dir), scale: L.scale,
+      }));
     }
-    this.map.set(key, c);
-    return c;
+    this.map.set(key, s);
+    return s;
   }
 
   // Cuisson à l'avance, par petits morceaux pour ne pas figer l'écran.
-  prewarm(types) {
+  prewarm(types, levels = [1], anims = ['idle', 'walk', 'attack']) {
     const jobs = [];
     for (const type of types) {
-      for (const [anim, meta] of Object.entries(MODELS[type.model].anims)) {
-        for (let d = 0; d < 8; d++) for (let f = 0; f < meta.frames; f++) jobs.push([type, anim, d, f]);
+      for (const level of levels) {
+        for (const anim of anims) {
+          const meta = MODELS[type.model].anims[anim];
+          for (let d = 0; d < 8; d++) for (let f = 0; f < meta.frames; f++) jobs.push([type, level, anim, d, f]);
+        }
       }
     }
+    jobs.reverse();
     const step = () => {
-      const end = performance.now() + 8;
-      while (jobs.length && performance.now() < end) { const j = jobs.pop(); this.get(...j); }
+      const end = performance.now() + 6;
+      while (jobs.length && performance.now() < end) this.get(...jobs.pop());
       if (jobs.length) setTimeout(step, 0);
     };
     step();
   }
 
-  icon(type) {
-    let url = this.icons.get(type.id);
+  icon(type, level = 1) {
+    const key = `${type.id}|${level}`;
+    let url = this.icons.get(key);
     if (!url) {
-      url = cropToContent(this.get(type, 'idle', 2, 0)).toDataURL();
-      this.icons.set(type.id, url);
+      url = cropToContent(this.get(type, level, 'idle', 2, 0).img).toDataURL();
+      this.icons.set(key, url);
     }
     return url;
   }

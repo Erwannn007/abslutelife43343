@@ -20,6 +20,8 @@ import { fromIso } from '../render/iso.js';
 import { MainMenu } from '../ui/MainMenu.js';
 import { HUD } from '../ui/HUD.js';
 import { Toolbar } from '../ui/Toolbar.js';
+import { UnitCard } from '../ui/UnitCard.js';
+import { LEVEL_XP, MAX_LEVEL } from '../entities/unitTypes.js';
 
 // Chef d'orchestre : possède le monde, les unités, les systèmes et l'interface.
 export class Game {
@@ -41,6 +43,9 @@ export class Game {
     this.paused = false;
     this.speed = 1;
     this.time = 0;
+    this.spawnLevel = 1;   // niveau des soldats posés
+    this.selected = null;  // soldat suivi (fiche)
+    this.shakeAmt = 0;
     this.tools = buildTools();
     this.tool = this.tools[0];
     this.input = new Input(canvas, this);
@@ -51,18 +56,22 @@ export class Game {
     this.menu = new MainMenu(this);
     this.hud = new HUD(this);
     this.toolbar = new Toolbar(this);
+    this.card = new UnitCard(this);
     const onResize = () => this.renderer.resize();
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
     onResize();
     this.startPreview();
     this.sprites.prewarm(Object.values(UNIT_TYPES));
+    // les autres niveaux, plus tard et en douceur
+    setTimeout(() => this.sprites.prewarm(Object.values(UNIT_TYPES), [2, 3, 4, 5], ['idle', 'walk']), 4000);
     this.loop.start();
   }
 
   loadWorld(world) {
     this.world = world;
     this.units = [];
+    this.selected = null;
     this.effects.clear();
     this.renderer.setWorld(world);
     // limites de la caméra = boîte du losange du monde (en pixels iso)
@@ -96,9 +105,9 @@ export class Game {
 
   factionColor(id) { return (FACTIONS[id] && FACTIONS[id].color) || '#ffffff'; }
 
-  spawnUnit(typeId, x, y) {
+  spawnUnit(typeId, x, y, level = this.spawnLevel) {
     if (!this.world || !this.world.contains(x, y)) return null;
-    const u = new Unit(UNIT_TYPES[typeId], x, y);
+    const u = new Unit(UNIT_TYPES[typeId], x, y, level);
     this.units.push(u);
     this.bus.emit('spawn', u);
     return u;
@@ -112,8 +121,38 @@ export class Game {
     const fn = this.tool && this.tool[phase];
     if (!fn) return;
     const p = this.camera.screenToWorld(sx, sy);
-    fn.call(this.tool, this, fromIso(p.x, p.y));
+    fn.call(this.tool, this, fromIso(p.x, p.y), p);
   }
+
+  // Soldat vivant sous un point écran (pixels iso), le plus en avant d'abord.
+  unitAt(px, py) {
+    let best = null;
+    for (const u of this.units) {
+      if (!u.alive) continue;
+      const dx = px - u.sx, top = u.sy - u.z - 32;
+      if (Math.abs(dx) <= 9 && py >= top && py <= u.sy + 4 && (!best || u.x + u.y > best.x + best.y)) best = u;
+    }
+    return best;
+  }
+
+  select(u) {
+    this.selected = u;
+    this.card.show(u);
+  }
+
+  // Expérience : chaque dégât rapporte, tuer rapporte beaucoup. Montée de niveau automatique.
+  giveXp(u, amount) {
+    if (!u.alive || u.level >= MAX_LEVEL) return;
+    u.xp += amount;
+    while (u.level < MAX_LEVEL && u.xp >= LEVEL_XP[u.level]) {
+      u.setLevel(u.level + 1);
+      this.effects.levelUp(u.sx, u.sy);
+      this.effects.text(u.sx, u.sy - 46, `${u.title} !`, '#ffe07a', true);
+      this.bus.emit('levelup', u);
+    }
+  }
+
+  shake(n) { this.shakeAmt = Math.max(this.shakeAmt, n); }
 
   update(dt) {
     if (!this.world) return;
@@ -126,6 +165,7 @@ export class Game {
     for (const u of this.units) u.update(dt, this);
     this.physics.update(dt);
     this.effects.update(dt);
+    this.shakeAmt = Math.max(0, this.shakeAmt - dt * 30);
     this.units = this.units.filter((u) => !u.remove && !(!u.alive && u.deadTime > CONFIG.UNITS.corpseTime));
   }
 

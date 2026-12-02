@@ -5,9 +5,30 @@ export class Effects {
   constructor() {
     this.parts = [];
     this.texts = [];
+    this.rings = [];
+    this.ghosts = [];
   }
 
-  clear() { this.parts.length = 0; this.texts.length = 0; }
+  clear() { this.parts.length = 0; this.texts.length = 0; this.rings.length = 0; this.ghosts.length = 0; }
+
+  // Onde au sol (ellipse iso en pointillés qui s'étend et s'efface).
+  ring(x, y, r, color, life = 0.4) { this.rings.push({ x, y, r, color, life, max: life }); }
+
+  // Image rémanente d'un sprite (ruée du iaijutsu).
+  ghost(spr, x, y) { this.ghosts.push({ spr, x, y, life: 0.25, max: 0.25 }); }
+
+  // Montée de niveau : anneau doré + étincelles qui montent.
+  levelUp(x, y) {
+    this.ring(x, y, 26, '#ffe07a', 0.7);
+    this.ring(x, y, 16, '#fff6d8', 0.5);
+    for (let i = 0; i < 22; i++) {
+      const a = rand(0, Math.PI * 2), r = rand(4, 11);
+      this.parts.push({
+        x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.5, z: rand(0, 20), vx: 0, vy: 0, vz: rand(25, 55),
+        life: rand(0.6, 1.1), max: 1.1, color: pick(['#ffe07a', '#fff6d8', '#e0b23a', '#ffffff']), size: 1, stain: false, g: -10,
+      });
+    }
+  }
 
   blood(x, y, nx, ny, n = 8) {
     for (let i = 0; i < n; i++) {
@@ -52,7 +73,7 @@ export class Effects {
       const p = P[i];
       p.life -= dt;
       if (p.life <= 0) { P[i] = P[P.length - 1]; P.pop(); continue; }
-      if (p.z > 0 || p.vz > 0) {
+      if (p.z > 0 || p.vz > 0 || p.g < 0) {
         p.vz -= p.g * dt;
         p.z += p.vz * dt;
         p.x += p.vx * dt;
@@ -64,6 +85,8 @@ export class Effects {
         }
       }
     }
+    for (let i = this.rings.length - 1; i >= 0; i--) if ((this.rings[i].life -= dt) <= 0) this.rings.splice(i, 1);
+    for (let i = this.ghosts.length - 1; i >= 0; i--) if ((this.ghosts[i].life -= dt) <= 0) this.ghosts.splice(i, 1);
     const T = this.texts;
     for (let i = T.length - 1; i >= 0; i--) {
       const t = T[i];
@@ -74,6 +97,21 @@ export class Effects {
   }
 
   drawWorld(b) {
+    for (const gh of this.ghosts) {
+      b.globalAlpha = (gh.life / gh.max) * 0.45;
+      b.drawImage(gh.spr.img, Math.round(gh.x) - gh.spr.ox, Math.round(gh.y) - gh.spr.oy);
+    }
+    for (const r of this.rings) {
+      const k = 1 - r.life / r.max, rad = r.r * (0.25 + 0.75 * k);
+      b.globalAlpha = Math.min(1, (r.life / r.max) * 1.6);
+      b.fillStyle = r.color;
+      const n = Math.max(12, Math.round(rad * 1.2));
+      for (let i = 0; i < n; i++) {
+        if (i % 3 === 2) continue; // pointillés
+        const a = (i / n) * Math.PI * 2;
+        b.fillRect(Math.round(r.x + Math.cos(a) * rad), Math.round(r.y + Math.sin(a) * rad * 0.5), 1, 1);
+      }
+    }
     for (const p of this.parts) {
       b.globalAlpha = p.stain && p.z === 0 ? Math.min(1, p.life / 1.5) * 0.85 : Math.min(1, (p.life / p.max) * 2);
       b.fillStyle = p.color;

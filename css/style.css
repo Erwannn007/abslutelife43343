@@ -151,3 +151,36 @@ html, body {
   font-size: 8px;
 }
 .tool img { width: 44px; height: 44px; image-rendering: pixelated; }
+
+/* ---------- Bouton de niveau ---------- */
+.level-btn { justify-content: center; font-size: 10px; }
+.lvl-stars { color: var(--accent); font-size: 11px; letter-spacing: -1px; min-height: 30px; display: flex; align-items: center; }
+
+/* ---------- Fiche du soldat ---------- */
+.unit-card {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 58px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(300px, calc(100% - 20px));
+  padding: 10px 12px;
+  font-size: 10px;
+  pointer-events: auto;
+}
+.card-close {
+  position: absolute; top: 2px; right: 6px;
+  background: none; border: 0; color: var(--muted);
+  font: inherit; font-size: 18px; cursor: pointer;
+}
+.card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.card-img { width: 40px; height: 40px; image-rendering: pixelated; }
+.card-name { font-size: 14px; color: var(--accent); }
+.card-title { color: var(--text); margin-top: 2px; }
+.card-bar { display: grid; grid-template-columns: 24px 1fr 56px; align-items: center; gap: 6px; margin: 3px 0; }
+.card-bar span { text-align: right; color: var(--muted); }
+.bar { height: 6px; background: #120e16; border: 2px solid var(--edge); }
+.bar-fill { height: 100%; width: 0; }
+.bar-fill.hp { background: #d0403a; }
+.bar-fill.xp { background: #f0c64a; }
+.card-info { color: var(--muted); margin-top: 6px; }
+.card-moves { color: #bfe3ff; margin-top: 4px; }

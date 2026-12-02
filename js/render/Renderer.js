@@ -3,7 +3,7 @@ import { Terrain } from './Terrain.js';
 import { Grass } from './Grass.js';
 import { Wind } from './Wind.js';
 import { makeBuffer } from './raster.js';
-import { SPRITE, HEAD_HEIGHT } from './sprites/SpriteCache.js';
+import { HEAD_HEIGHT } from './sprites/SpriteCache.js';
 
 // Rendu pixel art : la scène est dessinée en pixels de jeu dans un petit tampon
 // (projection iso), puis agrandie d'un bloc à l'écran sans lissage.
@@ -45,7 +45,8 @@ export class Renderer {
     if (this.buf.width !== bw || this.buf.height !== bh) { this.buf.width = bw; this.buf.height = bh; }
     const b = this.b;
     b.imageSmoothingEnabled = false;
-    const left = cam.x - W / (2 * z), top = cam.y - H / (2 * z);
+    const sh = game.shakeAmt || 0;
+    const left = cam.x - W / (2 * z) + (Math.random() - 0.5) * sh, top = cam.y - H / (2 * z) + (Math.random() - 0.5) * sh;
     const ix = Math.floor(left), iy = Math.floor(top);
 
     b.setTransform(1, 0, 0, 1, 0, 0);
@@ -78,6 +79,8 @@ export class Renderer {
     dead.sort((a, c) => a.x + a.y - (c.x + c.y));
 
     for (const u of dead) this.drawUnit(b, game, u);
+    const sel = game.selected;
+    if (sel && sel.alive) this.drawSelection(b, sel, t);
     for (const u of live) b.drawImage(this.shadow, Math.round((u.x - u.y) * 16) - 8, Math.round((u.x + u.y) * 8) - 3);
 
     const tufts = bw * bh < CONFIG.GRASS.maxPixels;
@@ -95,21 +98,42 @@ export class Renderer {
   }
 
   drawUnit(b, game, u) {
-    const spr = game.sprites.get(u.type, u.anim, u.dir, u.frame, u.flash > 0);
+    const spr = game.sprites.get(u.type, u.level, u.anim, u.dir, u.frame, u.flash > 0);
     let alpha = 1;
     if (!u.alive) {
       const left = CONFIG.UNITS.corpseTime - u.deadTime;
       if (left < 3) alpha = Math.max(0, left / 3);
     }
     b.globalAlpha = alpha;
-    b.drawImage(spr, Math.round((u.x - u.y) * 16) - SPRITE.AX, Math.round((u.x + u.y) * 8 - u.z) - SPRITE.AY);
+    b.drawImage(spr.img, Math.round((u.x - u.y) * 16) - spr.ox, Math.round((u.x + u.y) * 8 - u.z) - spr.oy);
     b.globalAlpha = 1;
   }
 
+  // Anneau doré pulsé sous le soldat sélectionné.
+  drawSelection(b, u, t) {
+    const cx = Math.round(u.sx), cy = Math.round(u.sy), r = 9 + Math.sin(t * 6) * 0.8;
+    b.fillStyle = '#ffe07a';
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      b.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r * 0.5), 1, 1);
+    }
+  }
+
   drawBars(b, game) {
+    const zoomedOut = this.camera.zoom < Math.min(this.camera.vw, this.camera.vh) / 420;
     for (const u of this.live) {
+      const x = Math.round((u.x - u.y) * 16) - 7, y = Math.round((u.x + u.y) * 8 - u.z) - HEAD_HEIGHT - 6 - (u.level - 1);
+      // étoiles de niveau (1 à 5), toujours visibles
+      if (!zoomedOut || u === game.selected) {
+        const n = u.level, x0 = Math.round((u.x - u.y) * 16) - Math.round(n * 2.5) + 1;
+        for (let i = 0; i < n; i++) {
+          b.fillStyle = '#2a1c08';
+          b.fillRect(x0 + i * 5 - 1, y - 6, 4, 4);
+          b.fillStyle = n === 5 ? '#fff6d8' : '#ffd54a';
+          b.fillRect(x0 + i * 5, y - 5, 2, 2);
+        }
+      }
       if (u.hp >= u.maxHp) continue;
-      const x = Math.round((u.x - u.y) * 16) - 7, y = Math.round((u.x + u.y) * 8 - u.z) - HEAD_HEIGHT - 6;
       const wpx = Math.max(1, Math.round((u.hp / u.maxHp) * 14));
       b.fillStyle = '#14101c';
       b.fillRect(x - 1, y - 1, 16, 4);

@@ -1,20 +1,36 @@
 import { el } from './dom.js';
+import { MAX_LEVEL } from '../entities/unitTypes.js';
 
-// Barre d'outils du bas (générée depuis la liste des outils).
+// Barre d'outils du bas (générée depuis la liste des outils)
+// + bouton de niveau des soldats posés (NIV 1 → 5).
 export class Toolbar {
   constructor(game) {
     this.game = game;
+    this.imgs = [];
     this.buttons = game.tools.map((tool) => {
-      const b = el('button', { class: 'px-btn tool', onclick: () => this.select(tool) }, [
-        el('img', { src: tool.icon(game), alt: tool.label }),
-        el('span', { text: tool.label }),
-      ]);
+      const img = el('img', { src: tool.icon(game), alt: tool.label });
+      this.imgs.push([tool, img]);
+      const b = el('button', { class: 'px-btn tool', onclick: () => this.select(tool) }, [img, el('span', { text: tool.label })]);
       b.dataset.tool = tool.id;
       return b;
     });
-    this.root = el('div', { class: 'toolbar hidden' }, this.buttons);
+    this.levelBtn = el('button', { class: 'px-btn tool level-btn', onclick: () => this.cycleLevel() });
+    this.root = el('div', { class: 'toolbar hidden' }, [...this.buttons, this.levelBtn]);
     game.ui.append(this.root);
     this.select(game.tool);
+    this.renderLevel();
+  }
+
+  cycleLevel() {
+    this.game.spawnLevel = (this.game.spawnLevel % MAX_LEVEL) + 1;
+    this.renderLevel();
+    // les icônes des soldats montrent l'équipement du niveau choisi
+    for (const [tool, img] of this.imgs) if (tool.type) img.src = tool.icon(this.game);
+  }
+
+  renderLevel() {
+    const n = this.game.spawnLevel;
+    this.levelBtn.innerHTML = `<span class="lvl-stars">${'★'.repeat(n)}</span><span>Niv ${n}</span>`;
   }
 
   select(tool) {
