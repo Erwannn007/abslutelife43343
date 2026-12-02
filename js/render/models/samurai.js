@@ -126,7 +126,7 @@ function parts(P) {
   const hr = 3.1, head = U([0, 0.5, 18.2 + hr * 1.25]);
   parts.push({
     a: head, r1: hr - 0.1, ramp: C.SKIN, group: 4,
-    tex: (p) => (heightOn(p) < -0.25 ? C.LACQ[Math.min(2, p.shade)] : p.shade), // menpo (masque)
+    tex: (p) => (heightOn(p) < -0.55 ? C.LACQ[Math.min(2, p.shade)] : p.shade), // menpo (masque)
   });
   for (const side of [-1, 1]) parts.push({ a: add(head, rotZ([side * hr * 0.36, hr * 0.85, 0.15], P.twist)), r1: 0.55, ramp: C.EYE, group: 5 });
   // shikoro : protège-nuque évasé, ouvert devant
@@ -139,7 +139,7 @@ function parts(P) {
     a: add(head, [0, -0.2, 0.8]), r1: hr + 0.2, ramp: C.BLACK, group: 10,
     tex: (p) => {
       const hs = heightOn(p);
-      if (front(p, 0.05) && hs < 0.32) return null; // ouverture du visage
+      if (front(p, -0.05) && hs < 0.45) return null; // ouverture du visage
       if (hs > 0.2 && Math.abs(((p.ex / p.r) * 3 + 20) % 1 - 0.5) < 0.1) return Math.min(3, p.shade + 1); // côtes du bol
       return p.shade;
     },
