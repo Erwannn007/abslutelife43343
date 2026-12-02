@@ -28,6 +28,16 @@ export class Effects {
     }
   }
 
+  // Nuage de fumée (pas de l'ombre).
+  smoke(x, y) {
+    for (let i = 0; i < 16; i++) {
+      this.parts.push({
+        x: x + rand(-6, 6), y: y + rand(-3, 3), z: rand(0, 22), vx: rand(-12, 12), vy: rand(-4, 4), vz: rand(4, 18),
+        life: rand(0.4, 0.8), max: 0.8, color: pick(['#2a2438', '#45405a', '#6a6480', '#1a1424']), size: 2, stain: false, g: -6,
+      });
+    }
+  }
+
   // Braise d'aura (fureur, rage).
   ember(x, y, color) {
     this.parts.push({

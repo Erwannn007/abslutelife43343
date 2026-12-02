@@ -53,12 +53,13 @@ export class AISystem {
       const name = moves[i], m = MOVES[name];
       if (!m.cd || !u.moveReady(name)) continue;
       if (m.self) {
-        const heal = m.hits[0].heal;
-        if (heal && (u.hp / u.maxHp < 0.6 || this.alliesHurt(u, heal.r))) return name;
-        if (m.hits[0].buff && dist < 3) return name;
+        const h = m.hits[0];
+        if (h.fear) { if (this.enemiesNear(u, h.fear.r) >= 2 || (u.hp / u.maxHp < 0.6 && dist < 2)) return name; continue; }
+        if (h.buff && dist < 3) return name;
+        if (h.heal && (u.hp / u.maxHp < 0.6 || this.alliesHurt(u, h.heal.r))) return name;
         continue;
       }
-      if (m.reach) { if (dist <= m.reach && dist > range * 0.6) return name; continue; }
+      if (m.reach) { if (dist <= m.reach && dist > Math.max(range * 0.6, m.minDist || 0)) return name; continue; }
       if (dist > range) continue;
       const aoe = m.hits[0].aoe;
       if (!aoe || this.enemiesNear(u, aoe) >= (m.needNear || 1)) return name;
@@ -80,7 +81,21 @@ export class AISystem {
       if (!u.alive || u.z > 0) continue;
       u.cooldown -= dt;
       u.retarget -= dt;
-      if (u.state === 'attack' || u.state === 'hurt') { u.vx = u.vy = 0; continue; }
+      if (u.state === 'attack' || u.state === 'hurt' || u.state === 'cheer') { u.vx = u.vy = 0; continue; }
+      // terrifié (rugissement) : il fuit celui qui lui a fait peur
+      if (u.feared > 0 && u.fearFrom && u.fearFrom.alive) {
+        const dx = u.x - u.fearFrom.x, dy = u.y - u.fearFrom.y, d = Math.hypot(dx, dy) || 1;
+        u.vx = (dx / d) * u.stats.speed * 1.15;
+        u.vy = (dy / d) * u.stats.speed * 1.15;
+        u.face(dx, dy);
+        u.setState('walk');
+        continue;
+      }
+      // célèbre sa victime s'il n'a plus d'ennemi au contact
+      if (u.cheer > 0 && !u.fleeing) {
+        if (this.enemiesNear(u, 2.2) === 0 && Math.random() < 0.65) { u.startCheer(); continue; }
+        u.cheer = 0;
+      }
       const T = u.temper, speed = u.stats.speed * u.speedMul, hpr = u.hp / u.maxHp;
 
       // ---- fuite (au moins 3 s une fois décidée, pour ne pas hésiter sans arrêt)
@@ -132,7 +147,7 @@ export class AISystem {
       }
 
       const move = u.cooldown <= 0 ? this.chooseMove(u, d) : null;
-      if (move) { u.startMove(move); continue; }
+      if (move) { u.startMove(move, this.game); continue; }
       if (d > u.stats.range) {
         u.vx = (dx / d) * speed;
         u.vy = (dy / d) * speed;

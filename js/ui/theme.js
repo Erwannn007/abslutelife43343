@@ -142,7 +142,7 @@ function button(R, down) {
 
 // Bannière de faction : tissu suspendu à une hampe, bas en queue d'aronde.
 function banner(R) {
-  const W = 30, H = 38, b = makeBuffer(W, H);
+  const W = 24, H = 32, b = makeBuffer(W, H);
   for (let x = 1; x < W - 1; x++) { b.set(x, 1, PAL.WOOD[3]); b.set(x, 2, PAL.WOOD[1]); }
   for (const kx of [0, W - 2]) { b.set(kx, 1, PAL.GOLD[3]); b.set(kx + 1, 1, PAL.GOLD[2]); b.set(kx, 2, PAL.GOLD[1]); b.set(kx + 1, 2, PAL.GOLD[1]); }
   for (let x = 3; x < W - 3; x++) {
@@ -199,6 +199,14 @@ function icon(name) {
 }
 
 export const ICON_URL = {};
+const BANNERS = new Map();
+
+// Bannière de tissu aux couleurs d'une faction (rampe de 4 couleurs hex), mise en cache.
+export function bannerURL(hexes) {
+  const key = hexes.join();
+  if (!BANNERS.has(key)) BANNERS.set(key, toURL(banner(ramp(...hexes))));
+  return BANNERS.get(key);
+}
 export const TEX = {};
 
 // Construit toutes les textures et les expose au CSS.
@@ -218,8 +226,7 @@ export function installTheme() {
   set('btn-down', button(PAL.WOOD, true));
   set('btn-moss', button(PAL.MOSS, false));
   set('btn-moss-down', button(PAL.MOSS, true));
-  set('banner-blue', banner(PAL.BLUE));
-  set('banner-red', banner(PAL.RED));
+
   for (let k = 0; k < 3; k++) TEX[`map${k}`] = toURL(isoMap(k));
   for (const name of Object.keys(ICONS)) ICON_URL[name] = toURL(icon(name), 3);
 }

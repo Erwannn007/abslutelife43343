@@ -104,6 +104,8 @@ function pose(anim, t) {
       const up = { hR: [1, 2, 26], hL: [-2, 2, 22], sword: [0, 0.15, 0.99], bob: 0.6, lean: -0.6 };
       return keyed(basePose, [{ t: 0, p: g }, { t: 0.4, p: up }, { t: 0.75, p: up }, { t: 1, p: g }], t);
     }
+    case 'cheer':
+      return pose('cast', t);
     case 'hurt':
       Object.assign(p, { lean: -1.6, bob: -0.4, hR: [5, -0.5, 14], hL: [-4.6, 1, 13], sword: [0.6, 0, 0.8], fL: [-2.2, 1.5, 0], fR: [2.2, -1, 0] });
       return p;

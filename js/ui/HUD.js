@@ -1,7 +1,8 @@
 import { el } from './dom.js';
 import { UNIT_TYPES } from '../entities/unitTypes.js';
 import { CONFIG } from '../config.js';
-import { ICON_URL } from './theme.js';
+import { ICON_URL, bannerURL } from './theme.js';
+import { FACTIONS } from '../entities/factions.js';
 
 // Barre du haut : bannières de faction (soldats vivants), pause, vitesse, menu.
 export class HUD {
@@ -12,7 +13,8 @@ export class HUD {
 
     const banners = el('div', { class: 'banners' }, Object.values(UNIT_TYPES).map((t) => {
       const num = el('span', { text: '0' });
-      const b = el('div', { class: `banner ${t.faction}`, title: t.plural }, [el('img', { src: game.sprites.icon(t), alt: t.name }), num]);
+      const b = el('div', { class: 'banner hidden', title: t.plural }, [el('img', { src: game.sprites.icon(t), alt: t.name }), num]);
+      b.style.backgroundImage = `url("${bannerURL(FACTIONS[t.faction].banner)}")`;
       this.counters[t.id] = { num, b };
       return b;
     }));
@@ -49,6 +51,7 @@ export class HUD {
       const v = n[id] || 0;
       if (v !== this.last[id]) {
         c.num.textContent = v;
+        c.b.classList.toggle('hidden', v === 0); // seulement les peuples présents
         c.b.classList.remove('bump');
         void c.b.offsetWidth; // relance l'animation
         c.b.classList.add('bump');

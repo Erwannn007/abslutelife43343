@@ -1,5 +1,6 @@
 import { el } from './dom.js';
 import { ICON_URL } from './theme.js';
+import { FACTIONS } from '../entities/factions.js';
 
 // Chronique : les hauts faits du champ de bataille, sur des bandes de parchemin
 // qui apparaissent puis s'effacent (victimes, montées de grade).
@@ -17,7 +18,11 @@ export class Chronicle {
     game.bus.on('levelup', (u) => this.add('up', [this.who(u), ` devient ${u.title}`]));
   }
 
-  who(u) { return el('span', { class: u.faction, text: u.name }); }
+  who(u) {
+    const s = el('span', { text: u.name });
+    s.style.color = FACTIONS[u.faction].ink;
+    return s;
+  }
 
   add(icon, parts) {
     if (this.root.classList.contains('hidden')) return;

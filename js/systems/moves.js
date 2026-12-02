@@ -5,7 +5,9 @@
 //  dash : ruée pendant l'animation { from, to (images), speed (tuiles/s) }
 //  reach: portée pour lancer le coup (sinon la portée normale)
 //  speed: vitesse de l'animation ; self: coup lancé sur soi (soin, fureur)
-//  hit.heal : soin { self, allies (en % de vie), r } ; hit.buff : bonus { damage, speed, dur }
+//  hit.heal : soin { self, allies (en % de vie), r } ; hit.buff : bonus { damage, speed, dur, r? (alliés) }
+//  hit.fear : terreur { r, dur } ; hit.bleed : saignement { dur } ; hit.projectile : tir { kind, count, spread, speed, aoe, mult, arc }
+//  blink : se téléporte dans le dos de la cible ; minDist : distance minimale pour lancer (tirs)
 export const MOVES = {
   slash:  { name: 'Taille', anim: 'attack', hits: [{ f: 3, mult: 1 }] },
   slash2: { name: 'Revers', anim: 'attack2', hits: [{ f: 3, mult: 1.1 }] },
@@ -20,4 +22,34 @@ export const MOVES = {
   flurry:    { name: 'Mille lames', anim: 'combo', speed: 1.7, hits: [{ f: 2, mult: 0.7 }, { f: 3, mult: 0.7 }, { f: 5, mult: 0.75 }, { f: 6, mult: 0.8 }], cd: 6 },
   tempest:   { name: 'Tempête', anim: 'spin', speed: 1.2, hits: [{ f: 3, mult: 1.1, aoe: 1.9, knock: 6 }, { f: 6, mult: 1.2, aoe: 1.9, knock: 6 }], cd: 7, needNear: 1 },
   oni:       { name: 'Fureur oni', anim: 'cast', hits: [{ f: 3, buff: { damage: 1.5, speed: 1.3, dur: 8 } }], cd: 20, self: true },
+
+  // ---- Gobelins : vifs et sournois
+  stab:       { name: 'Coup de dague', anim: 'attack', hits: [{ f: 3, mult: 1 }] },
+  gash:       { name: 'Entaille', anim: 'attack2', hits: [{ f: 3, mult: 1.1 }] },
+  pounce:     { name: 'Bond', anim: 'leap', hits: [{ f: 4, mult: 1.6 }], cd: 5, dash: { from: 1, to: 4, speed: 6 }, reach: 2.8 },
+  bomb:       { name: 'Bombe', anim: 'throw', hits: [{ f: 3, projectile: { kind: 'bomb', count: 1, speed: 5, aoe: 1.2, mult: 1.4, arc: true } }], cd: 5, reach: 6, minDist: 1.6 },
+  frenzy:     { name: 'Frénésie', anim: 'combo', speed: 1.3, hits: [{ f: 2, mult: 0.6 }, { f: 4, mult: 0.6 }, { f: 5, mult: 0.7 }], cd: 5 },
+  hex:        { name: 'Maléfice', anim: 'cast', hits: [{ f: 3, projectile: { kind: 'bolt', count: 1, speed: 7, mult: 1.7 } }], cd: 4, reach: 6.5, minDist: 1.2 },
+  shadowstep: { name: "Pas de l'ombre", anim: 'attack', blink: true, hits: [{ f: 3, mult: 2.2, crit: 0.5 }], cd: 8, reach: 5, minDist: 1.5 },
+  barrage:    { name: 'Pluie de bombes', anim: 'throw', hits: [{ f: 3, projectile: { kind: 'bomb', count: 3, spread: 1.3, speed: 5, aoe: 1.3, mult: 1.5, arc: true } }], cd: 9, reach: 6.5, minDist: 1.6 },
+
+  // ---- Orcs : brutaux
+  smash:     { name: 'Écrasement', anim: 'attack', hits: [{ f: 3, mult: 1.1, knock: 5 }] },
+  sweep:     { name: 'Balayage', anim: 'attack2', hits: [{ f: 3, mult: 0.9, aoe: 1.25, knock: 5 }] },
+  cleave:    { name: 'Fendoir', anim: 'combo', hits: [{ f: 3, mult: 0.9 }, { f: 5, mult: 1, aoe: 1.2 }], cdMult: 1.3 },
+  warcry:    { name: 'Cri de guerre', anim: 'cast', hits: [{ f: 3, buff: { damage: 1.3, speed: 1.15, dur: 7, r: 3.5 } }], cd: 15, self: true },
+  stomp:     { name: 'Piétinement', anim: 'special', hits: [{ f: 4, mult: 1.6, aoe: 1.9, knock: 9, shock: true }], cd: 9 },
+  axethrow:  { name: 'Hache lancée', anim: 'throw', hits: [{ f: 3, projectile: { kind: 'axe', count: 1, speed: 8, mult: 1.9 } }], cd: 6, reach: 6.5, minDist: 1.6 },
+  whirlwind: { name: 'Tourbillon de fer', anim: 'spin', hits: [{ f: 3, mult: 1.1, aoe: 1.6, knock: 6 }, { f: 6, mult: 1.2, aoe: 1.6, knock: 7 }], cd: 7, needNear: 1 },
+  rampage:   { name: 'Saccage', anim: 'charge', hits: [{ f: 4, mult: 2.2, knock: 14 }], cd: 9, dash: { from: 0, to: 4, speed: 7.5 }, reach: 4.5 },
+
+  // ---- Hommes-ours : force brute et terreur
+  swipe:     { name: 'Coup de patte', anim: 'attack', hits: [{ f: 3, mult: 1, knock: 5 }] },
+  bite:      { name: 'Morsure', anim: 'attack2', hits: [{ f: 3, mult: 1.25 }] },
+  maul:      { name: 'Déchiquetage', anim: 'combo', hits: [{ f: 3, mult: 0.9 }, { f: 5, mult: 1 }], cdMult: 1.3 },
+  roar:      { name: 'Rugissement', anim: 'cast', hits: [{ f: 3, fear: { r: 2.6, dur: 2.5 } }], cd: 12, self: true },
+  slam:      { name: 'Frappe au sol', anim: 'special', hits: [{ f: 4, mult: 1.9, aoe: 2, knock: 10, shock: true }], cd: 9 },
+  gallop:    { name: 'Galop', anim: 'charge', hits: [{ f: 4, mult: 2, knock: 12 }], cd: 8, dash: { from: 0, to: 4, speed: 8 }, reach: 5 },
+  rend:      { name: 'Lacération', anim: 'attack', hits: [{ f: 3, mult: 1.1, bleed: { dur: 5 } }], cd: 5 },
+  ancestral: { name: 'Fureur ancestrale', anim: 'cast', hits: [{ f: 3, buff: { damage: 1.4, speed: 1.2, dur: 8 }, heal: { self: 0.25, allies: 0.1, r: 3 } }], cd: 18, self: true },
 };

@@ -15,6 +15,7 @@ import { SpatialGrid } from '../systems/SpatialGrid.js';
 import { AISystem } from '../systems/AISystem.js';
 import { CombatSystem } from '../systems/CombatSystem.js';
 import { PhysicsSystem } from '../systems/PhysicsSystem.js';
+import { Projectiles } from '../systems/Projectiles.js';
 import { buildTools } from '../tools/tools.js';
 import { fromIso } from '../render/iso.js';
 import { MainMenu } from '../ui/MainMenu.js';
@@ -23,7 +24,7 @@ import { Toolbar } from '../ui/Toolbar.js';
 import { UnitCard } from '../ui/UnitCard.js';
 import { Chronicle } from '../ui/Chronicle.js';
 import { LEVEL_XP, MAX_LEVEL } from '../entities/unitTypes.js';
-import { scaleOf } from '../render/sprites/SpriteCache.js';
+import { scaleOf, headHeightOf } from '../render/sprites/SpriteCache.js';
 
 // Chef d'orchestre : possède le monde, les unités, les systèmes et l'interface.
 export class Game {
@@ -39,6 +40,7 @@ export class Game {
     this.ai = new AISystem(this);
     this.combat = new CombatSystem(this);
     this.physics = new PhysicsSystem(this);
+    this.projectiles = new Projectiles(this);
     this.world = null;
     this.units = [];
     this.mode = 'menu'; // 'menu' (aperçu en fond) | 'play'
@@ -83,6 +85,7 @@ export class Game {
     this.units = [];
     this.selected = null;
     this.effects.clear();
+    this.projectiles.clear();
     this.renderer.setWorld(world);
     // limites de la caméra = boîte du losange du monde (en pixels iso)
     this.camera.setBounds({ x0: -world.h * 16, x1: world.w * 16, y0: 0, y1: (world.w + world.h) * 8 + 16 });
@@ -143,7 +146,7 @@ export class Game {
     for (const u of this.units) {
       if (!u.alive) continue;
       const k = scaleOf(u.type, u.level, u.persona.size);
-      const dx = px - u.sx, top = u.sy - u.z - 32 * k;
+      const dx = px - u.sx, top = u.sy - u.z - headHeightOf(u) - 2;
       if (Math.abs(dx) <= 9 * k && py >= top && py <= u.sy + 4 && (!best || u.x + u.y > best.x + best.y)) best = u;
     }
     return best;
@@ -178,6 +181,7 @@ export class Game {
     this.ai.update(dt);
     for (const u of this.units) u.update(dt, this);
     this.physics.update(dt);
+    this.projectiles.update(dt);
     this.effects.update(dt);
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 30);
     this.units = this.units.filter((u) => !u.remove && !(!u.alive && u.deadTime > CONFIG.UNITS.corpseTime));

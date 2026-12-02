@@ -5,13 +5,18 @@ import { silhouette, cropToContent } from '../pixel.js';
 import { SIZES } from '../../entities/personality.js';
 
 // Cadre de cuisson d'un humain (large pour les colosses de haut niveau ; rogné ensuite).
-export const SPRITE = { W: 84, H: 92, AX: 42, AY: 76 };
+export const SPRITE = { W: 112, H: 112, AX: 56, AY: 90 };
 export const HEAD_HEIGHT = 30;
 const MAX_CACHED = 6000; // au-delà, les images les plus anciennes sont oubliées (recuites si besoin)
 
 // Échelle d'affichage d'un soldat (équipement du niveau x taille).
 export function scaleOf(type, level, size = 'normal') {
   return MODELS[type.model].looks[level - 1].scale * SIZES[size].scale;
+}
+
+// Hauteur du haut de la tête au-dessus des pieds, en pixels (barres de vie, toucher).
+export function headHeightOf(u) {
+  return Math.round((MODELS[u.type.model].headHeight || HEAD_HEIGHT) * scaleOf(u.type, u.level, u.persona.size));
 }
 
 export function animMeta(type, anim) { return MODELS[type.model].anims[anim]; }

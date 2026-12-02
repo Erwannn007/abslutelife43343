@@ -3,7 +3,7 @@ import { Terrain } from './Terrain.js';
 import { Grass } from './Grass.js';
 import { Wind } from './Wind.js';
 import { makeBuffer } from './raster.js';
-import { HEAD_HEIGHT, scaleOf } from './sprites/SpriteCache.js';
+import { headHeightOf } from './sprites/SpriteCache.js';
 
 // Rendu pixel art : la scène est dessinée en pixels de jeu dans un petit tampon
 // (projection iso), puis agrandie d'un bloc à l'écran sans lissage.
@@ -56,6 +56,7 @@ export class Renderer {
       b.setTransform(1, 0, 0, 1, -ix, -iy);
       this.terrain.draw(b, ix, iy, bw, bh);
       this.drawScene(b, game, ix, iy, bw, bh, t);
+      game.projectiles.draw(b, t);
       game.effects.drawWorld(b);
       this.drawBars(b, game);
       b.setTransform(1, 0, 0, 1, 0, 0);
@@ -122,7 +123,7 @@ export class Renderer {
   drawBars(b, game) {
     const zoomedOut = this.camera.zoom < Math.min(this.camera.vw, this.camera.vh) / 420;
     for (const u of this.live) {
-      const headH = Math.round(HEAD_HEIGHT * scaleOf(u.type, u.level, u.persona.size));
+      const headH = headHeightOf(u);
       const x = Math.round((u.x - u.y) * 16) - 7, y = Math.round((u.x + u.y) * 8 - u.z) - headH - 6;
       // étoiles de niveau (1 à 5), toujours visibles
       if (!zoomedOut || u === game.selected) {

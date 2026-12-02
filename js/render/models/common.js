@@ -1,5 +1,5 @@
 // Briques communes aux modèles d'humains (charte BRAINLESS) : rampes, poses, sang, chute.
-import { ramp, hash } from '../raster.js';
+import { ramp, hash, add } from '../raster.js';
 
 export const C = {
   SKIN: ramp('#7a4632', '#b5714f', '#e0a27a', '#f6c9a0'),
@@ -21,12 +21,25 @@ export const C = {
   INDIGO: ramp('#141a30', '#222c4e', '#34416e', '#4c5c92'),
   STRAW: ramp('#6e5420', '#a3812f', '#cfa94a', '#ead37a'),
   GLOW: ramp('#6fa8e8', '#b4d8ff', '#e6f4ff', '#ffffff'),      // lame légendaire
-  BLOODGLOW: ramp('#7a0a14', '#d02030', '#ff5050', '#ffc8c8'), // lame démoniaque
+  BLOODGLOW: ramp('#4a0810', '#8a1020', '#d02030', '#ff6a50'), // lame démoniaque
   BLACKSTEEL: ramp('#121219', '#262732', '#424455', '#6c7084'), // acier noirci
   PEARL: ramp('#8a8e9e', '#c0c4d0', '#e6e9f0', '#ffffff'),     // laque blanche
   PURPLE: ramp('#1e0e2e', '#3a1a54', '#5c2c80', '#8650ae'),
   BONE: ramp('#6e6450', '#a89a7c', '#d8ccb0', '#f6eedc'),
   EMBER: [[255, 220, 90], [255, 220, 90], [255, 240, 160], [255, 255, 220]],  // yeux qui brillent
+  REDEYE: [[255, 60, 40], [255, 60, 40], [255, 120, 80], [255, 200, 160]],
+  // peaux et fourrures des nouveaux peuples
+  GOBLIN: ramp('#2a3a10', '#4a6a1c', '#6f9a2c', '#9cc54a'),
+  GOBLIN_PALE: ramp('#3a3e1c', '#5f6a34', '#8a965a', '#b4c084'),
+  ORC: ramp('#1c2a1a', '#34502c', '#4f7440', '#6f9a58'),
+  ORC_ASH: ramp('#22201e', '#3e3a36', '#5e5852', '#847c74'),
+  FUR: ramp('#2a170c', '#4a2c16', '#6e4424', '#946036'),
+  FUR_DARK: ramp('#120c08', '#24180e', '#3a2816', '#56402a'),
+  FUR_GRIZZLY: ramp('#3a2414', '#64462a', '#8e6c44', '#b89466'),
+  FUR_WHITE: ramp('#7a8494', '#b4bcc8', '#dde3ea', '#ffffff'),
+  MUZZLE: ramp('#4a3420', '#7a5a3a', '#a68258', '#ccaa7c'),
+  RUST: ramp('#2e1a10', '#5a3018', '#8a4a22', '#b86a34'),
+  HEX: ramp('#2a0a3a', '#5a1a7a', '#9a3ac8', '#e0a0ff'),
   BLOOD: ramp('#3e060c', '#6e0e18', '#a01824', '#d02c36'),
   EYE: [[24, 16, 14], [24, 16, 14], [24, 16, 14], [24, 16, 14]],
 };
@@ -89,6 +102,65 @@ export function cape(parts, U, P, ramp, ermine = false) {
   });
 }
 
+// Soulève tout le modèle (sauts, bonds).
+export function liftAll(parts, h) {
+  if (!h) return;
+  for (const part of parts) { part.a = [part.a[0], part.a[1], part.a[2] + h]; if (part.b) part.b = [part.b[0], part.b[1], part.b[2] + h]; }
+}
+
+// Armes génériques tenues en main. W = { kind, len, blade (rampe), metal?, orb?, spikes? }
+// d = direction de l'arme (vecteur), h = main.
+export function weapon(parts, h, d, W, group = 12) {
+  if (!W) return;
+  const dl = Math.hypot(...d) || 1, dir = d.map((v) => v / dl);
+  const at = (k) => add(h, dir.map((v) => v * k));
+  const pl = Math.hypot(dir[1], dir[0]) || 1, pp = [dir[1] / pl, -dir[0] / pl, 0];
+  const side = (p, k) => add(p, pp.map((v) => v * k));
+  const edge = (p) => (Math.abs(p.ex) < 0.3 ? 3 : p.shade);
+  const B = W.blade || C.STEEL, len = W.len || 6;
+  switch (W.kind) {
+    case 'dagger':
+      parts.push({ a: at(-1), b: at(0.6), r1: 0.45, ramp: C.LEATHER, group });
+      parts.push({ a: at(0.8), r1: 0.6, ramp: W.metal || C.IRON, group });
+      parts.push({ a: at(1.1), b: at(len), r1: 0.5, r2: 0.2, ramp: B, group, tex: edge });
+      break;
+    case 'spear':
+      parts.push({ a: at(-5), b: at(len), r1: 0.42, ramp: C.WOOD, group });
+      parts.push({ a: at(len), b: at(len + 2.4), r1: 0.75, r2: 0.15, ramp: B, group, tex: edge });
+      break;
+    case 'scimitar': {
+      parts.push({ a: at(-1.2), b: at(0.6), r1: 0.45, ramp: C.LEATHER, group });
+      const mid = side(at(len * 0.6), 0.6);
+      parts.push({ a: at(0.9), b: mid, r1: 0.6, r2: 0.55, ramp: B, group, tex: edge });
+      parts.push({ a: mid, b: side(at(len), 1.6), r1: 0.55, r2: 0.2, ramp: B, group, tex: edge });
+      break;
+    }
+    case 'club':
+      parts.push({ a: at(-1), b: at(len), r1: 0.6, r2: 1.4, ramp: C.WOOD, group, tex: (p) => (p.t > 0.5 && ((p.t * 10) | 0) % 3 === 0 ? Math.max(0, p.shade - 1) : p.shade) });
+      if (W.spikes) for (let i = 0; i < 4; i++) parts.push({ a: add(at(len - 0.6 - (i % 2)), [Math.cos(i * 1.6) * 1.3, Math.sin(i * 1.6) * 1.3, 0.3]), r1: 0.45, ramp: C.BONE, group });
+      break;
+    case 'axe':
+    case 'greataxe': {
+      const big = W.kind === 'greataxe';
+      parts.push({ a: at(big ? -4 : -1.5), b: at(len + 0.6), r1: big ? 0.6 : 0.5, ramp: C.WOOD, group });
+      for (const sgn of big ? [1, -1] : [1]) {
+        parts.push({ a: side(at(len - 0.8), 0.4 * sgn), b: side(at(len - 0.8), (big ? 3.4 : 2.6) * sgn), r1: big ? 1 : 0.8, r2: big ? 1.6 : 1.25, ramp: B, group,
+          tex: (p) => (p.t > 0.82 ? 3 : p.shade) });
+      }
+      if (!big) parts.push({ a: side(at(len - 0.8), -0.4), b: side(at(len - 0.8), -1.4), r1: 0.6, r2: 0.25, ramp: B, group });
+      break;
+    }
+    case 'cleaver':
+      parts.push({ a: at(-1.4), b: at(0.8), r1: 0.5, ramp: C.LEATHER, group });
+      parts.push({ a: side(at(1.4), 0.9), b: side(at(len), 1.2), r1: 1.5, r2: 1.7, ramp: B, group, tex: (p) => (p.ey > p.r * 0.5 ? 3 : p.shade) });
+      break;
+    case 'staff':
+      parts.push({ a: at(-6), b: at(len), r1: 0.45, ramp: C.WOOD, group });
+      parts.push({ a: at(len + 0.9), r1: 1.2, ramp: W.orb || C.BONE, group });
+      break;
+  }
+}
+
 // Animations communes à tous les humanoïdes (les images d'impact sont dans systems/moves.js).
 export const HUMAN_ANIMS = {
   idle: { frames: 4, fps: 4 },
@@ -100,6 +172,14 @@ export const HUMAN_ANIMS = {
   special: { frames: 8, fps: 12, once: true },  // coups spéciaux (frappe au sol, iaijutsu…)
   charge: { frames: 6, fps: 10, once: true },   // ruée bouclier en avant
   cast: { frames: 6, fps: 8, once: true },      // lame levée au ciel (ralliement, fureur)
+  cheer: { frames: 6, fps: 8, once: true },     // célébration après une victime
   hurt: { frames: 2, fps: 8, once: true },
   die: { frames: 4, fps: 10, once: true },
+};
+
+// Animations des peuples sauvages : les communes + bond, lancer.
+export const BEAST_ANIMS = {
+  ...HUMAN_ANIMS,
+  leap: { frames: 6, fps: 10, once: true },
+  throw: { frames: 6, fps: 11, once: true },
 };

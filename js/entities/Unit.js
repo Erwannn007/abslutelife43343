@@ -52,6 +52,10 @@ export class Unit {
     this.fleeing = false;
     this.backoff = 0;      // temps de recul restant (prudent)
     this.sinceHit = 99;    // secondes depuis le dernier coup reçu
+    this.feared = 0;       // terreur restante (fuit fearFrom)
+    this.fearFrom = null;
+    this.bleed = null;     // { dps, left, by }
+    this.cheer = 0;        // envie de célébrer après une victime
     this.flash = 0;
     this.deadTime = 0;
     this.remove = false;
@@ -99,8 +103,18 @@ export class Unit {
 
   moveReady(name) { return !(this.moveCd[name] > 0); }
 
-  startMove(name) {
+  startMove(name, game) {
     const m = MOVES[name];
+    // pas de l'ombre : disparaît dans un nuage et réapparaît dans le dos de la cible
+    if (m.blink && this.target && game) {
+      const t = this.target, dx = t.x - this.x, dy = t.y - this.y, d = Math.hypot(dx, dy) || 1;
+      game.effects.smoke(this.sx, this.sy);
+      this.x = t.x + (dx / d) * 0.6;
+      this.y = t.y + (dy / d) * 0.6;
+      game.world.clampEntity(this);
+      game.effects.smoke(this.sx, this.sy);
+      this.face(t.x - this.x, t.y - this.y);
+    }
     this.move = m;
     this.state = 'attack';
     this.setAnim(m.anim, true);
@@ -122,6 +136,13 @@ export class Unit {
       this.setAnim('hurt', true);
       this.vx = this.vy = 0;
     }
+  }
+
+  startCheer() {
+    this.state = 'cheer';
+    this.setAnim('cheer', true);
+    this.vx = this.vy = 0;
+    this.cheer = 0;
   }
 
   die() {
@@ -154,6 +175,17 @@ export class Unit {
         this.buff.left -= dt;
         if (Math.random() < dt * 14) game.effects.ember(this.sx, this.sy - 10, this.buff.color);
         if (this.buff.left <= 0) this.buff = null;
+      }
+      if (this.feared > 0) this.feared -= dt;
+      if (this.cheer > 0) this.cheer -= dt;
+      // saignement
+      if (this.bleed) {
+        this.bleed.left -= dt;
+        this.hp -= this.bleed.dps * dt;
+        this.sinceHit = 0;
+        if (Math.random() < dt * 6) game.effects.blood(this.sx, this.sy, 0, 0.3, 1);
+        if (this.hp <= 0) { game.combat.kill(this, this.bleed.by); return; }
+        if (this.bleed.left <= 0) this.bleed = null;
       }
       // rage (tempérament enragé)
       const rageAt = this.temper.rageAt;
@@ -199,7 +231,7 @@ export class Unit {
         if (!this.alive) return;
       }
     }
-    if (f.done && (this.state === 'attack' || this.state === 'hurt')) {
+    if (f.done && (this.state === 'attack' || this.state === 'hurt' || this.state === 'cheer')) {
       if (this.state === 'attack' && this.temper.backoff) this.backoff = 0.7;
       this.state = 'idle';
       this.move = null;

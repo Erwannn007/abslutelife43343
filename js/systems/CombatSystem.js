@@ -9,8 +9,15 @@ export class CombatSystem {
 
   resolveHit(a, move, hit) {
     const g = this.game, fx = g.effects;
-    if (hit.heal) return this.heal(a, hit.heal);
-    if (hit.buff) return this.fury(a, hit.buff);
+    // effets de soutien (peuvent se cumuler sur un même impact)
+    if (hit.heal) this.heal(a, hit.heal, !hit.buff);
+    if (hit.buff) this.fury(a, hit.buff);
+    if (hit.fear) this.fear(a, hit.fear);
+    if (hit.projectile) {
+      const t = a.target;
+      if (t && t.alive) g.projectiles.launch(a, t, hit.projectile);
+    }
+    if (!hit.mult) return;
     let targets;
     if (hit.aoe) {
       targets = g.grid.query(a.x, a.y, hit.aoe).filter((o) => o.alive && areHostile(a.faction, o.faction) && Math.hypot(o.x - a.x, o.y - a.y) <= hit.aoe);
@@ -32,27 +39,61 @@ export class CombatSystem {
   }
 
   // Ralliement : soigne le lanceur et ses alliés proches.
-  heal(a, h) {
+  heal(a, h, announce = true) {
     const g = this.game, fx = g.effects;
     fx.ring(a.sx, a.sy, h.r * 20, '#9dffa8', 0.6);
-    fx.text(a.sx, a.sy - 46, 'Ralliement !', '#9dffa8', true);
+    if (announce) fx.text(a.sx, a.sy - 46, 'Ralliement !', '#9dffa8', true);
     for (const o of g.grid.query(a.x, a.y, h.r)) {
       if (!o.alive || areHostile(a.faction, o.faction) || Math.hypot(o.x - a.x, o.y - a.y) > h.r) continue;
       const n = Math.round(o.maxHp * (o === a ? h.self : h.allies));
+      if (!n) continue;
       o.hp = Math.min(o.maxHp, o.hp + n);
       fx.sparkle(o.sx, o.sy, ['#9dffa8', '#e6ffe8', '#5ad06a'], 10);
       fx.text(o.sx, o.sy - 34, `+${n}`, '#9dffa8');
     }
   }
 
-  // Fureur : dégâts et vitesse en hausse quelques secondes.
+  // Fureur / cri de guerre : dégâts et vitesse en hausse (avec r : aussi les alliés proches).
   fury(a, b) {
-    const fx = this.game.effects;
-    a.buff = { damage: b.damage, speed: b.speed, left: b.dur, color: '#ff4a3a' };
-    fx.ring(a.sx, a.sy, 30, '#ff4a3a', 0.6);
-    fx.ring(a.sx, a.sy, 18, '#ffb0a0', 0.4);
-    fx.text(a.sx, a.sy - 46, 'Fureur !', '#ff4a3a', true);
-    this.game.shake(4);
+    const g = this.game, fx = g.effects;
+    const color = b.r ? '#ffb347' : '#ff4a3a';
+    const who = b.r ? g.grid.query(a.x, a.y, b.r).filter((o) => o.alive && !areHostile(a.faction, o.faction) && Math.hypot(o.x - a.x, o.y - a.y) <= b.r) : [a];
+    if (!who.includes(a)) who.push(a);
+    for (const o of who) o.buff = { damage: b.damage, speed: b.speed, left: b.dur, color };
+    fx.ring(a.sx, a.sy, (b.r || 1.4) * 22, color, 0.6);
+    fx.ring(a.sx, a.sy, 18, '#ffe0c0', 0.4);
+    fx.text(a.sx, a.sy - 46, b.r ? 'Cri de guerre !' : 'Fureur !', color, true);
+    g.shake(4);
+  }
+
+  // Rugissement : les ennemis proches sont terrifiés et fuient.
+  fear(a, f) {
+    const g = this.game, fx = g.effects;
+    fx.ring(a.sx, a.sy, f.r * 22, '#c8a0ff', 0.6);
+    fx.ring(a.sx, a.sy, f.r * 12, '#ffffff', 0.4);
+    fx.text(a.sx, a.sy - 48, 'ROAAAR !', '#c8a0ff', true);
+    g.shake(5);
+    for (const o of g.grid.query(a.x, a.y, f.r)) {
+      if (!o.alive || !areHostile(a.faction, o.faction) || Math.hypot(o.x - a.x, o.y - a.y) > f.r) continue;
+      if (o.temper.flee === 0 && Math.random() < 0.5) { fx.text(o.sx, o.sy - 34, 'inébranlable', '#ffe08a'); continue; } // les braves résistent parfois
+      o.feared = f.dur;
+      o.fearFrom = a;
+      fx.text(o.sx, o.sy - 34, 'peur !', '#c8a0ff');
+    }
+  }
+
+  // Mort d'un soldat (coup ou saignement) : sang, chronique, expérience du tueur.
+  kill(t, a) {
+    const g = this.game;
+    t.hp = 0;
+    t.die();
+    g.effects.blood(t.sx, t.sy, 0, 1, 16);
+    if (a) {
+      a.kills++;
+      a.cheer = 1.2; // il célébrera s'il n'a plus d'ennemi au contact
+      g.giveXp(a, (30 + 12 * t.level) * (a.stats.xp || 1));
+    }
+    g.bus.emit('death', { victim: t, killer: a });
   }
 
   strike(a, t, hit) {
@@ -98,14 +139,14 @@ export class CombatSystem {
     fx.blood(t.sx, t.sy, snx, sny, crit ? 14 : 7);
     fx.text(t.sx, t.sy - 36, String(dmg), crit ? '#ff6a3a' : '#ffffff', crit);
     g.giveXp(a, dmg * (a.stats.xp || 1));
+    if (hit.bleed) {
+      t.bleed = { dps: (a.stats.damage[0] + a.stats.damage[1]) * 0.15, left: hit.bleed.dur, by: a };
+      fx.text(t.sx, t.sy - 44, 'saigne', '#ff5a5a');
+    }
 
     if (t.hp <= 0) {
-      t.hp = 0;
-      t.die();
-      a.kills++;
       fx.blood(t.sx, t.sy, snx, sny, 16);
-      g.giveXp(a, (30 + 12 * t.level) * (a.stats.xp || 1));
-      g.bus.emit('death', { victim: t, killer: a });
+      this.kill(t, a);
     } else {
       t.hurt();
     }

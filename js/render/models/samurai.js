@@ -98,6 +98,8 @@ function pose(anim, t) {
     }
     case 'charge':
       return pose('walk', t);
+    case 'cheer':
+      return pose('cast', t);
     case 'hurt':
       Object.assign(p, { lean: -1.6, bob: -0.4, hR: [2.5, 2, 13], sword: [0.4, 0.3, 0.86], fL: [-2.2, 1.5, 0], fR: [2.2, -1, 0] });
       return p;
