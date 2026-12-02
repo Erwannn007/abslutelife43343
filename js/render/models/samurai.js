@@ -83,7 +83,7 @@ function parts(P) {
   });
   // sode : grandes plaques d'épaules
   for (const side of [-1, 1]) {
-    parts.push({ a: U([side * 3.8, -0.2, 18.4]), b: U([side * 4.9, 0.1, 14.6]), r1: 2.1, r2: 2.4, ramp: C.LACQ, group: 2 + (side > 0 ? 1 : 0), tex: lamellar(4, 2) });
+    parts.push({ a: U([side * 3.7, -0.3, 18]), b: U([side * 4.5, 0, 15.2]), r1: 1.6, r2: 1.85, ramp: C.LACQ, group: 2 + (side > 0 ? 1 : 0), tex: lamellar(4, 2) });
   }
 
   // bras : les deux mains sur la poignée du katana
@@ -123,7 +123,7 @@ function parts(P) {
   }
 
   // tête : visage + menpo, kabuto, shikoro, fukigaeshi, kuwagata
-  const hr = 3.1, head = U([0, 0.3, 17.6 + hr * 1.25]);
+  const hr = 3.1, head = U([0, 0.5, 18.2 + hr * 1.25]);
   parts.push({
     a: head, r1: hr - 0.1, ramp: C.SKIN, group: 4,
     tex: (p) => (heightOn(p) < -0.25 ? C.LACQ[Math.min(2, p.shade)] : p.shade), // menpo (masque)
@@ -131,15 +131,15 @@ function parts(P) {
   for (const side of [-1, 1]) parts.push({ a: add(head, rotZ([side * hr * 0.36, hr * 0.85, 0.15], P.twist)), r1: 0.55, ramp: C.EYE, group: 5 });
   // shikoro : protège-nuque évasé, ouvert devant
   parts.push({
-    a: add(head, [0, -0.3, 0.2]), b: add(head, rotZ([0, -1.4, -3], P.twist)), r1: hr + 0.2, r2: hr + 1.6, ramp: C.LACQ, group: 10,
-    tex: (p) => (front(p, 0.15) ? null : lamellar(4, 3)(p)),
+    a: add(head, [0, -0.3, 0.2]), b: add(head, rotZ([0, -1.4, -3], P.twist)), r1: hr + 0.1, r2: hr + 1.1, ramp: C.LACQ, group: 10,
+    tex: (p) => (front(p, -0.1) ? null : lamellar(4, 3)(p)),
   });
   // bol du casque
   parts.push({
-    a: add(head, [0, -0.1, 0.7]), r1: hr + 0.35, ramp: C.BLACK, group: 10,
+    a: add(head, [0, -0.2, 0.8]), r1: hr + 0.2, ramp: C.BLACK, group: 10,
     tex: (p) => {
       const hs = heightOn(p);
-      if (front(p, 0.25) && hs < 0.28) return null; // ouverture du visage
+      if (front(p, 0.05) && hs < 0.32) return null; // ouverture du visage
       if (hs > 0.2 && Math.abs(((p.ex / p.r) * 3 + 20) % 1 - 0.5) < 0.1) return Math.min(3, p.shade + 1); // côtes du bol
       return p.shade;
     },

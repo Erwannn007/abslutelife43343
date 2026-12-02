@@ -1,5 +1,5 @@
 // Service worker : réseau d'abord (pour recevoir les mises à jour), cache en secours (hors-ligne).
-const CACHE = 'absolute-life-v3';
+const CACHE = 'absolute-life-v4';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -15,7 +15,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   e.respondWith(
-    fetch(req)
+    // no-cache : on revalide toujours auprès du serveur (sinon l'iPhone garde l'ancienne version ~10 min)
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         if (res && (res.ok || res.type === 'opaque')) {
           const copy = res.clone();
