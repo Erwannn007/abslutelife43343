@@ -273,9 +273,10 @@ button { -webkit-appearance: none; appearance: none; }
 /* ---------------------------------------------------------- fiche du soldat */
 .unit-card {
   position: fixed;
-  top: calc(env(safe-area-inset-top) + 86px);
-  right: calc(env(safe-area-inset-right) + 8px);
-  width: min(270px, calc(100vw - 16px));
+  bottom: calc(env(safe-area-inset-bottom) + 118px);
+  left: 50%;
+  margin-left: calc(min(300px, 100vw - 16px) / -2);
+  width: min(300px, calc(100vw - 16px));
   padding: 0 2px 2px;
   font-size: 9px;
   pointer-events: auto;
@@ -287,8 +288,8 @@ button { -webkit-appearance: none; appearance: none; }
   font: inherit; font-size: 16px; cursor: pointer; padding: 4px;
 }
 .card-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-.card-head .slot { width: 56px; height: 56px; display: grid; place-items: center; flex: 0 0 auto; }
-.card-img { width: 34px; height: 34px; }
+.card-head .slot { width: 64px; height: 64px; display: grid; place-items: center; flex: 0 0 auto; }
+.card-img { width: 44px; height: 44px; }
 .card-name { font-size: 14px; color: var(--ink); }
 .card-title { color: var(--ink-soft); margin-top: 2px; }
 .card-faction { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border: 2px solid var(--ink); vertical-align: 0; }
