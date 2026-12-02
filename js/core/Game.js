@@ -70,10 +70,12 @@ export class Game {
     setTimeout(() => this.sprites.prewarm(Object.values(UNIT_TYPES), [2, 3, 4, 5, 6, 7, 8], ['idle', 'walk']), 4000);
     this.loop.start();
     // écran de chargement : on le retire dès que la première image est dessinée
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    const hideBoot = () => {
       const boot = document.getElementById('boot');
-      if (boot) { boot.classList.add('gone'); setTimeout(() => boot.remove(), 600); }
-    }));
+      if (boot && !boot.classList.contains('gone')) { boot.classList.add('gone'); setTimeout(() => boot.remove(), 600); }
+    };
+    requestAnimationFrame(() => requestAnimationFrame(hideBoot));
+    setTimeout(hideBoot, 1500);
   }
 
   loadWorld(world) {
