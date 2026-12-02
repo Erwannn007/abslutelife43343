@@ -69,7 +69,11 @@ export class AISystem {
     return pick(basic);
   }
 
-  shout(u, text, color) { this.game.effects.text(u.sx, u.sy - 40, text, color); }
+  shout(u, text, color) {
+    if (u.shoutT > 0) return;
+    u.shoutT = 4;
+    this.game.effects.text(u.sx, u.sy - 40, text, color);
+  }
 
   update(dt) {
     for (const u of this.game.units) {
@@ -79,14 +83,19 @@ export class AISystem {
       if (u.state === 'attack' || u.state === 'hurt') { u.vx = u.vy = 0; continue; }
       const T = u.temper, speed = u.stats.speed * u.speedMul, hpr = u.hp / u.maxHp;
 
-      // ---- fuite
+      // ---- fuite (au moins 3 s une fois décidée, pour ne pas hésiter sans arrêt)
+      const outnumbered = () => T.outnumbered && this.enemiesNear(u, 2.5) >= this.count(u, 2.5, false) + 3;
+      u.fleeT = (u.fleeT || 0) - dt;
+      u.shoutT = (u.shoutT || 0) - dt;
       if (u.fleeing) {
-        if (hpr > (T.flee || 0) + 0.25 || this.enemiesNear(u, 6) === 0) {
+        const safe = this.enemiesNear(u, 6) === 0;
+        if (u.fleeT <= 0 && (safe || (hpr > (T.flee || 0) + 0.25 && !outnumbered()))) {
           u.fleeing = false;
-          if (hpr > (T.flee || 0) + 0.25) this.shout(u, 'Je reviens !', '#bfe3ff');
+          if (!safe) this.shout(u, 'Je reviens !', '#bfe3ff');
         }
-      } else if ((T.flee && hpr < T.flee) || (T.outnumbered && this.enemiesNear(u, 2.5) >= this.count(u, 2.5, false) + 3)) {
+      } else if ((T.flee && hpr < T.flee) || outnumbered()) {
         u.fleeing = true;
+        u.fleeT = 3;
         u.target = null;
         this.shout(u, 'Fuyez !', '#cfd6e4');
       }
