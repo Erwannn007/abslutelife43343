@@ -62,6 +62,7 @@ button { -webkit-appearance: none; appearance: none; }
 .wood.gold { border-image-source: var(--tex-wood-gold); }
 
 .parch {
+  text-shadow: none;
   border: 12px solid transparent;
   border-image: var(--tex-parch) 12 / 12px stretch;
   background: var(--tex-parch-tile) repeat;
@@ -73,8 +74,10 @@ button { -webkit-appearance: none; appearance: none; }
 
 .slot {
   border: 12px solid transparent;
-  border-image: var(--tex-slot) 12 fill / 12px stretch;
-  background: none;
+  border-image: var(--tex-slot) 12 / 12px stretch;
+  background: var(--tex-dark-tile) repeat;
+  background-size: 64px 64px;
+  background-clip: padding-box;
   image-rendering: pixelated;
 }
 .slot.on { border-image-source: var(--tex-slot-on); }
@@ -87,18 +90,20 @@ button { -webkit-appearance: none; appearance: none; }
   font-size: 12px;
   line-height: 1;
   border: 10px solid transparent;
-  border-image: var(--tex-btn) 10 fill / 10px stretch;
-  background: none;
+  border-image: var(--tex-btn) 10 / 10px stretch;
+  background: var(--tex-wood-tile) repeat;
+  background-size: 64px 64px;
+  background-clip: padding-box;
   padding: 2px 4px;
   cursor: pointer;
   pointer-events: auto;
   touch-action: manipulation;
   image-rendering: pixelated;
 }
-.wbtn:active, .wbtn.down { border-image-source: var(--tex-btn-down); transform: translateY(2px); }
-.wbtn.moss { border-image-source: var(--tex-btn-moss); }
+.wbtn:active, .wbtn.down { border-image-source: var(--tex-btn-down); transform: translateY(2px); filter: brightness(0.85); }
+.wbtn.moss { border-image-source: var(--tex-btn-moss); background-image: var(--tex-moss-tile); }
 .wbtn.moss:active { border-image-source: var(--tex-btn-moss-down); }
-.wbtn.on { border-image-source: var(--tex-btn-down); color: var(--gold); }
+.wbtn.on { border-image-source: var(--tex-btn-down); color: var(--gold); filter: brightness(0.85); }
 
 /* ---------------------------------------------------------- chargement */
 #boot {

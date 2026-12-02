@@ -209,6 +209,8 @@ export function installTheme() {
   set('wood-gold', woodFrame(PAL.WOOD, PAL.GOLD));
   set('parch', parchFrame());
   set('wood-tile', tile(PAL.WOOD, 3));
+  set('dark-tile', tile(PAL.DARKWOOD, 9));
+  set('moss-tile', tile(PAL.MOSS, 11, true));
   set('parch-tile', tile(PAL.PARCH, 5, true));
   set('slot', slot(false));
   set('slot-on', slot(true));
