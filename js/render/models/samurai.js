@@ -107,12 +107,13 @@ function parts(P) {
 
   // sashimono : hampe dans le dos et petit étendard blanc au disque rouge
   {
-    const base = U([0, -3.4, 14]), top = U([0, -3.6, 30]);
+    // planté au-dessus du casque pour ne jamais cacher la tête
+    const base = U([0, -3.4, 14]), top = U([0, -3.7, 36]);
     parts.push({ a: base, b: top, r1: 0.45, ramp: C.WOOD, group: 14 });
-    const rows = 6;
+    const rows = 5;
     for (let i = 0; i < rows; i++) {
-      const z = 29 - i * 1.05, wv = P.wave * 0.35 * (i / rows);
-      const a = add(U([0, -3.6, z]), [0, 0, 0]), b = add(U([-4.2, -3.6 - wv, z - 0.2]), [0, 0, 0]);
+      const z = 35 - i * 1.05, wv = P.wave * 0.35 * (i / rows);
+      const a = U([0, -3.7, z]), b = U([-3.4, -3.7 - wv, z - 0.2]);
       const fy = i / (rows - 1);
       parts.push({
         a, b, r1: 0.62, ramp: C.CREAM, group: 15,
