@@ -15,18 +15,18 @@ export class Loop {
     if (this.running) return;
     this.running = true;
     this.last = performance.now() / 1000;
-    this.lastTick = performance.now();
+    this.lastRaf = performance.now();
     requestAnimationFrame(this.tick);
     // filet de sécurité : si l'affichage ne cadence pas les images alors que la page
     // est visible (certains navigateurs/écrans), on avance avec un minuteur.
     setInterval(() => {
-      if (document.visibilityState === 'visible' && performance.now() - this.lastTick > 500) this.tick(performance.now(), true);
+      if (document.visibilityState === 'visible' && performance.now() - this.lastRaf > 500) this.tick(performance.now(), true);
     }, 33);
   }
 
   tick(now, manual = false) {
     if (!this.running) return;
-    this.lastTick = performance.now();
+    if (!manual) this.lastRaf = performance.now();
     const t = now / 1000;
     const dt = Math.min(0.1, t - this.last);
     this.last = t;
