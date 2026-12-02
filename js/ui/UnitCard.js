@@ -2,12 +2,24 @@ import { el } from './dom.js';
 import { LEVEL_XP } from '../entities/unitTypes.js';
 import { TRAITS } from '../entities/personality.js';
 import { MOVES } from '../systems/moves.js';
+import { RENOWN_TIERS, renownTier } from '../systems/Nemesis.js';
+import { SCAR_LABELS } from '../render/models/common.js';
 
 // Traits négatifs (pastille rouge), les autres sont positifs (verte).
 const BAD = new Set(['frail', 'clumsy', 'slow']);
 
-// Fiche du soldat sélectionné, sur parchemin : portrait, nom, grade, personnalité,
-// vie, expérience, état, coups connus.
+// Souvenirs, racontés en une ligne.
+const MEMORY = {
+  killed: (n) => `A tué ${n}`,
+  ko_by: (n) => `Mis à terre par ${n}`,
+  spared_by: (n) => `Épargné par ${n}`,
+  spared: (n) => `A épargné ${n}`,
+  returned: () => "Revenu d'entre les morts",
+  avenged: (n) => `S'est vengé de ${n}`,
+};
+
+// Fiche de l'individu sélectionné, sur parchemin : portrait, nom et surnom, grade,
+// renommée, personnalité, cicatrices, vie, expérience, ennemi juré, souvenirs, coups.
 export class UnitCard {
   constructor(game) {
     this.game = game;
@@ -15,35 +27,43 @@ export class UnitCard {
     this.img = el('img', { class: 'card-img', alt: '' });
     this.faction = el('span', { class: 'card-faction' });
     this.name = el('span');
+    this.epithet = el('div', { class: 'card-epithet' });
     this.title = el('div', { class: 'card-title' });
     this.chips = el('div', { class: 'chips' });
     this.hp = el('div', { class: 'bar-fill hp' });
     this.xp = el('div', { class: 'bar-fill xp' });
+    this.rn = el('div', { class: 'bar-fill renown' });
     this.hpText = el('span');
     this.xpText = el('span');
+    this.rnText = el('span');
     this.state = el('span', { class: 'card-state' });
     this.info = el('div', { class: 'card-info' });
+    this.bonds = el('div', { class: 'card-bonds' });
+    this.memory = el('div', { class: 'card-memory' });
     this.moves = el('div', { class: 'card-moves' });
     this.root = el('div', { class: 'parch unit-card hidden' }, [
       el('button', { class: 'card-close', text: '×', onclick: () => game.select(null) }),
       el('div', { class: 'card-head' }, [
         el('div', { class: 'slot' }, [this.img]),
-        el('div', {}, [el('div', { class: 'card-name' }, [this.faction, this.name]), this.title]),
+        el('div', {}, [el('div', { class: 'card-name' }, [this.faction, this.name]), this.epithet, this.title]),
       ]),
       this.chips,
       el('div', { class: 'card-bar' }, [el('label', { text: 'Vie' }), el('div', { class: 'bar' }, [this.hp]), this.hpText]),
       el('div', { class: 'card-bar' }, [el('label', { text: 'XP' }), el('div', { class: 'bar' }, [this.xp]), this.xpText]),
+      el('div', { class: 'card-bar' }, [el('label', { text: 'Ren.' }), el('div', { class: 'bar' }, [this.rn]), this.rnText]),
       el('div', { class: 'card-info' }, [this.info, this.state]),
+      this.bonds,
+      this.memory,
       this.moves,
     ]);
     game.ui.append(this.root);
-    this.level = 0;
+    this.sig = '';
     setInterval(() => this.refresh(), 200);
   }
 
   show(u) {
     this.unit = u;
-    this.level = 0;
+    this.sig = '';
     this.root.classList.toggle('hidden', !u);
     this.refresh();
   }
@@ -52,20 +72,32 @@ export class UnitCard {
     this.img.src = this.game.sprites.icon(u.type, u.level);
     this.faction.style.background = this.game.factionColor(u.faction);
     this.name.textContent = u.name;
+    this.epithet.textContent = u.epithet ? `« ${u.epithet} »` : '';
     this.title.textContent = `${u.title} · Niv ${u.level}`;
-    const chips = [el('span', { class: 'chip temper', text: u.temper.label })];
+    const fem = u.persona.sex === 'female';
+    const chips = [
+      el('span', { class: 'chip size', text: fem ? 'Femme' : 'Homme' }),
+      el('span', { class: 'chip temper', text: u.temper.label }),
+    ];
     if (u.persona.size !== 'normal') chips.push(el('span', { class: 'chip size', text: u.size.label }));
     for (const t of u.persona.traits) chips.push(el('span', { class: `chip ${BAD.has(t) ? 'bad' : 'good'}`, text: TRAITS[t].label }));
+    for (const s of u.scars) chips.push(el('span', { class: 'chip scar', text: SCAR_LABELS[s] }));
     this.chips.replaceChildren(...chips);
+    const bonds = [];
+    if (u.nemesis) bonds.push(`Ennemi juré : ${u.nemesis.displayName}`);
+    if (u.sparedBy && !u.nemesis) bonds.push(`Doit la vie à ${u.sparedBy.displayName}`);
+    this.bonds.textContent = bonds.join(' · ');
+    this.memory.replaceChildren(...u.memory.slice(0, 3).map((m) => el('div', { text: `· ${MEMORY[m.kind] ? MEMORY[m.kind](m.name) : m.kind}` })));
     this.moves.textContent = u.moves.map((m) => MOVES[m].name).join(' · ');
   }
 
   refresh() {
     const u = this.unit;
     if (!u) return;
-    if (this.level !== u.level) { this.level = u.level; this.renderStatic(u); }
-    if (!u.alive || u.remove) {
-      this.state.textContent = ' · Tombé au combat';
+    const sig = `${u.level}|${u.epithet}|${u.scars.length}|${u.memory.length}|${u.memory[0] && u.memory[0].t}|${u.nemesis && u.nemesis.id}`;
+    if (sig !== this.sig) { this.sig = sig; this.renderStatic(u); }
+    if (u.remove || (!u.alive && !u.ko)) {
+      this.state.textContent = u.remove ? ' · Disparu' : ' · Tombé au combat';
       this.hp.style.width = '0%';
       this.hpText.textContent = '0';
       if (u.deadTime > 4 || u.remove) this.game.select(null);
@@ -82,8 +114,11 @@ export class UnitCard {
       this.xp.style.width = `${((u.xp - from) / (next - from)) * 100}%`;
       this.xpText.textContent = `${Math.floor(u.xp)}/${next}`;
     }
+    const k = renownTier(u), lo = RENOWN_TIERS[k].at, hi = RENOWN_TIERS[k + 1] ? RENOWN_TIERS[k + 1].at : lo;
+    this.rn.style.width = hi > lo ? `${((u.renown - lo) / (hi - lo)) * 100}%` : '100%';
+    this.rnText.textContent = RENOWN_TIERS[k].label;
     const s = u.stats;
     this.info.textContent = `Victimes ${u.kills} · Dégâts ${Math.round(s.damage[0])}-${Math.round(s.damage[1])} · Armure ${s.armor}`;
-    this.state.textContent = u.fleeing ? ' · En fuite' : u.raging ? ' · En rage' : u.buff ? ' · Fureur' : '';
+    this.state.textContent = u.ko ? ' · À terre' : u.escaping ? ' · Fuit, blessé' : u.fleeing ? ' · En fuite' : u.raging ? ' · En rage' : u.buff ? ' · Fureur' : '';
   }
 }

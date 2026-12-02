@@ -1,7 +1,7 @@
 // Gobelin : petit, bossu, grosse tête, longues oreilles et nez crochu, yeux jaunes,
 // bras longs. Vif et sournois : coups de dague, bonds, bombes, maléfices.
 import { rotZ, add, ik, hash } from '../raster.js';
-import { C, TAU, up1, front, heightOn, keyed, applyBlood, applyFall, liftAll, weapon, BEAST_ANIMS } from './common.js';
+import { C, TAU, up1, front, heightOn, keyed, applyBlood, applyFall, liftAll, weapon, BEAST_ANIMS, applyVariant } from './common.js';
 
 // Apparence par niveau (1 → 8).
 export const LOOKS = [
@@ -201,6 +201,7 @@ function parts(P, L) {
     }
   }
 
+  applyVariant(parts, P, C.BLACK);
   if (P.blood) applyBlood(parts);
   applyFall(parts, P.fall * 0.85);
   liftAll(parts, P.lift);

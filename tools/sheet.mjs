@@ -31,7 +31,9 @@ for (let i = 0; i < IW * IH; i++) { img[i * 4] = 120; img[i * 4 + 1] = 170; img[
 const colIdx = {};
 for (const c of cells) {
   const col = (colIdx[c.row] = (colIdx[c.row] ?? -1) + 1);
-  const buf = renderModel(M.parts(M.pose(c.anim, c.t), c.L), { w: W, h: H, ox: OX, oy: OY, facing: facing(c.d), scale: c.L.scale });
+  const P = M.pose(c.anim, c.t);
+  if (process.env.V) { const [fem, ...scars] = process.env.V.split(','); P.V = { fem: fem === 'f', scars }; }
+  const buf = renderModel(M.parts(P, c.L), { w: W, h: H, ox: OX, oy: OY, facing: facing(c.d), scale: c.L.scale });
   for (let y = Y0; y < Y0 + CH; y++) for (let x = X0; x < X0 + CW; x++) {
     const o = (y * W + x) * 4;
     if (!buf.data[o + 3]) continue;

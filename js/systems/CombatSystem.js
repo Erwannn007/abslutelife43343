@@ -9,6 +9,12 @@ export class CombatSystem {
 
   resolveHit(a, move, hit) {
     const g = this.game, fx = g.effects;
+    // coup de grâce sur un vaincu à terre
+    if (hit.execute) {
+      const t = a.target;
+      if (t && t.ko && Math.hypot(t.x - a.x, t.y - a.y) < 1.6) g.nemesis.execute(a, t);
+      return;
+    }
     // effets de soutien (peuvent se cumuler sur un même impact)
     if (hit.heal) this.heal(a, hit.heal, !hit.buff);
     if (hit.buff) this.fury(a, hit.buff);
@@ -82,18 +88,24 @@ export class CombatSystem {
     }
   }
 
-  // Mort d'un soldat (coup ou saignement) : sang, chronique, expérience du tueur.
-  kill(t, a) {
+  // Défaite d'un soldat : parfois K.O. (vaincu mais vivant), sinon la mort.
+  kill(t, a, opts = {}) {
     const g = this.game;
     t.hp = 0;
+    if (!opts.noKO && a && g.nemesis.canKnockOut(t)) {
+      g.nemesis.knockOut(t, a);
+      g.giveXp(a, (20 + 8 * t.level) * (a.stats.xp || 1));
+      return;
+    }
     t.die();
     g.effects.blood(t.sx, t.sy, 0, 1, 16);
     if (a) {
       a.kills++;
       a.cheer = 1.2; // il célébrera s'il n'a plus d'ennemi au contact
       g.giveXp(a, (30 + 12 * t.level) * (a.stats.xp || 1));
+      g.nemesis.onKill(a, t);
     }
-    g.bus.emit('death', { victim: t, killer: a });
+    g.bus.emit('death', { victim: t, killer: a, executed: !!opts.executed });
   }
 
   strike(a, t, hit) {

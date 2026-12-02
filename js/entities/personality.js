@@ -53,7 +53,7 @@ export function rollPersonality() {
   const n = Math.random() < 0.25 ? 0 : Math.random() < 0.6 ? 1 : 2;
   const keys = Object.keys(TRAITS);
   while (traits.length < n) { const t = pick(keys); if (!traits.includes(t)) traits.push(t); }
-  return { temper: weighted(TEMPERAMENTS), size: weighted(SIZES), traits };
+  return { sex: Math.random() < 0.5 ? 'male' : 'female', temper: weighted(TEMPERAMENTS), size: weighted(SIZES), traits };
 }
 
 // Applique taille + tempérament + traits à des stats de base.
@@ -72,6 +72,7 @@ export function applyPersonality(stats, p) {
     if (m.crit) s.crit += m.crit;
     if (m.xp) s.xp *= m.xp;
   }
+  if (p.sex === 'female') { s.hp *= 0.94; s.speed *= 1.04; s.dodge = (s.dodge || 0) + 0.03; s.mass *= 0.9; }
   s.hp = Math.round(s.hp);
   return s;
 }

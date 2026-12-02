@@ -1,6 +1,6 @@
 // Chevalier : le modèle de BRAINLESS (people.js), décliné en 5 niveaux d'équipement.
 import { rotZ, add, ik } from '../raster.js';
-import { C, TAU, up1, front, heightOn, keyed, applyBlood, applyFall, cape, HUMAN_ANIMS } from './common.js';
+import { C, TAU, up1, front, heightOn, keyed, applyBlood, applyFall, cape, HUMAN_ANIMS, applyVariant } from './common.js';
 
 // Apparence par niveau (1 → 5).
 export const LOOKS = [
@@ -243,6 +243,7 @@ function parts(P, L) {
     }
   }
 
+  applyVariant(parts, P, C.HAIR);
   if (P.blood) applyBlood(parts);
   applyFall(parts, P.fall);
   return parts;

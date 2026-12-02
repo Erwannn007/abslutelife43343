@@ -2,7 +2,7 @@
 //  - model  : modèle 3D (render/models/*) avec ses 5 apparences (looks)
 //  - stats  : stats de base au niveau 1 (distances en tuiles)
 //  - levels : titre et coups disponibles pour chaque niveau (systems/moves.js)
-//  - names  : noms tirés au hasard pour chaque soldat
+//  - names / namesF : prénoms tirés au hasard (hommes / femmes)
 // Elle apparaît automatiquement dans la barre d'outils et le HUD.
 
 // Expérience totale pour atteindre chaque niveau.
@@ -38,6 +38,7 @@ export const UNIT_TYPES = {
     ],
     names: ['Gauvain', 'Perceval', 'Lancelot', 'Tristan', 'Bohort', 'Yvain', 'Galaad', 'Roland', 'Godefroy', 'Baudouin',
       'Thibaut', 'Amaury', 'Enguerrand', 'Hugues', 'Raoul', 'Bertrand', 'Geoffroy', 'Aymeric', 'Olivier', 'Arnaud'],
+    namesF: ['Guenièvre', 'Iseult', 'Viviane', 'Morgane', 'Aliénor', 'Blanche', 'Mélisende', 'Ysolde', 'Enide', 'Laudine', 'Clarisse', 'Béatrix', 'Ermengarde', 'Jehanne', 'Aude', 'Héloïse'],
   },
 
   samurai: {
@@ -59,6 +60,7 @@ export const UNIT_TYPES = {
     ],
     names: ['Musashi', 'Kenshin', 'Masamune', 'Yukimura', 'Tadakatsu', 'Hanzo', 'Shingen', 'Kojiro', 'Nobunaga', 'Ieyasu',
       'Hideyoshi', 'Kagetora', 'Munenori', 'Takeda', 'Ujiyasu', 'Motonari', 'Yoshitsune', 'Benkei', 'Ittosai', 'Sanada'],
+    namesF: ['Tomoe', 'Nakano', 'Ginchiyo', 'Hangaku', 'Akemi', 'Sakura', 'Kaede', 'Yuki', 'Ayame', 'Chiyo', 'Hana', 'Masako', 'Ine', 'Rin', 'Tsubaki', 'Otsu'],
   },
 
   goblin: {
@@ -80,6 +82,7 @@ export const UNIT_TYPES = {
     ],
     names: ['Grizk', 'Snag', 'Nogg', 'Rikkit', 'Skrag', 'Zibb', 'Gnash', 'Krik', 'Moggle', 'Squee',
       'Blix', 'Gruk', 'Nib', 'Skulk', 'Twitch', 'Gobbo', 'Fizzik', 'Rattle', 'Snot', 'Grimble'],
+    namesF: ['Snikka', 'Grizzla', 'Mog', 'Rikka', 'Zibba', 'Nettle', 'Skreeka', 'Gubba', 'Twixie', 'Blight', 'Quilla', 'Snipp', 'Vexa', 'Grubba', 'Fizza', 'Nix'],
   },
 
   orc: {
@@ -101,6 +104,7 @@ export const UNIT_TYPES = {
     ],
     names: ['Grommash', 'Urgal', 'Thrak', 'Mogdul', 'Karg', 'Uzgash', 'Brug', 'Gorbag', 'Narzug', 'Drakka',
       'Skarr', 'Ghor', 'Murk', 'Ruzgul', 'Krull', 'Azog', 'Bolgra', 'Trog', 'Zug', 'Orgrim'],
+    namesF: ['Garona', 'Urzha', 'Shagra', 'Mogka', 'Draka', 'Grisha', 'Zugra', 'Ruka', 'Azka', 'Borga', 'Kargha', 'Nazgra', 'Ulka', 'Throgga', 'Vosha', 'Grima'],
   },
 
   bear: {
@@ -122,6 +126,7 @@ export const UNIT_TYPES = {
     ],
     names: ['Bjorn', 'Ursa', 'Grizzan', 'Kodiak', 'Arto', 'Brun', 'Mishka', 'Torvald', 'Ragnar', 'Ulfar',
       'Hrok', 'Bera', 'Osgar', 'Kuma', 'Baldur', 'Grend', 'Mathu', 'Orsk', 'Ingvar', 'Halvard'],
+    namesF: ['Ursula', 'Brunhild', 'Freya', 'Sigrun', 'Astrid', 'Ylva', 'Kaja', 'Hilda', 'Ragna', 'Solveig', 'Inga', 'Embla', 'Thora', 'Berit', 'Gunnhild', 'Siv'],
   },
 };
 

@@ -40,6 +40,7 @@ export const C = {
   MUZZLE: ramp('#4a3420', '#7a5a3a', '#a68258', '#ccaa7c'),
   RUST: ramp('#2e1a10', '#5a3018', '#8a4a22', '#b86a34'),
   HEX: ramp('#2a0a3a', '#5a1a7a', '#9a3ac8', '#e0a0ff'),
+  HAIR: ramp('#24140c', '#3e2414', '#5e3a20', '#80522e'),
   BLOOD: ramp('#3e060c', '#6e0e18', '#a01824', '#d02c36'),
   EYE: [[24, 16, 14], [24, 16, 14], [24, 16, 14], [24, 16, 14]],
 };
@@ -175,6 +176,7 @@ export const HUMAN_ANIMS = {
   cheer: { frames: 6, fps: 8, once: true },     // célébration après une victime
   hurt: { frames: 2, fps: 8, once: true },
   die: { frames: 4, fps: 10, once: true },
+  ko: { frames: 4, fps: 10, once: true },       // à terre, sans sang (vaincu mais vivant)
 };
 
 // Animations des peuples sauvages : les communes + bond, lancer.
@@ -183,3 +185,64 @@ export const BEAST_ANIMS = {
   leap: { frames: 6, fps: 10, once: true },
   throw: { frames: 6, fps: 11, once: true },
 };
+
+// ---------------------------------------------------------------- variantes d'individu
+// P.V = { fem, scars[] } : appliqué par chaque modèle avant le sang et la chute.
+// Tout se repère sur la tête (partie du groupe 4 sans b) et le bras gauche (groupe 6),
+// conventions communes à tous les modèles.
+
+// Ajoute un motif par-dessus la texture existante d'une partie.
+function overlay(part, fn) {
+  const t0 = part.tex;
+  part.tex = (p) => {
+    const r = t0 ? t0(p) : p.shade;
+    if (r === null) return null;
+    const o = fn(p);
+    return o === undefined ? r : o;
+  };
+}
+
+const SCAR_INK = [20, 16, 18];
+
+export const SCARS = {
+  eyepatch(parts, head) { // œil crevé : bandeau et cache-œil
+    const [x, f, z] = head.a, r = head.r1;
+    overlay(head, (p) => (Math.abs(heightOn(p) - 0.14) < 0.07 ? SCAR_INK : undefined));
+    parts.push({ a: [x - r * 0.36, f + r * 0.82, z + 0.15], r1: r * 0.3, ramp: [SCAR_INK, SCAR_INK, [44, 36, 40], [70, 60, 64]], group: 19 });
+  },
+  slash(parts, head) { // balafre en travers du visage
+    overlay(head, (p) => (front(p, 0.1) && Math.abs(p.ex / p.r + (p.ey / p.r) * 0.9) < 0.08 ? [130, 28, 30] : undefined));
+  },
+  bandage(parts, head) { // tête bandée
+    const [x, f, z] = head.a, r = head.r1;
+    overlay(head, (p) => { const h = heightOn(p); return h > 0.36 && h < 0.6 ? C.CREAM[Math.max(1, p.shade)] : undefined; });
+    parts.push({ a: [x + r * 0.5, f - r * 0.85, z + r * 0.5], r1: r * 0.26, ramp: C.CREAM, group: 19 });
+  },
+  burn(parts, head) { // brûlures sur un côté
+    overlay(head, (p) => (p.ex < 0 && hash(p.x, p.y, 61) < 0.5 ? (p.shade > 1 ? [110, 52, 36] : [60, 28, 22]) : undefined));
+    for (const part of parts) if (part.group === 1) overlay(part, (p) => (p.ex < -p.r * 0.3 && hash(p.x, p.y, 62) < 0.25 ? [90, 40, 28] : undefined));
+  },
+  ironarm(parts) { // avant-bras gauche remplacé par du fer
+    const arm = parts.filter((p) => p.group === 6);
+    if (arm[1]) arm[1].ramp = C.IRON;
+    for (const p of arm) if (!p.b) p.ramp = C.IRON;
+  },
+};
+
+export const SCAR_LABELS = { eyepatch: 'Œil crevé', slash: 'Balafre', bandage: 'Bandages', burn: 'Brûlures', ironarm: 'Bras de fer' };
+
+export function applyVariant(parts, P, hair) {
+  const V = P.V;
+  if (!V) return;
+  const head = parts.find((p) => p.group === 4 && !p.b);
+  if (V.fem) {
+    // silhouette plus fine
+    for (const p of parts) if (p.group === 1 && p.b) { const r2 = p.r2 ?? p.r1; p.r1 *= 0.9; p.r2 = r2 * 0.86; }
+    if (hair && head) { // queue de cheval qui sort à l'arrière de la tête (ou du heaume)
+      const [x, f, z] = head.a, r = head.r1;
+      parts.push({ a: [x, f - r * 0.6, z + r * 0.55], r1: r * 0.42, ramp: hair, group: 18 });
+      parts.push({ a: [x, f - r * 0.75, z + r * 0.3], b: [x, f - r * 1.55, z - r * 1.3], r1: r * 0.38, r2: r * 0.2, ramp: hair, group: 18 });
+    }
+  }
+  if (head) for (const s of V.scars || []) SCARS[s] && SCARS[s](parts, head);
+}

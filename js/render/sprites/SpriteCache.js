@@ -56,17 +56,23 @@ export class SpriteCache {
     this.icons = new Map();
   }
 
-  get(type, level, anim, dir, frame, flash = false, size = 'normal') {
-    const key = `${type.id}|${level}|${size}|${anim}|${dir}|${frame}|${flash ? 1 : 0}`;
+  // variant = { fem, scars[], key } : apparence propre à l'individu (sexe, cicatrices).
+  get(type, level, anim, dir, frame, flash = false, size = 'normal', variant = null) {
+    const vk = variant ? variant.key : '';
+    const key = `${type.id}|${level}|${size}|${vk}|${anim}|${dir}|${frame}|${flash ? 1 : 0}`;
     let s = this.map.get(key);
     if (s) return s;
     if (flash) {
-      const base = this.get(type, level, anim, dir, frame, false, size);
+      const base = this.get(type, level, anim, dir, frame, false, size, variant);
       s = { img: silhouette(base.img, '#ffffff'), ox: base.ox, oy: base.oy };
     } else {
       const M = MODELS[type.model], meta = M.anims[anim], L = M.looks[level - 1];
       const t = meta.once ? frame / Math.max(1, meta.frames - 1) : frame / meta.frames;
-      s = cropped(renderModel(M.parts(M.pose(anim, t), L), {
+      // « ko » = la pose de mort, sans le sang
+      const P = M.pose(anim === 'ko' ? 'die' : anim, t);
+      if (anim === 'ko') P.blood = 0;
+      P.V = variant;
+      s = cropped(renderModel(M.parts(P, L), {
         w: SPRITE.W, h: SPRITE.H, ox: SPRITE.AX, oy: SPRITE.AY, facing: dirFacing(dir), scale: L.scale * SIZES[size].scale,
       }));
     }

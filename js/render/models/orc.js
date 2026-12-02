@@ -1,7 +1,7 @@
 // Orc : massif et voûté, épaules énormes, mâchoire prognathe à défenses, petite tête
 // enfoncée. Brutal : coups écrasants, cris de guerre, piétinement, haches lancées.
 import { rotZ, add, ik } from '../raster.js';
-import { C, TAU, up1, front, heightOn, keyed, applyBlood, applyFall, liftAll, weapon, BEAST_ANIMS } from './common.js';
+import { C, TAU, up1, front, heightOn, keyed, applyBlood, applyFall, liftAll, weapon, BEAST_ANIMS, applyVariant } from './common.js';
 
 // Apparence par niveau (1 → 8).
 export const LOOKS = [
@@ -213,6 +213,7 @@ function parts(P, L) {
     }
   }
 
+  applyVariant(parts, P, C.BLACK);
   if (P.blood) applyBlood(parts);
   applyFall(parts, P.fall);
   liftAll(parts, P.lift);

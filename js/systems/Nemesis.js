@@ -1,0 +1,215 @@
+// Système Nemesis : chaque individu a une mémoire, une renommée et des surnoms.
+// Un vaincu peut tomber K.O. : son vainqueur l'achève ou l'épargne. Épargné ou laissé
+// pour mort, il disparaît… et revient plus tard, balafré, pour se venger.
+import { UNIT_TYPES, MAX_LEVEL, LEVEL_XP } from '../entities/unitTypes.js';
+import { SCARS } from '../render/models/common.js';
+import { rand, pick } from '../core/rng.js';
+
+export const RENOWN_TIERS = [
+  { at: 0, label: 'Inconnu' },
+  { at: 40, label: 'Connu' },
+  { at: 120, label: 'Redouté' },
+  { at: 300, label: 'Légendaire' },
+];
+
+export function renownTier(u) {
+  let k = 0;
+  for (let i = 0; i < RENOWN_TIERS.length; i++) if (u.renown >= RENOWN_TIERS[i].at) k = i;
+  return k;
+}
+
+// Surnoms, du plus prestigieux au plus modeste. Un individu garde le plus prestigieux obtenu.
+// label : [masculin, féminin] ou fonction(u).
+const EPITHETS = [
+  { id: 'legendslayer', label: ['Tueur de légendes', 'Tueuse de légendes'], test: (u) => u.deeds.legendKills > 0 },
+  { id: 'avenger', label: ['le Vengeur', 'la Vengeresse'], test: (u) => u.deeds.vengeances > 0 },
+  { id: 'giantslayer', label: ['Tueur de géants', 'Tueuse de géants'], test: (u) => u.deeds.giantKills > 0 },
+  { id: 'undying', label: ["l'Increvable", "l'Increvable"], test: (u) => u.deeds.returns >= 2 },
+  { id: 'butcher', label: ['le Boucher', 'la Bouchère'], test: (u) => u.kills >= 10 },
+  { id: 'bane', label: (u) => `Fléau des ${UNIT_TYPES[baneOf(u)].plural}`, test: (u) => !!baneOf(u) },
+  { id: 'scarred', label: ['le Balafré', 'la Balafrée'], test: (u) => u.scars.length > 0 },
+  { id: 'executioner', label: ['le Bourreau', 'la Bourrelle'], test: (u) => u.deeds.executions >= 3 },
+  { id: 'merciful', label: ['le Clément', 'la Clémente'], test: (u) => u.deeds.spares >= 3 },
+  { id: 'coward', label: ['le Lâche', 'la Lâche'], test: (u) => u.deeds.flees >= 3 && u.kills <= 1 },
+];
+
+function baneOf(u) {
+  for (const [id, n] of Object.entries(u.deeds.killsByType)) if (n >= 5 && id !== u.type.id) return id;
+  return null;
+}
+
+const KO_CHANCE = 0.35;       // probabilité de tomber K.O. au lieu de mourir
+const WAKE_SPARED = 3;        // secondes avant qu'un épargné se relève
+const WAKE_LEFT = 10;         // secondes avant qu'un laissé pour mort se relève
+// Envie d'achever un vaincu selon le tempérament (sinon il l'épargne).
+const FINISH = { cruel: 0.92, berserk: 0.8, brave: 0.55, coward: 0.45, careful: 0.45, calm: 0.3 };
+
+export class Nemesis {
+  constructor(game) {
+    this.game = game;
+    this.returning = []; // { u, at }
+  }
+
+  clear() { this.returning.length = 0; }
+
+  emit(kind, data) { this.game.bus.emit('legend', { kind, ...data }); }
+
+  remember(u, kind, other) {
+    u.memory.unshift({ kind, name: other.displayName, t: this.game.time });
+    if (u.memory.length > 10) u.memory.length = 10;
+  }
+
+  addRenown(u, n) {
+    const before = renownTier(u);
+    u.renown += n;
+    const after = renownTier(u);
+    if (after > before && after >= 2) this.emit('renown', { u, tier: RENOWN_TIERS[after].label });
+  }
+
+  checkEpithet(u) {
+    for (let i = 0; i < EPITHETS.length; i++) {
+      const e = EPITHETS[i];
+      if (!e.test(u)) continue;
+      if (u.epithetRank == null || i < u.epithetRank) {
+        u.epithetRank = i;
+        u.epithet = typeof e.label === 'function' ? e.label(u) : e.label[u.persona.sex === 'female' ? 1 : 0];
+        this.emit('epithet', { u });
+      }
+      return;
+    }
+  }
+
+  // ---- combats
+  canKnockOut(t) { return Math.random() < KO_CHANCE; }
+
+  onKill(a, t) {
+    const d = a.deeds;
+    d.killsByType[t.type.id] = (d.killsByType[t.type.id] || 0) + 1;
+    if (t.level - a.level >= 3) d.giantKills++;
+    if (renownTier(t) >= 3) d.legendKills++;
+    this.remember(a, 'killed', t);
+    this.addRenown(a, 8 + 12 * Math.max(0, t.level - a.level) + t.renown * 0.25);
+    if (a.nemesis === t) this.avenged(a, t);
+    this.checkEpithet(a);
+  }
+
+  knockOut(t, a) {
+    t.alive = false;
+    t.ko = true;
+    t.koT = 0;
+    t.koBy = a;
+    t.sparedBy = null;
+    t.state = 'ko';
+    t.setAnim('ko', true);
+    t.vx = t.vy = 0;
+    t.target = null;
+    t.buff = null;
+    t.bleed = null;
+    this.game.effects.text(t.sx, t.sy - 30, 'K.O.', '#ffe08a', true);
+    this.remember(t, 'ko_by', a);
+    if (a) {
+      this.addRenown(a, 4 + 6 * Math.max(0, t.level - a.level));
+      a.pendingKO = t; // il décidera bientôt : achever ou épargner
+    }
+  }
+
+  // Le vainqueur choisit le sort du vaincu.
+  decide(a, t) {
+    let p = FINISH[a.persona.temper] ?? 0.5;
+    if (t.renown > a.renown) p += 0.15;           // un trophée à prendre
+    if (a.nemesis === t) p = 1;                   // pas de pitié pour son ennemi juré
+    if (t.sparedBy === a) p += 0.3;               // on ne fait pas grâce deux fois
+    return Math.random() < Math.min(1, p) ? 'finish' : 'spare';
+  }
+
+  execute(a, t) {
+    a.deeds.executions++;
+    this.game.effects.text(a.sx, a.sy - 42, pick(['Meurs !', 'Fini.', 'Pas de pitié !']), '#ff6a5a');
+    this.game.combat.kill(t, a, { noKO: true, executed: true });
+    this.addRenown(a, 5);
+    this.checkEpithet(a);
+  }
+
+  spare(a, t) {
+    t.sparedBy = a;
+    a.deeds.spares++;
+    this.remember(t, 'spared_by', a);
+    this.remember(a, 'spared', t);
+    this.addRenown(a, 3);
+    this.game.effects.text(a.sx, a.sy - 42, pick(['Vis… et souviens-toi de moi.', "Pas aujourd'hui.", 'Rentre chez toi.', 'Tu ne vaux pas ma lame.']), '#bfe3ff');
+    this.emit('spare', { a, t });
+    this.checkEpithet(a);
+  }
+
+  avenged(a, t) {
+    a.deeds.vengeances++;
+    a.nemesis = null;
+    this.remember(a, 'avenged', t);
+    this.addRenown(a, 40);
+    this.emit('vengeance', { u: a, t });
+  }
+
+  // ---- réveil, fuite, retour
+  update(dt) {
+    const g = this.game;
+    for (const u of g.units) {
+      if (!u.ko) continue;
+      u.koT += dt;
+      if (u.koT >= (u.sparedBy ? WAKE_SPARED : WAKE_LEFT)) this.wake(u);
+    }
+    for (let i = this.returning.length - 1; i >= 0; i--) {
+      if (g.time >= this.returning[i].at) { this.comeBack(this.returning[i].u); this.returning.splice(i, 1); }
+    }
+  }
+
+  // Il se relève et s'enfuit en boitant vers le bord du monde.
+  wake(u) {
+    u.ko = false;
+    u.alive = true;
+    u.escaping = true;
+    u.hp = Math.max(1, u.maxHp * 0.2);
+    u.state = 'idle';
+    u.setAnim('walk');
+    this.game.effects.text(u.sx, u.sy - 34, '…', '#cfd6e4');
+  }
+
+  // Arrivé au bord : il disparaît du monde (et reviendra).
+  vanish(u) {
+    u.remove = true;
+    u.escaping = false;
+    this.returning.push({ u, at: this.game.time + rand(35, 90) });
+    this.emit('vanish', { u, by: u.sparedBy || u.koBy });
+  }
+
+  comeBack(u) {
+    const g = this.game;
+    if (!g.world) return;
+    // une nouvelle cicatrice, parfois plus fort qu'avant
+    const free = Object.keys(SCARS).filter((s) => !u.scars.includes(s));
+    if (free.length) u.addScar(pick(free));
+    if (Math.random() < 0.5 && u.level < MAX_LEVEL) { u.setLevel(u.level + 1); u.xp = Math.max(u.xp, LEVEL_XP[u.level - 1]); }
+    const foe = u.sparedBy || u.koBy;
+    u.nemesis = foe && foe.alive && !foe.remove ? foe : null;
+    u.deeds.returns++;
+    u.remove = false;
+    u.alive = true;
+    u.ko = false;
+    u.escaping = false;
+    u.hp = u.maxHp;
+    u.state = 'idle';
+    u.setAnim('idle', true);
+    u.target = null;
+    u.taunted = false;
+    u.z = 0;
+    // il revient par un bord du monde
+    const w = g.world, side = Math.floor(Math.random() * 4);
+    u.x = side === 0 ? 0.5 : side === 1 ? w.w - 0.5 : rand(1, w.w - 1);
+    u.y = side === 2 ? 0.5 : side === 3 ? w.h - 0.5 : rand(1, w.h - 1);
+    this.remember(u, 'returned', u);
+    this.addRenown(u, 15);
+    this.checkEpithet(u);
+    g.units.push(u);
+    g.effects.dust(u.sx, u.sy, 10);
+    this.emit('return', { u, foe: u.nemesis });
+  }
+}

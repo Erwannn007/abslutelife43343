@@ -80,6 +80,15 @@ export class Renderer {
     dead.sort((a, c) => a.x + a.y - (c.x + c.y));
 
     for (const u of dead) this.drawUnit(b, game, u);
+    // étoiles qui tournent au-dessus des soldats K.O.
+    for (const u of dead) {
+      if (!u.ko) continue;
+      for (let i = 0; i < 3; i++) {
+        const a = t * 4 + (i * Math.PI * 2) / 3;
+        b.fillStyle = i ? '#ffe07a' : '#fff6d8';
+        b.fillRect(Math.round(u.sx + Math.cos(a) * 6), Math.round(u.sy - 14 + Math.sin(a) * 2), 1, 1);
+      }
+    }
     const sel = game.selected;
     if (sel && sel.alive) this.drawSelection(b, sel, t);
     for (const u of live) b.drawImage(this.shadow, Math.round((u.x - u.y) * 16) - 8, Math.round((u.x + u.y) * 8) - 3);
@@ -99,7 +108,7 @@ export class Renderer {
   }
 
   drawUnit(b, game, u) {
-    const spr = game.sprites.get(u.type, u.level, u.anim, u.dir, u.frame, u.flash > 0, u.persona.size);
+    const spr = game.sprites.get(u.type, u.level, u.anim, u.dir, u.frame, u.flash > 0, u.persona.size, u.variant);
     let alpha = 1;
     if (!u.alive) {
       const left = CONFIG.UNITS.corpseTime - u.deadTime;

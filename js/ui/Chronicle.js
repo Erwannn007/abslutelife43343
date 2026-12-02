@@ -3,7 +3,7 @@ import { ICON_URL } from './theme.js';
 import { FACTIONS } from '../entities/factions.js';
 
 // Chronique : les hauts faits du champ de bataille, sur des bandes de parchemin
-// qui apparaissent puis s'effacent (victimes, montées de grade).
+// qui apparaissent puis s'effacent (victimes, grâces, retours, vengeances, surnoms…).
 const MAX = 4;
 
 export class Chronicle {
@@ -11,15 +11,30 @@ export class Chronicle {
     this.game = game;
     this.root = el('div', { class: 'chronicle hidden' });
     game.ui.append(this.root);
-    game.bus.on('death', ({ victim, killer }) => {
+
+    game.bus.on('death', ({ victim, killer, executed }) => {
       if (!killer) return;
-      this.add('skull', [this.who(killer), ' a abattu ', this.who(victim)]);
+      this.add('skull', [this.who(killer), executed ? ' a achevé ' : ' a abattu ', this.who(victim)]);
     });
     game.bus.on('levelup', (u) => this.add('up', [this.who(u), ` devient ${u.title}`]));
+    game.bus.on('legend', (e) => {
+      switch (e.kind) {
+        case 'spare': this.add('star', [this.who(e.a), ' a épargné ', this.who(e.t)]); break;
+        case 'vanish': this.add('skull', [this.who(e.u), ', laissé pour mort, a disparu…']); break;
+        case 'return':
+          this.add('sword', e.foe
+            ? [this.who(e.u), ' est revenu ! Il veut la peau de ', this.who(e.foe)]
+            : [this.who(e.u), " est revenu d'entre les morts"]);
+          break;
+        case 'vengeance': this.add('sword', [this.who(e.u), ' s\'est vengé de ', this.who(e.t)]); break;
+        case 'epithet': this.add('star', [this.who(e.u, true), ` est désormais appelé « ${e.u.epithet} »`]); break;
+        case 'renown': this.add('up', [this.who(e.u), ` est désormais ${e.tier.toLowerCase()}`]); break;
+      }
+    });
   }
 
-  who(u) {
-    const s = el('span', { text: u.name });
+  who(u, plain = false) {
+    const s = el('span', { text: plain ? u.name : u.displayName });
     s.style.color = FACTIONS[u.faction].ink;
     return s;
   }

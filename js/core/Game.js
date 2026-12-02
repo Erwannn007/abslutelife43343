@@ -16,6 +16,7 @@ import { AISystem } from '../systems/AISystem.js';
 import { CombatSystem } from '../systems/CombatSystem.js';
 import { PhysicsSystem } from '../systems/PhysicsSystem.js';
 import { Projectiles } from '../systems/Projectiles.js';
+import { Nemesis } from '../systems/Nemesis.js';
 import { buildTools } from '../tools/tools.js';
 import { fromIso } from '../render/iso.js';
 import { MainMenu } from '../ui/MainMenu.js';
@@ -41,6 +42,7 @@ export class Game {
     this.combat = new CombatSystem(this);
     this.physics = new PhysicsSystem(this);
     this.projectiles = new Projectiles(this);
+    this.nemesis = new Nemesis(this);
     this.world = null;
     this.units = [];
     this.mode = 'menu'; // 'menu' (aperçu en fond) | 'play'
@@ -86,6 +88,7 @@ export class Game {
     this.selected = null;
     this.effects.clear();
     this.projectiles.clear();
+    this.nemesis.clear();
     this.renderer.setWorld(world);
     // limites de la caméra = boîte du losange du monde (en pixels iso)
     this.camera.setBounds({ x0: -world.h * 16, x1: world.w * 16, y0: 0, y1: (world.w + world.h) * 8 + 16 });
@@ -163,6 +166,7 @@ export class Game {
     u.xp += amount;
     while (u.level < MAX_LEVEL && u.xp >= LEVEL_XP[u.level]) {
       u.setLevel(u.level + 1);
+      this.nemesis.addRenown(u, 5);
       this.effects.levelUp(u.sx, u.sy);
       this.effects.text(u.sx, u.sy - 46, `${u.title} !`, '#ffe07a', true);
       this.bus.emit('levelup', u);
@@ -182,6 +186,7 @@ export class Game {
     for (const u of this.units) u.update(dt, this);
     this.physics.update(dt);
     this.projectiles.update(dt);
+    this.nemesis.update(dt);
     this.effects.update(dt);
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 30);
     this.units = this.units.filter((u) => !u.remove && !(!u.alive && u.deadTime > CONFIG.UNITS.corpseTime));

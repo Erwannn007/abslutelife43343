@@ -23,6 +23,9 @@ export const MOVES = {
   tempest:   { name: 'Tempête', anim: 'spin', speed: 1.2, hits: [{ f: 3, mult: 1.1, aoe: 1.9, knock: 6 }, { f: 6, mult: 1.2, aoe: 1.9, knock: 6 }], cd: 7, needNear: 1 },
   oni:       { name: 'Fureur oni', anim: 'cast', hits: [{ f: 3, buff: { damage: 1.5, speed: 1.3, dur: 8 } }], cd: 20, self: true },
 
+  // ---- Nemesis : coup de grâce sur un vaincu à terre
+  execute: { name: 'Coup de grâce', anim: 'attack', hits: [{ f: 3, execute: true }] },
+
   // ---- Gobelins : vifs et sournois
   stab:       { name: 'Coup de dague', anim: 'attack', hits: [{ f: 3, mult: 1 }] },
   gash:       { name: 'Entaille', anim: 'attack2', hits: [{ f: 3, mult: 1.1 }] },

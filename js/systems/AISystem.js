@@ -1,6 +1,7 @@
 import { areHostile } from '../entities/factions.js';
 import { rand, pick } from '../core/rng.js';
 import { MOVES } from './moves.js';
+import { renownTier } from './Nemesis.js';
 
 // Cerveau des soldats. Chacun se bat selon son tempérament :
 //  - lâche : fuit quand il est blessé ou débordé, revient une fois remis
@@ -11,10 +12,12 @@ import { MOVES } from './moves.js';
 export class AISystem {
   constructor(game) { this.game = game; }
 
-  isEnemy(u, o) { return o.alive && o !== u && o.z <= 0 && areHostile(u.faction, o.faction); }
+  isEnemy(u, o) { return o.alive && !o.escaping && o !== u && o.z <= 0 && areHostile(u.faction, o.faction); }
 
   findEnemy(u) {
     const T = u.temper;
+    // vengeance : l'ennemi juré passe avant tout, où qu'il soit
+    if (u.nemesis && u.nemesis.alive && !u.nemesis.escaping && !u.nemesis.remove) return u.nemesis;
     if (T.vengeful && u.lastAttacker && u.lastAttacker.alive) return u.lastAttacker;
     let best = null, bestScore = Infinity;
     for (const o of this.game.units) {
@@ -82,6 +85,48 @@ export class AISystem {
       u.cooldown -= dt;
       u.retarget -= dt;
       if (u.state === 'attack' || u.state === 'hurt' || u.state === 'cheer') { u.vx = u.vy = 0; continue; }
+      // relevé après un K.O. : il fuit en boitant vers le bord du monde (et reviendra)
+      if (u.escaping) { this.escape(u); continue; }
+      // un vaincu à ses pieds : l'achever ou l'épargner
+      if (u.pendingKO) {
+        const v = u.pendingKO;
+        if (!v.ko || v.remove) { u.pendingKO = null; }
+        else {
+          if (!u.koChoice) u.koChoice = this.game.nemesis.decide(u, v);
+          if (u.koChoice === 'spare') { this.game.nemesis.spare(u, v); u.pendingKO = null; u.koChoice = null; }
+          else {
+            const dx = v.x - u.x, dy = v.y - u.y, d = Math.hypot(dx, dy) || 1;
+            u.face(dx, dy);
+            u.target = v;
+            if (d > 0.9) { u.vx = (dx / d) * u.stats.speed; u.vy = (dy / d) * u.stats.speed; u.setState('walk'); }
+            else { u.startMove('execute', this.game); u.pendingKO = null; u.koChoice = null; }
+            continue;
+          }
+        }
+      }
+      // ---- renommée : de temps en temps, il jauge ceux qui l'entourent
+      if (u.retarget <= 0) {
+        // moral : une légende alliée à côté donne du cœur à l'ouvrage
+        let best = 0;
+        for (const o of this.game.grid.query(u.x, u.y, 3)) {
+          if (o !== u && o.alive && !areHostile(u.faction, o.faction)) best = Math.max(best, renownTier(o));
+        }
+        u.morale = best >= 2 ? 1 + 0.08 * best : 1;
+        // peur : un ennemi redouté ou légendaire fait fuir ceux qui en ont la possibilité
+        if (u.temper.flee > 0 && u.feared <= 0 && !u.fleeing) {
+          const mine = renownTier(u);
+          for (const o of this.game.grid.query(u.x, u.y, 3.5)) {
+            if (!this.isEnemy(u, o)) continue;
+            const tier = renownTier(o);
+            if (tier >= 2 && tier > mine && o.level >= u.level && Math.random() < 0.35 * tier) {
+              u.feared = 2.5;
+              u.fearFrom = o;
+              this.shout(u, `C'est ${o.displayName} !`, '#c8a0ff');
+              break;
+            }
+          }
+        }
+      }
       // terrifié (rugissement) : il fuit celui qui lui a fait peur
       if (u.feared > 0 && u.fearFrom && u.fearFrom.alive) {
         const dx = u.x - u.fearFrom.x, dy = u.y - u.fearFrom.y, d = Math.hypot(dx, dy) || 1;
@@ -112,6 +157,8 @@ export class AISystem {
         u.fleeing = true;
         u.fleeT = 3;
         u.target = null;
+        u.deeds.flees++;
+        this.game.nemesis.checkEpithet(u);
         this.shout(u, 'Fuyez !', '#cfd6e4');
       }
       if (u.fleeing) {
@@ -135,6 +182,12 @@ export class AISystem {
       if (!t) { this.wander(u, dt); continue; }
       const dx = t.x - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy) || 1;
       u.face(dx, dy);
+      // retrouvailles avec l'ennemi juré
+      if (t === u.nemesis && !u.taunted && d < 5) {
+        u.taunted = true;
+        u.shoutT = 0;
+        this.shout(u, pick([`Tu te souviens de moi, ${t.name} ?`, "Tu aurais dû m'achever !", `${t.name} ! Je suis revenu pour toi.`]), '#ff8a6a');
+      }
 
       // ---- prudent : recule après un coup, attend sa recharge hors de portée
       if (u.backoff > 0 || (T.backoff && u.cooldown > 0.35 && d < u.stats.range * 1.6)) {
@@ -157,6 +210,18 @@ export class AISystem {
         u.setState('idle');
       }
     }
+  }
+
+  escape(u) {
+    const w = this.game.world;
+    const opts = [[u.x, 0, u.x], [w.w - u.x, 1, u.y], [u.y, 2, u.y], [w.h - u.y, 3, u.x]];
+    opts.sort((a, b) => a[0] - b[0]);
+    if (opts[0][0] < 0.6) { this.game.nemesis.vanish(u); return; }
+    const side = opts[0][1], dx = side === 0 ? -1 : side === 1 ? 1 : 0, dy = side === 2 ? -1 : side === 3 ? 1 : 0;
+    u.vx = dx * u.stats.speed * 0.7;
+    u.vy = dy * u.stats.speed * 0.7;
+    u.face(dx, dy);
+    u.setState('walk');
   }
 
   wander(u, dt) {

@@ -17,8 +17,23 @@ export class Unit {
     this.id = NEXT_ID++;
     this.type = type;
     this.faction = type.faction;
-    this.name = pick(type.names);
     this.persona = rollPersonality();
+    this.name = pick(this.persona.sex === 'female' && type.namesF ? type.namesF : type.names);
+    // ---- Nemesis : histoire de l'individu
+    this.renown = 0;
+    this.epithet = null;
+    this.epithetRank = null;
+    this.memory = [];      // souvenirs marquants (les plus récents d'abord)
+    this.scars = [];       // cicatrices visibles
+    this.nemesis = null;   // ennemi juré à abattre (vengeance)
+    this.deeds = { killsByType: {}, giantKills: 0, legendKills: 0, executions: 0, spares: 0, flees: 0, returns: 0, vengeances: 0 };
+    this.ko = false;       // à terre, vaincu mais vivant
+    this.koBy = null;
+    this.sparedBy = null;
+    this.pendingKO = null; // vaincu dont il doit décider le sort
+    this.escaping = false; // se relève et fuit vers le bord du monde
+    this.morale = 1;       // bonus de dégâts près d'une légende alliée
+    this.refreshVariant();
     this.x = x;
     this.y = y;
     this.z = CONFIG.UNITS.spawnHeight; // tombe du ciel à l'apparition
@@ -64,6 +79,19 @@ export class Unit {
     this.wy = null;
   }
 
+  get displayName() { return this.epithet ? `${this.name} ${this.epithet}` : this.name; }
+
+  // Apparence propre à l'individu (sexe, cicatrices) : clé de cache des sprites.
+  refreshVariant() {
+    const fem = this.persona.sex === 'female';
+    this.variant = { fem, scars: this.scars.slice(), key: `${fem ? 'f' : 'm'}${this.scars.join('.')}` };
+  }
+
+  addScar(s) {
+    if (!this.scars.includes(s)) this.scars.push(s);
+    this.refreshVariant();
+  }
+
   get sx() { return (this.x - this.y) * 16; }
   get sy() { return (this.x + this.y) * 8; }
   get title() { return this.type.levels[this.level - 1].title; }
@@ -74,7 +102,7 @@ export class Unit {
   get traitLabels() { return this.persona.traits.map((t) => TRAITS[t].label); }
 
   // Multiplicateurs du moment (fureur, rage).
-  get damageMul() { return (this.buff ? this.buff.damage : 1) * (this.raging ? 1.35 : 1); }
+  get damageMul() { return (this.buff ? this.buff.damage : 1) * (this.raging ? 1.35 : 1) * this.morale; }
   get speedMul() { return (this.buff ? this.buff.speed : 1) * (this.raging ? 1.15 : 1); }
 
   setLevel(level) {
@@ -184,7 +212,7 @@ export class Unit {
         this.hp -= this.bleed.dps * dt;
         this.sinceHit = 0;
         if (Math.random() < dt * 6) game.effects.blood(this.sx, this.sy, 0, 0.3, 1);
-        if (this.hp <= 0) { game.combat.kill(this, this.bleed.by); return; }
+        if (this.hp <= 0) { game.combat.kill(this, this.bleed.by, { noKO: true }); return; }
         if (this.bleed.left <= 0) this.bleed = null;
       }
       // rage (tempérament enragé)
@@ -205,7 +233,7 @@ export class Unit {
         this.x += this.dashDir.x * step;
         this.y += this.dashDir.y * step;
         this.dashDir.left -= step;
-        if (Math.random() < 0.6) game.effects.ghost(game.sprites.get(this.type, this.level, this.anim, this.dir, this.frame, false, this.persona.size), this.sx, this.sy - this.z);
+        if (Math.random() < 0.6) game.effects.ghost(game.sprites.get(this.type, this.level, this.anim, this.dir, this.frame, false, this.persona.size, this.variant), this.sx, this.sy - this.z);
       }
     }
 
@@ -216,7 +244,7 @@ export class Unit {
     this.ky *= damp;
     game.world.clampEntity(this);
 
-    if (!this.alive) this.deadTime += dt;
+    if (!this.alive && !this.ko) this.deadTime += dt;
     if (this.backoff > 0) this.backoff -= dt;
 
     const meta = animMeta(this.type, this.anim);
