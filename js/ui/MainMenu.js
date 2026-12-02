@@ -1,29 +1,35 @@
 import { el } from './dom.js';
 import { CONFIG } from '../config.js';
+import { TEX } from './theme.js';
 
-// Écran titre : choix de la taille du monde.
+// Écran titre : panneau de bois, parchemin des tailles de monde, bouton de mousse.
 export class MainMenu {
   constructor(game) {
     this.game = game;
     this.size = CONFIG.DEFAULT_SIZE;
 
-    this.sizeBtns = Object.entries(CONFIG.WORLD_SIZES).map(([key, s]) => {
-      const b = el('button', { class: 'px-btn size-btn', onclick: () => this.select(key) },
-        [s.label, el('small', { text: `${s.w}×${s.h}` })]);
+    this.sizeBtns = Object.entries(CONFIG.WORLD_SIZES).map(([key, s], i) => {
+      const b = el('button', { class: 'slot size-btn', onclick: () => this.select(key) }, [
+        el('img', { src: TEX[`map${i}`], alt: '' }),
+        s.label,
+        el('small', { text: `${s.w}×${s.h}` }),
+      ]);
       b.dataset.size = key;
       return b;
     });
 
-    this.resumeBtn = el('button', { class: 'px-btn', text: 'Reprendre', onclick: () => this.hide() });
+    this.resumeBtn = el('button', { class: 'wbtn', text: 'Reprendre', onclick: () => this.hide() });
 
     this.root = el('div', { class: 'menu-screen' }, [
-      el('div', { class: 'panel menu' }, [
-        el('h1', { class: 'title', html: 'ABSOLUTE<br>LIFE' }),
+      el('div', { class: 'wood menu' }, [
+        el('div', { class: 'logo', html: 'ABSOLUTE<br>LIFE' }),
         el('p', { class: 'sub', text: 'Crée ton monde et regarde-le vivre' }),
-        el('div', { class: 'label', text: 'Taille du monde' }),
-        el('div', { class: 'sizes' }, this.sizeBtns),
+        el('div', { class: 'parch' }, [
+          el('div', { class: 'label', text: 'Taille du monde' }),
+          el('div', { class: 'sizes' }, this.sizeBtns),
+        ]),
         el('div', { class: 'menu-actions' }, [
-          el('button', { class: 'px-btn primary', text: 'Créer le monde', onclick: () => game.newWorld(this.size) }),
+          el('button', { class: 'wbtn moss', text: 'Créer le monde', onclick: () => game.newWorld(this.size) }),
           this.resumeBtn,
         ]),
       ]),

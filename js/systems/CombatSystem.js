@@ -105,7 +105,7 @@ export class CombatSystem {
       a.kills++;
       fx.blood(t.sx, t.sy, snx, sny, 16);
       g.giveXp(a, (30 + 12 * t.level) * (a.stats.xp || 1));
-      g.bus.emit('death', t);
+      g.bus.emit('death', { victim: t, killer: a });
     } else {
       t.hurt();
     }

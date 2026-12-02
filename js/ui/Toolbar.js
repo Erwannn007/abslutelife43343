@@ -1,8 +1,9 @@
 import { el } from './dom.js';
 import { MAX_LEVEL } from '../entities/unitTypes.js';
+import { ICON_URL } from './theme.js';
 
-// Barre d'outils du bas (générée depuis la liste des outils)
-// + bouton de niveau des soldats posés (NIV 1 → 5).
+// Barre d'outils du bas : emplacements creusés dans une planche de bois,
+// étiquette de parchemin pour l'outil choisi, et sélecteur de niveau.
 export class Toolbar {
   constructor(game) {
     this.game = game;
@@ -10,12 +11,18 @@ export class Toolbar {
     this.buttons = game.tools.map((tool) => {
       const img = el('img', { src: tool.icon(game), alt: tool.label });
       this.imgs.push([tool, img]);
-      const b = el('button', { class: 'px-btn tool', onclick: () => this.select(tool) }, [img, el('span', { text: tool.label })]);
+      const b = el('button', { class: 'slot', onclick: () => this.select(tool) }, [img]);
       b.dataset.tool = tool.id;
       return b;
     });
-    this.levelBtn = el('button', { class: 'px-btn tool level-btn', onclick: () => this.cycleLevel() });
-    this.root = el('div', { class: 'toolbar hidden' }, [...this.buttons, this.levelBtn]);
+    this.stars = el('div', { class: 'stars' });
+    this.levelTxt = el('div');
+    this.levelBtn = el('button', { class: 'slot level', onclick: () => this.cycleLevel() }, [el('div', {}, [this.stars, this.levelTxt])]);
+    this.tag = el('div', { class: 'parch tool-tag' });
+    this.root = el('div', { class: 'toolbar hidden' }, [
+      this.tag,
+      el('div', { class: 'wood hotbar' }, [...this.buttons, this.levelBtn]),
+    ]);
     game.ui.append(this.root);
     this.select(game.tool);
     this.renderLevel();
@@ -26,17 +33,25 @@ export class Toolbar {
     this.renderLevel();
     // les icônes des soldats montrent l'équipement du niveau choisi
     for (const [tool, img] of this.imgs) if (tool.type) img.src = tool.icon(this.game);
+    this.renderTag();
   }
 
   renderLevel() {
     const n = this.game.spawnLevel;
-    const stars = n > 5 ? `<i class="legend">${'★'.repeat(n - 5)}</i>` : '★'.repeat(n);
-    this.levelBtn.innerHTML = `<span class="lvl-stars">${stars}</span><span>Niv ${n}</span>`;
+    this.stars.replaceChildren(...Array.from({ length: n }, (_, i) => el('img', { src: ICON_URL.star, alt: '', class: i >= 5 ? 'legend' : '' })));
+    this.levelTxt.textContent = `Niv ${n}`;
+  }
+
+  renderTag() {
+    const t = this.game.tool;
+    const lvl = t.type ? ` · ${t.type.levels[this.game.spawnLevel - 1].title}` : '';
+    this.tag.textContent = `${t.label}${lvl}`;
   }
 
   select(tool) {
     this.game.tool = tool;
     for (const b of this.buttons) b.classList.toggle('on', b.dataset.tool === tool.id);
+    this.renderTag();
   }
 
   show() { this.root.classList.remove('hidden'); }

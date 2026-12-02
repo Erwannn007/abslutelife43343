@@ -1,0 +1,223 @@
+// Thème de l'interface : bois, parchemin, or et tissu, en pixel art généré par code
+// (mêmes rampes de 4 tons et même grain que le monde). Les textures sont posées en
+// variables CSS (--tex-*) et utilisées en border-image / background dans style.css.
+import { makeBuffer, outlineBuffer, hash, ramp, hex } from '../render/raster.js';
+
+export const P = 2; // pixels écran (CSS) par pixel d'interface
+
+export const PAL = {
+  WOOD: ramp('#3d2614', '#5e3d22', '#86593a', '#a87a52'),
+  DARKWOOD: ramp('#1e120a', '#2e1c10', '#45301c', '#5e4228'),
+  PARCH: ramp('#b09a72', '#d2c19a', '#e9dcb8', '#f8efd4'),
+  GOLD: ramp('#6b4a10', '#b0851e', '#e0b23a', '#ffe07a'),
+  IRON: ramp('#2a2e36', '#4a505c', '#7a828f', '#b4bac4'),
+  MOSS: ramp('#1f3d1c', '#2f6b2c', '#468a37', '#6fb34a'),
+  BLUE: ramp('#14213c', '#2a4474', '#3d62a0', '#5d88c8'),
+  RED: ramp('#3a0a10', '#8a1626', '#c42838', '#ec5a5e'),
+  INK: hex('#1e120a'),
+};
+
+function toURL(buf, s = P) {
+  const c = document.createElement('canvas');
+  c.width = buf.w * s;
+  c.height = buf.h * s;
+  const x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  const src = document.createElement('canvas');
+  src.width = buf.w;
+  src.height = buf.h;
+  src.getContext('2d').putImageData(new ImageData(buf.data, buf.w, buf.h), 0, 0);
+  x.drawImage(src, 0, 0, c.width, c.height);
+  return c.toDataURL();
+}
+
+// Distance au bord + coin arrondi d'un pixel.
+function edge(x, y, n, m = n) {
+  return Math.min(x, y, n - 1 - x, m - 1 - y);
+}
+function cut(x, y, n, m = n) {
+  const cx = Math.min(x, n - 1 - x), cy = Math.min(y, m - 1 - y);
+  return cx + cy < 1;
+}
+
+// Cadre de bois clouté (24x24, découpe 8).
+function woodFrame(R = PAL.WOOD, trim = null) {
+  const N = 24, b = makeBuffer(N, N);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      if (cut(x, y, N)) continue;
+      const e = edge(x, y, N), tl = x + y < N - 1;
+      let c;
+      if (e === 0) c = PAL.INK;
+      else if (e === 1) c = trim ? trim[tl ? 3 : 1] : R[tl ? 3 : 1];
+      else if (e <= 6) {
+        let s = 2;
+        const h = hash(x >> 1, y, 7);
+        if (h < 0.2) s = 1; else if (h > 0.93) s = 3;
+        if ((x * 3 + y * 7) % 11 === 0) s = 1; // veines
+        if (e === 6) s = tl ? 1 : 2;
+        c = R[s];
+      } else if (e === 7) c = PAL.DARKWOOD[1];
+      else c = R[1];
+      b.set(x, y, c);
+    }
+  }
+  for (const [nx, ny] of [[3, 3], [N - 5, 3], [3, N - 5], [N - 5, N - 5]]) {
+    b.set(nx, ny, PAL.IRON[3]); b.set(nx + 1, ny, PAL.IRON[2]);
+    b.set(nx, ny + 1, PAL.IRON[2]); b.set(nx + 1, ny + 1, PAL.IRON[0]);
+  }
+  return b;
+}
+
+// Parchemin (24x24, découpe 6) : bords assombris, fibres.
+function parchFrame() {
+  const N = 24, b = makeBuffer(N, N), R = PAL.PARCH;
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      if (cut(x, y, N)) continue;
+      const e = edge(x, y, N), h = hash(x, y, 13);
+      let c;
+      if (e === 0) c = hex('#4a3018');
+      else if (e === 1) c = R[0];
+      else if (e === 2) c = R[h < 0.5 ? 0 : 1];
+      else c = R[h < 0.08 ? 1 : h > 0.97 ? 3 : 2];
+      b.set(x, y, c);
+    }
+  }
+  return b;
+}
+
+// Grain de remplissage répétable (32x32).
+function tile(R, seed, fibers = false) {
+  const N = 32, b = makeBuffer(N, N);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const h = hash(x, y, seed);
+      let s = 2;
+      if (h < 0.1) s = 1; else if (h > 0.96) s = 3;
+      if (fibers && (y * 5 + (x >> 2)) % 13 === 0 && h < 0.5) s = 1;
+      if (!fibers && (y % 8 === 0 || ((x * 3 + y * 7) % 17 === 0 && h < 0.6))) s = 1; // planches et veines
+      b.set(x, y, R[s]);
+    }
+  }
+  return b;
+}
+
+// Emplacement creusé (20x20, découpe 6). on = cadre doré du choix actif.
+function slot(on) {
+  const N = 20, b = makeBuffer(N, N), W = PAL.DARKWOOD;
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      if (cut(x, y, N)) continue;
+      const e = edge(x, y, N), tl = x + y < N - 1, h = hash(x, y, 21);
+      let c;
+      if (e === 0) c = PAL.INK;
+      else if (on && e === 1) c = PAL.GOLD[3];
+      else if (on && e === 2) c = PAL.GOLD[1];
+      else if (e === 1) c = tl ? W[0] : PAL.WOOD[2];
+      else if (e === 2) c = tl ? W[1] : W[3];
+      else c = on ? W[h < 0.15 ? 2 : 3] : W[h < 0.15 ? 1 : 2];
+      b.set(x, y, c);
+    }
+  }
+  return b;
+}
+
+// Bouton bombé (16x16, découpe 5). down = enfoncé.
+function button(R, down) {
+  const N = 16, b = makeBuffer(N, N);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      if (cut(x, y, N)) continue;
+      const e = edge(x, y, N), tl = x + y < N - 1, h = hash(x, y, 33);
+      let c;
+      if (e === 0) c = PAL.INK;
+      else if (e === 1) c = R[(tl !== down) ? 3 : 0];
+      else c = R[h < 0.15 ? 1 : 2];
+      b.set(x, y, c);
+    }
+  }
+  return b;
+}
+
+// Bannière de faction : tissu suspendu à une hampe, bas en queue d'aronde.
+function banner(R) {
+  const W = 30, H = 38, b = makeBuffer(W, H);
+  for (let x = 1; x < W - 1; x++) { b.set(x, 1, PAL.WOOD[3]); b.set(x, 2, PAL.WOOD[1]); }
+  for (const kx of [0, W - 2]) { b.set(kx, 1, PAL.GOLD[3]); b.set(kx + 1, 1, PAL.GOLD[2]); b.set(kx, 2, PAL.GOLD[1]); b.set(kx + 1, 2, PAL.GOLD[1]); }
+  for (let x = 3; x < W - 3; x++) {
+    const bottom = H - 2 - Math.round(4 * (1 - Math.abs(x - (W - 1) / 2) / ((W - 6) / 2)));
+    for (let y = 3; y <= bottom; y++) {
+      const h = hash(x, y, 51);
+      let s = x < 8 ? 3 : x > W - 9 ? 1 : 2;
+      if (h < 0.1) s = Math.max(0, s - 1);
+      let c = R[s];
+      if (x === 4 || x === W - 5 || y >= bottom - 1) c = PAL.GOLD[y >= bottom - 1 ? 2 : 3]; // galon doré
+      b.set(x, y, c);
+    }
+  }
+  return outlineBuffer(b, 0.3);
+}
+
+// Losange d'herbe isométrique (aperçu des tailles de monde).
+function isoMap(k) {
+  const W = 34, H = 26, b = makeBuffer(W, H), G = PAL.MOSS;
+  const hw = 6 + k * 5, hh = hw / 2, cx = 17, cy = 10;
+  const inside = (x, y) => Math.abs(x - cx) / hw + Math.abs(y - cy) / hh <= 1;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (inside(x, y)) b.set(x, y, G[hash(x, y, 61) < 0.15 ? 1 : hash(x, y, 62) > 0.9 ? 3 : 2]);
+      else if (y > cy && (inside(x, y - 1) || inside(x, y - 2) || inside(x, y - 3))) b.set(x, y, PAL.WOOD[x < cx ? 2 : 1]); // flanc de terre
+    }
+  }
+  return outlineBuffer(b, 0.3);
+}
+
+// ---------------------------------------------------------------- icônes
+const ICONS = {
+  pause: ['.##.##.', '.##.##.', '.##.##.', '.##.##.', '.##.##.', '.##.##.', '.##.##.'],
+  play: ['.#.....', '.##....', '.###...', '.####..', '.###...', '.##....', '.#.....'],
+  fast: ['#...#....', '##..##...', '###.###..', '########.', '###.###..', '##..##...', '#...#....'],
+  menu: ['.......', '#######', '.......', '#######', '.......', '#######', '.......'],
+  pan: ['....#....', '...###...', '....#....', '.#..#..#.', '#########', '.#..#..#.', '....#....', '...###...', '....#....'],
+  erase: ['#.....#', '##...##', '.##.##.', '..###..', '.##.##.', '##...##', '#.....#'],
+  star: ['...#...', '...#...', '#######', '.#####.', '..###..', '.##.##.', '.#...#.'],
+  skull: ['.#####.', '#######', '#.##.##', '#..#..#', '#######', '.#.#.#.', '.#####.'],
+  sword: ['......#', '.....#.', '....#..', '#..#...', '.##....', '.##....', '#..#...'],
+  up: ['...#...', '..###..', '.#####.', '#######', '..###..', '..###..', '..###..'],
+};
+const ICON_COLORS = {
+  pause: '#f8efd4', play: '#f8efd4', fast: '#f8efd4', menu: '#f8efd4', pan: '#f8efd4',
+  erase: '#ec5a5e', star: '#ffe07a', skull: '#f8efd4', sword: '#dfe5ee', up: '#ffe07a',
+};
+
+function icon(name) {
+  const rows = ICONS[name], w = rows[0].length + 2, h = rows.length + 2, b = makeBuffer(w, h);
+  const col = hex(ICON_COLORS[name]);
+  rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === '#') b.set(x + 1, y + 1, col); }));
+  return outlineBuffer(b, 0.2);
+}
+
+export const ICON_URL = {};
+export const TEX = {};
+
+// Construit toutes les textures et les expose au CSS.
+export function installTheme() {
+  const root = document.documentElement.style;
+  const set = (name, buf, s) => { TEX[name] = toURL(buf, s); root.setProperty(`--tex-${name}`, `url("${TEX[name]}")`); };
+  set('wood', woodFrame());
+  set('wood-gold', woodFrame(PAL.WOOD, PAL.GOLD));
+  set('parch', parchFrame());
+  set('wood-tile', tile(PAL.WOOD, 3));
+  set('parch-tile', tile(PAL.PARCH, 5, true));
+  set('slot', slot(false));
+  set('slot-on', slot(true));
+  set('btn', button(PAL.WOOD, false));
+  set('btn-down', button(PAL.WOOD, true));
+  set('btn-moss', button(PAL.MOSS, false));
+  set('btn-moss-down', button(PAL.MOSS, true));
+  set('banner-blue', banner(PAL.BLUE));
+  set('banner-red', banner(PAL.RED));
+  for (let k = 0; k < 3; k++) TEX[`map${k}`] = toURL(isoMap(k));
+  for (const name of Object.keys(ICONS)) ICON_URL[name] = toURL(icon(name), 3);
+}

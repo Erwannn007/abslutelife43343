@@ -1,45 +1,60 @@
 import { el } from './dom.js';
 import { UNIT_TYPES } from '../entities/unitTypes.js';
 import { CONFIG } from '../config.js';
+import { ICON_URL } from './theme.js';
 
-// Barre du haut : compteurs d'unités vivantes, pause, vitesse, menu.
+// Barre du haut : bannières de faction (soldats vivants), pause, vitesse, menu.
 export class HUD {
   constructor(game) {
     this.game = game;
     this.counters = {};
+    this.last = {};
 
-    const counts = el('div', { class: 'counts' }, Object.values(UNIT_TYPES).map((t) => {
+    const banners = el('div', { class: 'banners' }, Object.values(UNIT_TYPES).map((t) => {
       const num = el('span', { text: '0' });
-      this.counters[t.id] = num;
-      return el('div', { class: 'count', title: t.plural }, [el('img', { src: game.sprites.icon(t), alt: t.name }), num]);
+      const b = el('div', { class: `banner ${t.faction}`, title: t.plural }, [el('img', { src: game.sprites.icon(t), alt: t.name }), num]);
+      this.counters[t.id] = { num, b };
+      return b;
     }));
 
-    this.pauseBtn = el('button', { class: 'px-btn', text: 'II', onclick: () => this.togglePause() });
-    this.speedBtn = el('button', { class: 'px-btn', text: 'x1', onclick: () => this.cycleSpeed() });
-    const menuBtn = el('button', { class: 'px-btn', text: 'Menu', onclick: () => game.openMenu() });
+    this.pauseImg = el('img', { src: ICON_URL.pause, alt: 'Pause' });
+    this.pauseBtn = el('button', { class: 'wbtn', onclick: () => this.togglePause() }, [this.pauseImg]);
+    this.speedTxt = el('b', { text: 'x1' });
+    this.speedBtn = el('button', { class: 'wbtn', onclick: () => this.cycleSpeed() }, [el('img', { src: ICON_URL.fast, alt: 'Vitesse' }), this.speedTxt]);
+    const menuBtn = el('button', { class: 'wbtn', onclick: () => game.openMenu() }, [el('img', { src: ICON_URL.menu, alt: 'Menu' })]);
 
-    this.root = el('div', { class: 'hud-top hidden' }, [counts, el('div', { class: 'hud-btns' }, [this.pauseBtn, this.speedBtn, menuBtn])]);
+    this.root = el('div', { class: 'hud-top hidden' }, [banners, el('div', { class: 'hud-btns' }, [this.pauseBtn, this.speedBtn, menuBtn])]);
     game.ui.append(this.root);
     setInterval(() => this.refresh(), 250);
   }
 
   togglePause() {
     this.game.paused = !this.game.paused;
-    this.pauseBtn.textContent = this.game.paused ? '▶' : 'II';
+    this.pauseImg.src = this.game.paused ? ICON_URL.play : ICON_URL.pause;
     this.pauseBtn.classList.toggle('on', this.game.paused);
   }
 
   cycleSpeed() {
     const list = CONFIG.SIM.speeds, i = (list.indexOf(this.game.speed) + 1) % list.length;
     this.game.speed = list[i];
-    this.speedBtn.textContent = `x${this.game.speed}`;
+    this.speedTxt.textContent = `x${this.game.speed}`;
+    this.speedBtn.classList.toggle('on', this.game.speed > 1);
   }
 
   refresh() {
     if (this.root.classList.contains('hidden')) return;
     const n = {};
     for (const u of this.game.units) if (u.alive) n[u.type.id] = (n[u.type.id] || 0) + 1;
-    for (const [id, span] of Object.entries(this.counters)) span.textContent = n[id] || 0;
+    for (const [id, c] of Object.entries(this.counters)) {
+      const v = n[id] || 0;
+      if (v !== this.last[id]) {
+        c.num.textContent = v;
+        c.b.classList.remove('bump');
+        void c.b.offsetWidth; // relance l'animation
+        c.b.classList.add('bump');
+        this.last[id] = v;
+      }
+    }
   }
 
   show() { this.root.classList.remove('hidden'); }

@@ -21,6 +21,7 @@ import { MainMenu } from '../ui/MainMenu.js';
 import { HUD } from '../ui/HUD.js';
 import { Toolbar } from '../ui/Toolbar.js';
 import { UnitCard } from '../ui/UnitCard.js';
+import { Chronicle } from '../ui/Chronicle.js';
 import { LEVEL_XP, MAX_LEVEL } from '../entities/unitTypes.js';
 import { scaleOf } from '../render/sprites/SpriteCache.js';
 
@@ -58,6 +59,7 @@ export class Game {
     this.hud = new HUD(this);
     this.toolbar = new Toolbar(this);
     this.card = new UnitCard(this);
+    this.chronicle = new Chronicle(this);
     const onResize = () => this.renderer.resize();
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
@@ -67,6 +69,11 @@ export class Game {
     // les autres niveaux, plus tard et en douceur
     setTimeout(() => this.sprites.prewarm(Object.values(UNIT_TYPES), [2, 3, 4, 5, 6, 7, 8], ['idle', 'walk']), 4000);
     this.loop.start();
+    // écran de chargement : on le retire dès que la première image est dessinée
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const boot = document.getElementById('boot');
+      if (boot) { boot.classList.add('gone'); setTimeout(() => boot.remove(), 600); }
+    }));
   }
 
   loadWorld(world) {
@@ -88,6 +95,7 @@ export class Game {
     this.previewT = 0.5;
     this.hud.hide();
     this.toolbar.hide();
+    this.chronicle.hide();
     this.menu.show(false);
   }
 
@@ -100,6 +108,8 @@ export class Game {
     this.menu.hide();
     this.hud.show();
     this.toolbar.show();
+    this.chronicle.clear();
+    this.chronicle.show();
   }
 
   openMenu() { this.menu.show(this.mode === 'play'); }
