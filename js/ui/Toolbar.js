@@ -30,7 +30,8 @@ export class Toolbar {
 
   renderLevel() {
     const n = this.game.spawnLevel;
-    this.levelBtn.innerHTML = `<span class="lvl-stars">${'★'.repeat(n)}</span><span>Niv ${n}</span>`;
+    const stars = n > 5 ? `<i class="legend">${'★'.repeat(n - 5)}</i>` : '★'.repeat(n);
+    this.levelBtn.innerHTML = `<span class="lvl-stars">${stars}</span><span>Niv ${n}</span>`;
   }
 
   select(tool) {

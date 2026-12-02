@@ -9,6 +9,8 @@ export class CombatSystem {
 
   resolveHit(a, move, hit) {
     const g = this.game, fx = g.effects;
+    if (hit.heal) return this.heal(a, hit.heal);
+    if (hit.buff) return this.fury(a, hit.buff);
     let targets;
     if (hit.aoe) {
       targets = g.grid.query(a.x, a.y, hit.aoe).filter((o) => o.alive && areHostile(a.faction, o.faction) && Math.hypot(o.x - a.x, o.y - a.y) <= hit.aoe);
@@ -29,6 +31,30 @@ export class CombatSystem {
     for (const t of targets) this.strike(a, t, hit);
   }
 
+  // Ralliement : soigne le lanceur et ses alliés proches.
+  heal(a, h) {
+    const g = this.game, fx = g.effects;
+    fx.ring(a.sx, a.sy, h.r * 20, '#9dffa8', 0.6);
+    fx.text(a.sx, a.sy - 46, 'Ralliement !', '#9dffa8', true);
+    for (const o of g.grid.query(a.x, a.y, h.r)) {
+      if (!o.alive || areHostile(a.faction, o.faction) || Math.hypot(o.x - a.x, o.y - a.y) > h.r) continue;
+      const n = Math.round(o.maxHp * (o === a ? h.self : h.allies));
+      o.hp = Math.min(o.maxHp, o.hp + n);
+      fx.sparkle(o.sx, o.sy, ['#9dffa8', '#e6ffe8', '#5ad06a'], 10);
+      fx.text(o.sx, o.sy - 34, `+${n}`, '#9dffa8');
+    }
+  }
+
+  // Fureur : dégâts et vitesse en hausse quelques secondes.
+  fury(a, b) {
+    const fx = this.game.effects;
+    a.buff = { damage: b.damage, speed: b.speed, left: b.dur, color: '#ff4a3a' };
+    fx.ring(a.sx, a.sy, 30, '#ff4a3a', 0.6);
+    fx.ring(a.sx, a.sy, 18, '#ffb0a0', 0.4);
+    fx.text(a.sx, a.sy - 46, 'Fureur !', '#ff4a3a', true);
+    this.game.shake(4);
+  }
+
   strike(a, t, hit) {
     const g = this.game, fx = g.effects;
     const dx = t.x - a.x, dy = t.y - a.y, d = Math.hypot(dx, dy) || 1;
@@ -38,6 +64,8 @@ export class CombatSystem {
     const snx = ex / el, sny = ey / el;
     const ts = t.stats;
     if (!t.target || !t.target.alive) t.target = a; // riposte
+    t.lastAttacker = a;
+    t.sinceHit = 0;
 
     if (!hit.aoe && Math.random() < (ts.dodge || 0)) {
       t.kx += nx * 3.5;
@@ -55,8 +83,10 @@ export class CombatSystem {
       return;
     }
 
-    let dmg = rand(a.stats.damage[0], a.stats.damage[1]) * hit.mult;
-    const crit = Math.random() < (hit.crit ?? 0.1);
+    let dmg = rand(a.stats.damage[0], a.stats.damage[1]) * hit.mult * a.damageMul;
+    // courageux : plus fort quand il est en infériorité numérique
+    if (a.temper.braveBonus && g.ai.enemiesNear(a, 2.5) > g.ai.count(a, 2.5, false) + 1) dmg *= a.temper.braveBonus;
+    const crit = Math.random() < (hit.crit ?? 0.1) + (a.stats.crit || 0);
     if (crit) dmg *= 1.6;
     dmg = Math.max(1, Math.round(dmg - (ts.armor || 0)));
 
@@ -67,14 +97,14 @@ export class CombatSystem {
     t.ky += ny * push;
     fx.blood(t.sx, t.sy, snx, sny, crit ? 14 : 7);
     fx.text(t.sx, t.sy - 36, String(dmg), crit ? '#ff6a3a' : '#ffffff', crit);
-    g.giveXp(a, dmg);
+    g.giveXp(a, dmg * (a.stats.xp || 1));
 
     if (t.hp <= 0) {
       t.hp = 0;
       t.die();
       a.kills++;
       fx.blood(t.sx, t.sy, snx, sny, 16);
-      g.giveXp(a, 30 + 12 * t.level);
+      g.giveXp(a, (30 + 12 * t.level) * (a.stats.xp || 1));
       g.bus.emit('death', t);
     } else {
       t.hurt();

@@ -3,7 +3,7 @@ import { Terrain } from './Terrain.js';
 import { Grass } from './Grass.js';
 import { Wind } from './Wind.js';
 import { makeBuffer } from './raster.js';
-import { HEAD_HEIGHT } from './sprites/SpriteCache.js';
+import { HEAD_HEIGHT, scaleOf } from './sprites/SpriteCache.js';
 
 // Rendu pixel art : la scène est dessinée en pixels de jeu dans un petit tampon
 // (projection iso), puis agrandie d'un bloc à l'écran sans lissage.
@@ -98,7 +98,7 @@ export class Renderer {
   }
 
   drawUnit(b, game, u) {
-    const spr = game.sprites.get(u.type, u.level, u.anim, u.dir, u.frame, u.flash > 0);
+    const spr = game.sprites.get(u.type, u.level, u.anim, u.dir, u.frame, u.flash > 0, u.persona.size);
     let alpha = 1;
     if (!u.alive) {
       const left = CONFIG.UNITS.corpseTime - u.deadTime;
@@ -122,14 +122,17 @@ export class Renderer {
   drawBars(b, game) {
     const zoomedOut = this.camera.zoom < Math.min(this.camera.vw, this.camera.vh) / 420;
     for (const u of this.live) {
-      const x = Math.round((u.x - u.y) * 16) - 7, y = Math.round((u.x + u.y) * 8 - u.z) - HEAD_HEIGHT - 6 - (u.level - 1);
+      const headH = Math.round(HEAD_HEIGHT * scaleOf(u.type, u.level, u.persona.size));
+      const x = Math.round((u.x - u.y) * 16) - 7, y = Math.round((u.x + u.y) * 8 - u.z) - headH - 6;
       // étoiles de niveau (1 à 5), toujours visibles
       if (!zoomedOut || u === game.selected) {
-        const n = u.level, x0 = Math.round((u.x - u.y) * 16) - Math.round(n * 2.5) + 1;
+        // niveaux 1-5 : pastilles dorées ; 6-8 : pastilles rouges (rangs de légende)
+        const legend = u.level > 5, n = legend ? u.level - 5 : u.level;
+        const x0 = Math.round((u.x - u.y) * 16) - Math.round(n * 2.5) + 1;
         for (let i = 0; i < n; i++) {
           b.fillStyle = '#2a1c08';
           b.fillRect(x0 + i * 5 - 1, y - 6, 4, 4);
-          b.fillStyle = n === 5 ? '#fff6d8' : '#ffd54a';
+          b.fillStyle = legend ? '#ff4a4a' : u.level === 5 ? '#fff6d8' : '#ffd54a';
           b.fillRect(x0 + i * 5, y - 5, 2, 2);
         }
       }

@@ -22,6 +22,7 @@ import { HUD } from '../ui/HUD.js';
 import { Toolbar } from '../ui/Toolbar.js';
 import { UnitCard } from '../ui/UnitCard.js';
 import { LEVEL_XP, MAX_LEVEL } from '../entities/unitTypes.js';
+import { scaleOf } from '../render/sprites/SpriteCache.js';
 
 // Chef d'orchestre : possède le monde, les unités, les systèmes et l'interface.
 export class Game {
@@ -64,7 +65,7 @@ export class Game {
     this.startPreview();
     this.sprites.prewarm(Object.values(UNIT_TYPES));
     // les autres niveaux, plus tard et en douceur
-    setTimeout(() => this.sprites.prewarm(Object.values(UNIT_TYPES), [2, 3, 4, 5], ['idle', 'walk']), 4000);
+    setTimeout(() => this.sprites.prewarm(Object.values(UNIT_TYPES), [2, 3, 4, 5, 6, 7, 8], ['idle', 'walk']), 4000);
     this.loop.start();
   }
 
@@ -129,8 +130,9 @@ export class Game {
     let best = null;
     for (const u of this.units) {
       if (!u.alive) continue;
-      const dx = px - u.sx, top = u.sy - u.z - 32;
-      if (Math.abs(dx) <= 9 && py >= top && py <= u.sy + 4 && (!best || u.x + u.y > best.x + best.y)) best = u;
+      const k = scaleOf(u.type, u.level, u.persona.size);
+      const dx = px - u.sx, top = u.sy - u.z - 32 * k;
+      if (Math.abs(dx) <= 9 * k && py >= top && py <= u.sy + 4 && (!best || u.x + u.y > best.x + best.y)) best = u;
     }
     return best;
   }

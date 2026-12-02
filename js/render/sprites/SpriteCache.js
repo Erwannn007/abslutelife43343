@@ -2,10 +2,17 @@ import { renderModel } from '../raster.js';
 import { MODELS } from '../models/index.js';
 import { dirFacing } from '../iso.js';
 import { silhouette, cropToContent } from '../pixel.js';
+import { SIZES } from '../../entities/personality.js';
 
-// Cadre de cuisson d'un humain (comme BRAINLESS : 64x62, origine au sol en 32,50).
-export const SPRITE = { W: 64, H: 62, AX: 32, AY: 50 };
+// Cadre de cuisson d'un humain (large pour les colosses de haut niveau ; rogné ensuite).
+export const SPRITE = { W: 84, H: 92, AX: 42, AY: 76 };
 export const HEAD_HEIGHT = 30;
+const MAX_CACHED = 6000; // au-delà, les images les plus anciennes sont oubliées (recuites si besoin)
+
+// Échelle d'affichage d'un soldat (équipement du niveau x taille).
+export function scaleOf(type, level, size = 'normal') {
+  return MODELS[type.model].looks[level - 1].scale * SIZES[size].scale;
+}
 
 export function animMeta(type, anim) { return MODELS[type.model].anims[anim]; }
 
@@ -44,21 +51,22 @@ export class SpriteCache {
     this.icons = new Map();
   }
 
-  get(type, level, anim, dir, frame, flash = false) {
-    const key = `${type.id}|${level}|${anim}|${dir}|${frame}|${flash ? 1 : 0}`;
+  get(type, level, anim, dir, frame, flash = false, size = 'normal') {
+    const key = `${type.id}|${level}|${size}|${anim}|${dir}|${frame}|${flash ? 1 : 0}`;
     let s = this.map.get(key);
     if (s) return s;
     if (flash) {
-      const base = this.get(type, level, anim, dir, frame);
+      const base = this.get(type, level, anim, dir, frame, false, size);
       s = { img: silhouette(base.img, '#ffffff'), ox: base.ox, oy: base.oy };
     } else {
       const M = MODELS[type.model], meta = M.anims[anim], L = M.looks[level - 1];
       const t = meta.once ? frame / Math.max(1, meta.frames - 1) : frame / meta.frames;
       s = cropped(renderModel(M.parts(M.pose(anim, t), L), {
-        w: SPRITE.W, h: SPRITE.H, ox: SPRITE.AX, oy: SPRITE.AY, facing: dirFacing(dir), scale: L.scale,
+        w: SPRITE.W, h: SPRITE.H, ox: SPRITE.AX, oy: SPRITE.AY, facing: dirFacing(dir), scale: L.scale * SIZES[size].scale,
       }));
     }
     this.map.set(key, s);
+    if (this.map.size > MAX_CACHED) this.map.delete(this.map.keys().next().value);
     return s;
   }
 

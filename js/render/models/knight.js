@@ -24,6 +24,18 @@ export const LOOKS = [
     scale: 1.13, armor: C.SILVER, tabard: C.BLUE, cross: true, helm: 'crown', plume: 1.6, trims: true, cape: C.ROYAL,
     shield: { ramp: C.SILVER, rim: C.GOLD, boss: C.GOLD, cross: true }, blade: C.GLOW, blen: 12.5,
   },
+  { // 6 Seigneur de guerre : acier noirci liseré d'or, heaume à cornes, tabard pourpre, cape noire
+    scale: 1.16, armor: C.BLACKSTEEL, tabard: C.ROYAL, cross: true, helm: 'horned', plume: 0, trims: true, cape: C.BLACK,
+    shield: { ramp: C.BLACKSTEEL, rim: C.GOLD, boss: C.GOLD, cross: true }, blade: C.STEEL, blen: 13,
+  },
+  { // 7 Champion royal : armure d'or, heaume ailé, lame bénie
+    scale: 1.19, armor: C.GOLDARM, tabard: C.BLUE, cross: true, helm: 'winged', plume: 0, trims: true, trimRamp: C.SILVER, cape: C.BLUE,
+    shield: { ramp: C.GOLDARM, rim: C.SILVER, boss: C.SILVER, cross: true }, blade: C.GLOW, blen: 13.5,
+  },
+  { // 8 Roi légendaire : argent et or, grande couronne, auréole, manteau d'hermine
+    scale: 1.24, armor: C.SILVER, tabard: C.CREAM, cross: true, helm: 'crown', bigCrown: true, halo: true, plume: 1.8, trims: true, cape: C.ROYAL, ermine: true,
+    shield: { ramp: C.SILVER, rim: C.GOLD, boss: C.GOLD, cross: true }, blade: C.GLOW, blen: 14.5,
+  },
 ];
 
 function basePose() {
@@ -82,6 +94,16 @@ function pose(anim, t) {
         { t: 0.8, p: { hR: [1, 7.5, 4.5], hL: [-1.5, 6, 5.5], sword: [0, 0.55, -0.83], lean: 3, bob: -2.2, fL: [-2.2, 2.5, 0], fR: [2.2, -2, 0] } },
         { t: 1, p: g },
       ], t);
+    case 'charge': // ruée, bouclier en avant
+      Object.assign(p, {
+        lean: 3, bob: -0.5, twist: -0.2, hL: [-0.5, 6.5, 13], hR: [4.5, -2, 12], sword: [0.3, -0.6, 0.75],
+        fL: [-1.9, s * 4.2, Math.max(0, c) * 2.2], fR: [1.9, -s * 4.2, Math.max(0, -c) * 2.2],
+      });
+      return p;
+    case 'cast': { // épée levée au ciel
+      const up = { hR: [1, 2, 26], hL: [-2, 2, 22], sword: [0, 0.15, 0.99], bob: 0.6, lean: -0.6 };
+      return keyed(basePose, [{ t: 0, p: g }, { t: 0.4, p: up }, { t: 0.75, p: up }, { t: 1, p: g }], t);
+    }
     case 'hurt':
       Object.assign(p, { lean: -1.6, bob: -0.4, hR: [5, -0.5, 14], hL: [-4.6, 1, 13], sword: [0.6, 0, 0.8], fL: [-2.2, 1.5, 0], fR: [2.2, -1, 0] });
       return p;
@@ -98,7 +120,8 @@ function parts(P, L) {
   const U = (p) => { const r = rotZ(p, P.twist); return [r[0], r[1] + lean * Math.max(0, r[2] - 11) / 9, r[2] + P.bob]; };
   const A = L.armor;
   // liserés dorés aux extrémités des pièces d'armure
-  const trim = L.trims ? (p) => (p.t < 0.12 || p.t > 0.9 ? up1(C.GOLD, p.shade) : p.shade) : undefined;
+  const TR = L.trimRamp || C.GOLD;
+  const trim = L.trims ? (p) => (p.t < 0.12 || p.t > 0.9 ? up1(TR, p.shade) : p.shade) : undefined;
 
   // jambes
   for (const side of [-1, 1]) {
@@ -110,7 +133,7 @@ function parts(P, L) {
     parts.push({ a: knee, b: ankle, r1: 1.45, r2: 1.25, ramp: A, group: g, tex: trim || ((p) => (p.t < 0.15 ? Math.min(3, p.shade + 1) : p.shade)) });
     parts.push({ a: ankle, b: add(ankle, [0, 2, -0.3]), r1: 1.15, r2: 1, ramp: L.helm === 'kettle' ? C.SHOE : A, group: g });
   }
-  if (L.cape) cape(parts, U, P, L.cape);
+  if (L.cape) cape(parts, U, P, L.cape, L.ermine);
   // bassin + buste au tabard
   parts.push({ a: [0, 0, hipZ], r1: 2.7, ramp: L.tabard, group: 1 });
   parts.push({
@@ -123,7 +146,7 @@ function parts(P, L) {
   });
   for (const side of [-1, 1]) {
     parts.push({ a: U([side * 3.6, -0.2, 17.6]), r1: L.trims ? 2.3 : 2, ramp: A, group: 2 + (side > 0 ? 1 : 0),
-      tex: L.trims ? (p) => (heightOn(p) < -0.35 ? up1(C.GOLD, p.shade) : p.shade) : undefined });
+      tex: L.trims ? (p) => (heightOn(p) < -0.35 ? up1(TR, p.shade) : p.shade) : undefined });
   }
 
   // bras
@@ -180,14 +203,36 @@ function parts(P, L) {
         const hs = heightOn(p);
         if (front(p, 0.3) && Math.abs(hs - 0.08) < 0.13) return [14, 12, 16]; // fente du heaume
         if (front(p, 0.5) && Math.abs(p.ex) < p.r * 0.12 && hs < 0.05) return Math.max(0, p.shade - 1);
-        if (L.trims && Math.abs(p.ex) < p.r * 0.12 && hs > 0.3) return up1(C.GOLD, p.shade); // crête dorée
+        if (L.trims && Math.abs(p.ex) < p.r * 0.12 && hs > 0.3) return up1(TR, p.shade); // crête dorée
         return p.shade;
       },
     });
     if (L.helm === 'crown') {
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * TAU, top = i % 2 === 0;
-        parts.push({ a: add(head, [Math.cos(a) * 2.6, Math.sin(a) * 2.6, 2.5 + (top ? 1.2 : 0)]), r1: top ? 0.85 : 0.7, ramp: C.GOLD, group: 11 });
+      const n = L.bigCrown ? 10 : 8, rr = L.bigCrown ? 2.9 : 2.6;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU, top = i % 2 === 0;
+        parts.push({ a: add(head, [Math.cos(a) * rr, Math.sin(a) * rr, 2.5 + (top ? (L.bigCrown ? 1.8 : 1.2) : 0)]), r1: top ? 0.85 : 0.7, ramp: C.GOLD, group: 11,
+          tex: L.bigCrown && top ? (p) => (heightOn(p) > 0.4 ? C.LACQ[3] : p.shade) : undefined }); // rubis
+      }
+    }
+    if (L.helm === 'horned') {
+      for (const side of [-1, 1]) {
+        parts.push({ a: add(head, rotZ([side * 2.6, 0, 1.2], P.twist)), b: add(head, rotZ([side * 4.4, 0.8, 2.6], P.twist)), r1: 0.95, r2: 0.7, ramp: C.BONE, group: 11 });
+        parts.push({ a: add(head, rotZ([side * 4.4, 0.8, 2.6], P.twist)), b: add(head, rotZ([side * 4.6, 1.6, 4.8], P.twist)), r1: 0.7, r2: 0.3, ramp: C.BONE, group: 11 });
+      }
+    }
+    if (L.helm === 'winged') {
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 3; i++) {
+          parts.push({ a: add(head, rotZ([side * 2.8, -0.3, 0.8 + i * 0.4], P.twist)), b: add(head, rotZ([side * (4.4 + i * 0.5), -1 - i * 0.5, 2.6 + i * 1.3], P.twist)),
+            r1: 0.75, r2: 0.45, ramp: C.PEARL, group: 11 });
+        }
+      }
+    }
+    if (L.halo) {
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * TAU;
+        parts.push({ a: add(head, [Math.cos(a) * 3, Math.sin(a) * 3, 6.6]), r1: 0.5, ramp: C.GLOW, group: 17 });
       }
     }
     if (L.plume) {

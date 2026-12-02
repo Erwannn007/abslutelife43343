@@ -1,7 +1,7 @@
 // Samouraï : armure lamellaire laquée, kabuto, hakama, katana à deux mains.
 // Décliné en 5 niveaux d'équipement.
 import { rotZ, add, ik, hash } from '../raster.js';
-import { C, TAU, up1, front, heightOn, keyed, applyBlood, applyFall, HUMAN_ANIMS } from './common.js';
+import { C, TAU, up1, front, heightOn, keyed, applyBlood, applyFall, cape, HUMAN_ANIMS } from './common.js';
 
 // Apparence par niveau (1 → 5).
 export const LOOKS = [
@@ -17,8 +17,18 @@ export const LOOKS = [
   { // 4 Hatamoto : laque noire lacée d'or, grandes cornes, horo (cape-ballon) rouge
     scale: 1.08, armor: C.BLACK, lace: C.GOLD, sode: 1.15, helm: 'horns', bigHorns: true, banner: true, horo: C.LACQ, hakama: C.INDIGO, blade: C.STEEL, blen: 11.5,
   },
-  { // 5 Shogun : laque dorée lacée de rouge, grand cimier au soleil, lame légendaire
-    scale: 1.13, armor: C.GOLDARM, lace: C.LACQ, sode: 1.25, helm: 'grand', bigHorns: true, banner: true, horo: C.ROYAL, hakama: C.BLACK, blade: C.GLOW, blen: 12.5,
+  { // 5 Daimyo : laque pourpre lacée d'or, grandes cornes, horo pourpre
+    scale: 1.12, armor: C.PURPLE, lace: C.GOLD, sode: 1.2, helm: 'horns', bigHorns: true, banner: true, horo: C.PURPLE, hakama: C.BLACK, blade: C.STEEL, blen: 12,
+  },
+  { // 6 Shogun : laque dorée lacée de rouge, grand cimier au soleil, lame légendaire
+    scale: 1.16, armor: C.GOLDARM, lace: C.LACQ, sode: 1.25, helm: 'grand', bigHorns: true, banner: true, flag: C.GOLDARM, horo: C.ROYAL, hakama: C.BLACK, blade: C.GLOW, blen: 12.5,
+  },
+  { // 7 Kensei (saint du sabre) : laque blanche lacée de rouge, cornes d'argent, long manteau blanc
+    scale: 1.19, armor: C.PEARL, lace: C.LACQ, sode: 1.2, helm: 'horns', bigHorns: true, hornRamp: C.SILVER, banner: true, flag: C.PEARL, cape: C.PEARL, hakama: C.INDIGO, blade: C.GLOW, blen: 13.5,
+  },
+  { // 8 Oni : armure noire lacée de sang, masque de démon rouge, cornes immenses, lame maudite
+    scale: 1.24, armor: C.BLACK, lace: C.BLOODGLOW, sode: 1.35, helm: 'oni', bigHorns: true, hornK: 1.9, banner: true, flag: C.BLACK, emblem: C.BLOODGLOW,
+    horo: C.BLACK, hakama: C.LACQ, blade: C.BLOODGLOW, blen: 14,
   },
 ];
 
@@ -82,6 +92,12 @@ function pose(anim, t) {
         { t: 1, p: g },
       ], t);
     }
+    case 'cast': { // cri de guerre : lame levée, bras écartés
+      const up = { hR: [3, 1, 24], sword: [0.25, -0.1, 0.96], lean: -1.2, bob: 0.5, twist: -0.2, fL: [-2.6, 0.5, 0], fR: [2.6, -0.5, 0], wave: 1.5 };
+      return keyed(basePose, [{ t: 0, p: g }, { t: 0.4, p: up }, { t: 0.75, p: { ...up, wave: -1.5 } }, { t: 1, p: g }], t);
+    }
+    case 'charge':
+      return pose('walk', t);
     case 'hurt':
       Object.assign(p, { lean: -1.6, bob: -0.4, hR: [2.5, 2, 13], sword: [0.4, 0.3, 0.86], fL: [-2.2, 1.5, 0], fR: [2.2, -1, 0] });
       return p;
@@ -129,6 +145,7 @@ function parts(P, L) {
       parts.push({ a: U([side * 3.7, -0.3, 18]), b: U([side * (4.5 + (k - 1) * 2), 0, 15.2 - (k - 1) * 3]), r1: 1.6 * k, r2: 1.85 * k, ramp: A, group: 2 + (side > 0 ? 1 : 0), tex: lamellar(4, 2) });
     }
   }
+  if (L.cape) cape(parts, U, P, L.cape);
   // horo : cape-ballon gonflée dans le dos
   if (L.horo) {
     parts.push({ a: U([0, -4.6, 15.5]), r1: 4.3, ramp: L.horo, group: 16, tex: (p) => (Math.abs(p.ex) < p.r * 0.1 ? Math.max(0, p.shade - 1) : p.shade) });
@@ -157,32 +174,36 @@ function parts(P, L) {
   if (L.banner) {
     const base = U([0, -3.4, 14]), top = U([0, -3.7, 36]);
     parts.push({ a: base, b: top, r1: 0.45, ramp: C.WOOD, group: 14 });
-    const rows = 5, flag = L.helm === 'grand' ? C.GOLDARM : C.CREAM;
+    const rows = 5, flag = L.flag || C.CREAM, emb = L.emblem || C.RED;
     for (let i = 0; i < rows; i++) {
       const z = 35 - i * 1.05, wv = P.wave * 0.35 * (i / rows);
       const fy = i / (rows - 1);
       parts.push({
         a: U([0, -3.7, z]), b: U([-3.4, -3.7 - wv, z - 0.2]), r1: 0.62, ramp: flag, group: 15,
-        tex: (p) => (Math.hypot(p.t - 0.55, (fy - 0.5) * 0.9) < 0.26 ? C.RED[Math.max(2, p.shade)] : p.shade),
+        tex: (p) => (Math.hypot(p.t - 0.55, (fy - 0.5) * 0.9) < 0.26 ? emb[Math.max(2, p.shade)] : p.shade),
       });
     }
   }
 
   // tête
   const hr = 3.1, head = U([0, 0.5, 18.2 + hr * 1.25]);
-  const menpo = L.helm !== 'jingasa';
+  const menpo = L.helm !== 'jingasa', oni = L.helm === 'oni';
   parts.push({
-    a: head, r1: hr - 0.1, ramp: C.SKIN, group: 4,
-    tex: (p) => (menpo && heightOn(p) < -0.55 ? (L.helm === 'grand' ? C.GOLDARM : C.LACQ)[Math.min(2, p.shade)] : p.shade),
+    a: head, r1: hr - 0.1, ramp: oni ? C.LACQ : C.SKIN, group: 4,
+    tex: (p) => {
+      if (oni) return Math.abs(heightOn(p) + 0.45) < 0.08 && front(p, 0.4) ? C.BONE[3] : p.shade; // masque de démon, crocs
+      return menpo && heightOn(p) < -0.55 ? (L.helm === 'grand' ? C.GOLDARM : C.LACQ)[Math.min(2, p.shade)] : p.shade;
+    },
   });
-  for (const side of [-1, 1]) parts.push({ a: add(head, rotZ([side * hr * 0.36, hr * 0.85, 0.15], P.twist)), r1: 0.55, ramp: C.EYE, group: 5 });
+  for (const side of [-1, 1]) parts.push({ a: add(head, rotZ([side * hr * 0.36, hr * 0.85, 0.15], P.twist)), r1: oni ? 0.7 : 0.55, ramp: oni ? C.EMBER : C.EYE, group: 5 });
 
   if (L.helm === 'jingasa') {
     // chapeau conique laqué
     parts.push({ a: add(head, [0, 0, 2.3]), b: add(head, [0, 0, 4.4]), r1: hr + 1.7, r2: 0.4, ramp: C.BLACK, group: 10,
       tex: (p) => (hash(p.x, p.y, 8) < 0.1 ? Math.min(3, p.shade + 1) : p.shade) });
   } else {
-    const helm = L.helm === 'grand' ? C.GOLDARM : C.BLACK;
+    const helm = L.helm === 'grand' ? C.GOLDARM : L.helm === 'oni' ? C.BLACK : L.armor === C.PEARL ? C.PEARL : C.BLACK;
+    const HR = L.hornRamp || C.GOLD;
     // shikoro : protège-nuque évasé, ouvert devant
     parts.push({
       a: add(head, [0, -0.3, 0.2]), b: add(head, rotZ([0, -1.4, -3], P.twist)), r1: hr + 0.1, r2: hr + 1.1, ramp: A, group: 10,
@@ -200,14 +221,14 @@ function parts(P, L) {
     });
     for (const side of [-1, 1]) parts.push({ a: add(head, rotZ([side * (hr + 0.5), 0.8, 0.3], P.twist)), r1: 1, ramp: L.helm === 'grand' ? C.GOLD : A, group: 11 }); // fukigaeshi
     if (L.helm !== 'plain') {
-      const k = L.bigHorns ? 1.45 : 1;
+      const k = L.hornK || (L.bigHorns ? 1.45 : 1);
       for (const side of [-1, 1]) {
         parts.push({ // kuwagata : cornes dorées
           a: add(head, rotZ([side * 0.7, hr * 0.85, hr * 0.6], P.twist)),
-          b: add(head, rotZ([side * 2.6 * k, hr * 1.05, hr * (0.6 + 1.3 * k)], P.twist)), r1: 0.5, r2: 0.4, ramp: C.GOLD, group: 11,
+          b: add(head, rotZ([side * 2.6 * k, hr * 1.05, hr * (0.6 + 1.3 * k)], P.twist)), r1: 0.5 * Math.min(1.4, k), r2: 0.4, ramp: HR, group: 11,
         });
       }
-      parts.push({ a: add(head, rotZ([0, hr * 0.95, hr * 0.5], P.twist)), r1: 0.75, ramp: C.GOLD, group: 11 }); // maedate
+      parts.push({ a: add(head, rotZ([0, hr * 0.95, hr * 0.5], P.twist)), r1: 0.75, ramp: HR, group: 11 }); // maedate
       if (L.helm === 'grand') {
         // grand cimier : soleil rouge cerclé d'or
         parts.push({ a: add(head, rotZ([0, hr * 0.9, hr * 1.25], P.twist)), r1: 1.5, ramp: C.GOLD, group: 11,

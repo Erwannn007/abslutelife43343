@@ -2,12 +2,14 @@ import { animMeta, frameAt } from '../render/sprites/SpriteCache.js';
 import { dir8 } from '../render/iso.js';
 import { CONFIG } from '../config.js';
 import { statsAt, LEVEL_XP, MAX_LEVEL } from './unitTypes.js';
+import { rollPersonality, applyPersonality, TEMPERAMENTS, SIZES, TRAITS } from './personality.js';
 import { MOVES } from '../systems/moves.js';
 import { pick } from '../core/rng.js';
 
 let NEXT_ID = 1;
 
-// Un soldat : un individu avec son nom, son niveau, son expérience et ses victimes.
+// Un soldat : un individu avec son nom, sa personnalité (tempérament, taille, traits),
+// son niveau, son expérience et ses victimes.
 // Position en tuiles, z = hauteur en pixels. Le "cerveau" est dans AISystem,
 // les coups dans CombatSystem.
 export class Unit {
@@ -16,6 +18,7 @@ export class Unit {
     this.type = type;
     this.faction = type.faction;
     this.name = pick(type.names);
+    this.persona = rollPersonality();
     this.x = x;
     this.y = y;
     this.z = CONFIG.UNITS.spawnHeight; // tombe du ciel à l'apparition
@@ -26,7 +29,6 @@ export class Unit {
     this.ky = 0;
     this.dir = 2; // 0..7, 2 = face caméra
     this.level = 1;
-    this.xp = 0;
     this.kills = 0;
     this.setLevel(level);
     this.xp = LEVEL_XP[this.level - 1];
@@ -35,14 +37,21 @@ export class Unit {
     this.state = 'idle';
     this.anim = 'idle';
     this.animTime = Math.random() * 2;
+    this.animSpeed = 1;
     this.frame = 0;
     this.target = null;
+    this.lastAttacker = null;
     this.retarget = 0;
     this.cooldown = 0.3 + Math.random() * 0.5;
     this.move = null;
     this.hitIdx = 0;
     this.moveCd = {};
     this.dashDir = null;
+    this.buff = null;      // { damage, speed, left }
+    this.raging = false;
+    this.fleeing = false;
+    this.backoff = 0;      // temps de recul restant (prudent)
+    this.sinceHit = 99;    // secondes depuis le dernier coup reçu
     this.flash = 0;
     this.deadTime = 0;
     this.remove = false;
@@ -56,11 +65,18 @@ export class Unit {
   get title() { return this.type.levels[this.level - 1].title; }
   get moves() { return this.type.levels[this.level - 1].moves; }
   get nextXp() { return this.level < MAX_LEVEL ? LEVEL_XP[this.level] : null; }
+  get temper() { return TEMPERAMENTS[this.persona.temper]; }
+  get size() { return SIZES[this.persona.size]; }
+  get traitLabels() { return this.persona.traits.map((t) => TRAITS[t].label); }
+
+  // Multiplicateurs du moment (fureur, rage).
+  get damageMul() { return (this.buff ? this.buff.damage : 1) * (this.raging ? 1.35 : 1); }
+  get speedMul() { return (this.buff ? this.buff.speed : 1) * (this.raging ? 1.15 : 1); }
 
   setLevel(level) {
     const ratio = this.maxHp ? this.hp / this.maxHp : 1;
     this.level = Math.max(1, Math.min(MAX_LEVEL, level));
-    this.stats = statsAt(this.type, this.level);
+    this.stats = applyPersonality(statsAt(this.type, this.level), this.persona);
     this.maxHp = this.stats.hp;
     this.hp = Math.min(this.maxHp, Math.round(this.maxHp * Math.min(1, ratio + 0.35)));
   }
@@ -69,6 +85,7 @@ export class Unit {
     if (this.anim === name && !restart) return;
     this.anim = name;
     this.animTime = 0;
+    this.animSpeed = 1;
     this.frame = 0;
   }
 
@@ -87,6 +104,7 @@ export class Unit {
     this.move = m;
     this.state = 'attack';
     this.setAnim(m.anim, true);
+    this.animSpeed = m.speed || 1;
     this.hitIdx = 0;
     this.cooldown = this.stats.cooldown * (m.cdMult || 1) * (0.9 + Math.random() * 0.2);
     if (m.cd) this.moveCd[name] = m.cd;
@@ -112,6 +130,7 @@ export class Unit {
     this.setAnim('die', true);
     this.vx = this.vy = 0;
     this.target = null;
+    this.buff = null;
   }
 
   update(dt, game) {
@@ -127,7 +146,26 @@ export class Unit {
     if (this.flash > 0) this.flash -= dt;
     for (const k in this.moveCd) this.moveCd[k] -= dt;
 
-    // ruée (iaijutsu) : le soldat fonce vers sa cible pendant l'animation
+    if (this.alive) {
+      this.sinceHit += dt;
+      // récupération hors combat (permet aux fuyards de revenir)
+      if (this.sinceHit > 4 && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.02 * dt);
+      if (this.buff) {
+        this.buff.left -= dt;
+        if (Math.random() < dt * 14) game.effects.ember(this.sx, this.sy - 10, this.buff.color);
+        if (this.buff.left <= 0) this.buff = null;
+      }
+      // rage (tempérament enragé)
+      const rageAt = this.temper.rageAt;
+      if (rageAt) {
+        const r = this.hp / this.maxHp < rageAt;
+        if (r && !this.raging) game.effects.text(this.sx, this.sy - 44, 'RAGE !', '#ff4a3a', true);
+        this.raging = r;
+        if (r && Math.random() < dt * 8) game.effects.ember(this.sx, this.sy - 10, '#ff4a3a');
+      }
+    }
+
+    // ruée (iaijutsu, charge) : le soldat fonce vers sa cible pendant l'animation
     if (this.state === 'attack' && this.dashDir) {
       const m = this.move.dash;
       if (this.frame >= m.from && this.frame < m.to && this.dashDir.left > 0) {
@@ -135,7 +173,7 @@ export class Unit {
         this.x += this.dashDir.x * step;
         this.y += this.dashDir.y * step;
         this.dashDir.left -= step;
-        if (Math.random() < 0.6) game.effects.ghost(game.sprites.get(this.type, this.level, this.anim, this.dir, this.frame), this.sx, this.sy - this.z);
+        if (Math.random() < 0.6) game.effects.ghost(game.sprites.get(this.type, this.level, this.anim, this.dir, this.frame, false, this.persona.size), this.sx, this.sy - this.z);
       }
     }
 
@@ -147,9 +185,10 @@ export class Unit {
     game.world.clampEntity(this);
 
     if (!this.alive) this.deadTime += dt;
+    if (this.backoff > 0) this.backoff -= dt;
 
     const meta = animMeta(this.type, this.anim);
-    this.animTime += dt;
+    this.animTime += dt * this.animSpeed;
     const f = frameAt(meta, this.animTime);
     this.frame = f.index;
     if (this.state === 'attack' && this.move) {
@@ -161,6 +200,7 @@ export class Unit {
       }
     }
     if (f.done && (this.state === 'attack' || this.state === 'hurt')) {
+      if (this.state === 'attack' && this.temper.backoff) this.backoff = 0.7;
       this.state = 'idle';
       this.move = null;
       this.setAnim('idle');

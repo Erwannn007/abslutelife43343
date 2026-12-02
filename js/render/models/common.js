@@ -21,6 +21,12 @@ export const C = {
   INDIGO: ramp('#141a30', '#222c4e', '#34416e', '#4c5c92'),
   STRAW: ramp('#6e5420', '#a3812f', '#cfa94a', '#ead37a'),
   GLOW: ramp('#6fa8e8', '#b4d8ff', '#e6f4ff', '#ffffff'),      // lame légendaire
+  BLOODGLOW: ramp('#7a0a14', '#d02030', '#ff5050', '#ffc8c8'), // lame démoniaque
+  BLACKSTEEL: ramp('#121219', '#262732', '#424455', '#6c7084'), // acier noirci
+  PEARL: ramp('#8a8e9e', '#c0c4d0', '#e6e9f0', '#ffffff'),     // laque blanche
+  PURPLE: ramp('#1e0e2e', '#3a1a54', '#5c2c80', '#8650ae'),
+  BONE: ramp('#6e6450', '#a89a7c', '#d8ccb0', '#f6eedc'),
+  EMBER: [[255, 220, 90], [255, 220, 90], [255, 240, 160], [255, 255, 220]],  // yeux qui brillent
   BLOOD: ramp('#3e060c', '#6e0e18', '#a01824', '#d02c36'),
   EYE: [[24, 16, 14], [24, 16, 14], [24, 16, 14], [24, 16, 14]],
 };
@@ -71,10 +77,15 @@ export function applyFall(parts, fall) {
 }
 
 // Cape dans le dos (comme les héros de BRAINLESS), ouverte devant.
-export function cape(parts, U, P, ramp) {
+export function cape(parts, U, P, ramp, ermine = false) {
   parts.push({
     a: U([0, -3, 17.5]), b: [0, -5.4 - P.lean * 0.6, 4.5 + P.bob], r1: 2.1, r2: 3.3, ramp, group: 14,
-    tex: (p) => (front(p, 0.2) ? null : p.shade),
+    tex: (p) => {
+      if (front(p, 0.2)) return null;
+      // col d'hermine : blanc moucheté de noir
+      if (ermine && p.t < 0.22) return hash(p.x, p.y, 41) < 0.12 ? C.BLACK[0] : C.CREAM[Math.min(3, p.shade + 1)];
+      return p.shade;
+    },
   });
 }
 
@@ -86,7 +97,9 @@ export const HUMAN_ANIMS = {
   attack2: { frames: 6, fps: 12, once: true },  // revers horizontal
   combo: { frames: 8, fps: 13, once: true },    // deux coups enchaînés
   spin: { frames: 8, fps: 16, once: true },     // attaque tournoyante
-  special: { frames: 8, fps: 12, once: true },  // coup spécial du niveau 5
+  special: { frames: 8, fps: 12, once: true },  // coups spéciaux (frappe au sol, iaijutsu…)
+  charge: { frames: 6, fps: 10, once: true },   // ruée bouclier en avant
+  cast: { frames: 6, fps: 8, once: true },      // lame levée au ciel (ralliement, fureur)
   hurt: { frames: 2, fps: 8, once: true },
   die: { frames: 4, fps: 10, once: true },
 };

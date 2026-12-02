@@ -17,6 +17,25 @@ export class Effects {
   // Image rémanente d'un sprite (ruée du iaijutsu).
   ghost(spr, x, y) { this.ghosts.push({ spr, x, y, life: 0.25, max: 0.25 }); }
 
+  // Étincelles qui montent (soin, montée de niveau…).
+  sparkle(x, y, colors, n = 12) {
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, Math.PI * 2), r = rand(2, 8);
+      this.parts.push({
+        x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.5, z: rand(0, 18), vx: 0, vy: 0, vz: rand(20, 45),
+        life: rand(0.5, 0.9), max: 0.9, color: pick(colors), size: 1, stain: false, g: -10,
+      });
+    }
+  }
+
+  // Braise d'aura (fureur, rage).
+  ember(x, y, color) {
+    this.parts.push({
+      x: x + rand(-6, 6), y: y + rand(-2, 2), z: rand(0, 16), vx: rand(-4, 4), vy: 0, vz: rand(15, 35),
+      life: rand(0.3, 0.6), max: 0.6, color, size: 1, stain: false, g: -20,
+    });
+  }
+
   // Montée de niveau : anneau doré + étincelles qui montent.
   levelUp(x, y) {
     this.ring(x, y, 26, '#ffe07a', 0.7);

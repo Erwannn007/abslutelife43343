@@ -6,16 +6,16 @@
 // Elle apparaît automatiquement dans la barre d'outils et le HUD.
 
 // Expérience totale pour atteindre chaque niveau.
-export const LEVEL_XP = [0, 60, 160, 320, 560];
-export const MAX_LEVEL = 5;
+export const LEVEL_XP = [0, 60, 160, 320, 560, 900, 1350, 1950];
+export const MAX_LEVEL = 8;
 
 // Gains de stats par niveau (index = niveau - 1).
 export const LEVEL_BONUS = {
-  hp:     [1, 1.2, 1.45, 1.75, 2.1],
-  damage: [1, 1.15, 1.35, 1.6, 1.9],
-  armor:  [0, 1, 2, 3, 5],
-  speed:  [1, 1.03, 1.06, 1.1, 1.15],
-  cooldown: [1, 0.95, 0.9, 0.85, 0.8],
+  hp:     [1, 1.2, 1.45, 1.75, 2.1, 2.5, 3, 3.6],
+  damage: [1, 1.15, 1.35, 1.6, 1.9, 2.2, 2.6, 3.1],
+  armor:  [0, 1, 2, 3, 5, 6, 8, 10],
+  speed:  [1, 1.03, 1.06, 1.1, 1.15, 1.18, 1.22, 1.26],
+  cooldown: [1, 0.95, 0.9, 0.85, 0.8, 0.77, 0.74, 0.7],
 };
 
 export const UNIT_TYPES = {
@@ -32,6 +32,9 @@ export const UNIT_TYPES = {
       { title: 'Chevalier', moves: ['slash', 'slash2', 'combo'] },
       { title: "Chevalier d'élite", moves: ['slash', 'slash2', 'combo', 'spin'] },
       { title: 'Paladin', moves: ['slash', 'slash2', 'combo', 'spin', 'smite'] },
+      { title: 'Seigneur de guerre', moves: ['slash', 'slash2', 'combo', 'spin', 'smite', 'charge'] },
+      { title: 'Champion royal', moves: ['slash', 'slash2', 'combo', 'spin', 'smite', 'charge', 'rally'] },
+      { title: 'Roi légendaire', moves: ['slash', 'slash2', 'combo', 'spin', 'charge', 'rally', 'judgement'] },
     ],
     names: ['Gauvain', 'Perceval', 'Lancelot', 'Tristan', 'Bohort', 'Yvain', 'Galaad', 'Roland', 'Godefroy', 'Baudouin',
       'Thibaut', 'Amaury', 'Enguerrand', 'Hugues', 'Raoul', 'Bertrand', 'Geoffroy', 'Aymeric', 'Olivier', 'Arnaud'],
@@ -49,7 +52,10 @@ export const UNIT_TYPES = {
       { title: 'Samouraï', moves: ['slash', 'slash2'] },
       { title: "Samouraï d'honneur", moves: ['slash', 'slash2', 'combo'] },
       { title: 'Hatamoto', moves: ['slash', 'slash2', 'combo', 'spin'] },
-      { title: 'Shogun', moves: ['slash', 'slash2', 'combo', 'spin', 'iai'] },
+      { title: 'Daimyo', moves: ['slash', 'slash2', 'combo', 'spin', 'iai'] },
+      { title: 'Shogun', moves: ['slash', 'slash2', 'combo', 'spin', 'iai', 'flurry'] },
+      { title: 'Kensei', moves: ['slash', 'slash2', 'combo', 'iai', 'flurry', 'tempest'] },
+      { title: 'Oni', moves: ['slash', 'slash2', 'combo', 'iai', 'flurry', 'tempest', 'oni'] },
     ],
     names: ['Musashi', 'Kenshin', 'Masamune', 'Yukimura', 'Tadakatsu', 'Hanzo', 'Shingen', 'Kojiro', 'Nobunaga', 'Ieyasu',
       'Hideyoshi', 'Kagetora', 'Munenori', 'Takeda', 'Ujiyasu', 'Motonari', 'Yoshitsune', 'Benkei', 'Ittosai', 'Sanada'],

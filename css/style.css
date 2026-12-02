@@ -184,3 +184,5 @@ html, body {
 .bar-fill.xp { background: #f0c64a; }
 .card-info { color: var(--muted); margin-top: 6px; }
 .card-moves { color: #bfe3ff; margin-top: 4px; }
+.lvl-stars .legend { color: #ff5a5a; font-style: normal; }
+.card-persona { color: #ffb36a; margin: -2px 0 6px; }
