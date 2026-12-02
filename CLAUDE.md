@@ -5,6 +5,9 @@ personnages qui vivent, se battent et évoluent tout seuls. PWA en JS vanilla (m
 sans build), hébergée sur GitHub Pages et jouée sur iPhone depuis l'écran d'accueil.
 Tout le visuel est **généré par code** : aucune image dessinée à la main dans des fichiers.
 
+La conception du jeu (royaumes, Nemesis, esclavage, feuille de route) est dans
+`docs/CONCEPTION.md` : la relire avant de commencer une étape.
+
 Le style visuel est **le même que BRAINLESS** (`../BRAINLESS`, sa charte `CLAUDE.md` et ses
 planches `docs/ref-*.png`). Tout ce qui est nouveau doit avoir l'air de sortir du même jeu.
 

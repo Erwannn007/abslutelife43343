@@ -1,0 +1,220 @@
+# ABSOLUTE LIFE — document de conception
+
+> Monde vivant façon **WorldBox**, avec des individus qui ont une histoire façon
+> **Nemesis** (*L'Ombre de la Guerre*). Décisions prises ensemble ; ce document sert
+> de référence avant chaque étape de code. Le style visuel est décrit dans `CLAUDE.md`.
+
+---
+
+## 1. Vision
+
+Le joueur est **un dieu qui observe**. Il fait apparaître des peuples à plusieurs endroits
+du monde ; chaque groupe fonde un village, grandit, devient un royaume, fait la guerre,
+capture des esclaves, se déchire de l'intérieur. Au milieu de tout ça, des **individus**
+naissent, montent en grade, se font une légende : un simple gobelin peut devenir le
+seigneur le plus craint du monde.
+
+**Plus tard** : un **mode gestion** où le joueur prend le contrôle de son propre royaume.
+L'architecture doit le prévoir dès maintenant (voir §10).
+
+---
+
+## 2. Les peuples
+
+Peuples actuels : **humains (chevaliers)**, **samouraïs**, **gobelins**, **orcs**,
+**hommes-ours**. D'autres viendront (pop culture autorisée, voir `CLAUDE.md` §0).
+
+Chaque peuple a :
+
+- ses **villageois** : hommes, femmes, enfants, anciens ;
+- ses **métiers** : paysan, mineur, bûcheron, bâtisseur, chasseur/pêcheur, artisan… ;
+- ses **soldats** : les 8 grades déjà en place ;
+- ses **dirigeants** : roi/reine (ou chef de guerre, shogun, roi gobelin…), chefs de ville ;
+- son **architecture** (huttes, maisons, mairie, caserne, mine, champs, remparts) ;
+- ses tendances (agressivité, goût pour l'esclavage, natalité, préférence de terrain).
+
+---
+
+## 3. Les individus
+
+### 3.1 Identité
+Nom, peuple, **sexe**, **âge** (enfant → adulte → ancien, il vieillit et meurt de vieillesse),
+métier ou grade, personnalité (tempérament, taille, traits — déjà en place),
+**famille** (parents, enfants, conjoint) et **clan** (§5.3).
+
+### 3.2 Mémoire et relations (Nemesis)
+Chaque individu retient ses rencontres marquantes :
+- « m'a laissé pour mort », « m'a épargné », « a tué mon frère / mon chef / mon enfant »,
+  « m'a réduit en esclavage », « a combattu à mes côtés » ;
+- relations qui en découlent : **rival juré**, **frère d'armes**, **maître / disciple**,
+  **dette de vie**, **vengeance** (il traque celui qui lui a pris quelqu'un).
+
+### 3.3 Renommée (séparée du niveau)
+- Le **niveau** = sa force. La **renommée** = sa légende.
+- Gagnée en battant plus fort que soi (énorme bonus quand l'écart de niveau est grand),
+  en tuant un chef, en survivant, en se libérant de ses chaînes, en menant des raids.
+- Effets : les ennemis peu courageux **fuient** en le voyant ; ses alliés se battent
+  **mieux** près de lui ; il **attire** des partisans ; il devient une **cible** pour les
+  ambitieux.
+- Paliers de renommée : inconnu → connu → redouté → légendaire.
+
+### 3.4 Surnoms gagnés
+Attribués par ses exploits et affichés partout (fiche, chronique) :
+« le Boucher », « Tueur de rois », « l'Increvable », « le Lâche », « Briseur de chaînes »,
+« le Traître », « Mangeur d'hommes », « le Balafré »… (liste extensible par peuple).
+
+### 3.5 Mort, KO et retours
+- La mort est **définitive la plupart du temps**.
+- Un combattant vaincu peut tomber **KO** au lieu de mourir. Le vainqueur choisit selon
+  son tempérament : **achever**, **capturer** (esclave, §6) ou **épargner / abandonner**.
+- Un ennemi **épargné ou laissé pour mort** peut **revenir** plus tard : **cicatrice visible**
+  sur son sprite, rancune (« Tu aurais dû m'achever »), parfois plus fort.
+
+---
+
+## 4. Le monde
+
+- Le monde doit offrir des **ressources** pour que les métiers aient un sens :
+  arbres (bois), rochers et filons (pierre, fer, or), baies et gibier, eau / poissons,
+  terres cultivables.
+- Terrain plus varié à terme (forêts, collines, eau, montagnes) — toujours dans le style
+  BRAINLESS (tuiles iso à hauteurs, flancs de terre).
+- Le temps passe : jour / nuit, saisons possibles, années (âges des habitants).
+
+---
+
+## 5. Villages, royaumes, clans (système WorldBox)
+
+### 5.1 Fondation
+- Le dieu fait apparaître des individus d'un peuple **à plusieurs endroits**.
+- Des individus d'un même peuple proches les uns des autres **fondent un village** à un
+  endroit adapté (feu de camp → mairie). Chaque fondation crée un **royaume distinct** :
+  deux groupes de gobelins posés loin l'un de l'autre = **deux royaumes gobelins rivaux**.
+
+### 5.2 Croissance
+- Le village a des **frontières** (zone colorée aux couleurs du royaume), des **bâtiments**
+  qui évoluent avec la population, des **réserves** (nourriture, bois, pierre, or).
+- La population **grandit seule** : couples, naissances, enfants qui grandissent et
+  prennent un métier ou deviennent soldats.
+- Un royaume peut avoir **plusieurs villes** (colons qui partent fonder plus loin).
+
+### 5.3 Clans et familles
+- Les familles forment des **clans** avec un nom (« clan Croc-Noir ») et un chef de clan.
+- Les clans comptent dans la politique : rivalités de clans, clan qui fait sécession.
+
+### 5.4 Hiérarchie (tableau façon Nemesis)
+**Roi / Chef suprême → Chefs de ville → Capitaines → Guerriers → Villageois → Esclaves.**
+- Le roi est choisi parmi les plus renommés ; la succession peut être pacifique ou sanglante.
+- Les capitaines commandent des groupes de guerriers pendant les raids et les guerres.
+
+### 5.5 Diplomatie
+- Relations entre royaumes : paix, méfiance, **guerre**, alliance, vassalité.
+- Deux royaumes du **même peuple** peuvent se faire la guerre (orcs contre orcs).
+- Raids pour piller, capturer des esclaves, venger un affront, conquérir un village.
+
+### 5.6 Royaumes mixtes
+Les royaumes peuvent être **mixtes** : esclaves convertis, déserteurs, mercenaires.
+N'importe qui de renommé peut prendre le pouvoir, **même d'un autre peuple**
+(un samouraï à la tête d'un clan d'orcs).
+
+---
+
+## 6. L'esclavage
+
+- **Capture** : un vaincu KO peut être enchaîné (surtout par les peuples et tempéraments
+  qui aiment ça : orcs, gobelins, sanguinaires, calculateurs).
+- **Statut** : sprite avec **chaînes et haillons** ; il travaille (porte, mine, construit)
+  et sert de **chair à canon** en première ligne pendant les guerres.
+- **Destins** :
+  - **soumission** → il est converti et rejoint le royaume ;
+  - **évasion** → il rejoint les siens (avec une rancune) ;
+  - **révolte** → plusieurs esclaves se soulèvent ensemble ;
+  - **vengeance** → un ancien esclave devenu puissant revient détruire ses anciens maîtres
+    (surnom « Briseur de chaînes », énorme renommée).
+- Un royaume peut **libérer** les esclaves d'un village conquis.
+
+---
+
+## 7. Politique interne
+
+- **Duels** : un capitaine ambitieux défie son chef ; le vainqueur prend la place.
+- **Trahisons** : assassinat, ralliement à l'ennemi pendant une bataille.
+- **Scissions** : deux factions qui se haïssent → le royaume se coupe en deux.
+- **Fusions** : un royaume écrasé est absorbé par le vainqueur.
+- **Rébellions** : une ville mécontente ou un clan puissant fait sécession.
+
+---
+
+## 8. La chronique
+
+Le cœur narratif du jeu. Elle raconte les grands événements :
+- « Snag, ancien esclave des orcs, est devenu chef de la Horde du Marais »
+- « Grommash le Traître a poignardé son roi et pris le Clan du Croc »
+- « Gnash, simple gobelin des cavernes, est désormais craint dans tout le monde »
+- « Le royaume de Ferhaven a déclaré la guerre au Shogunat de l'Est »
+
+Avec un historique consultable (livre des légendes).
+
+---
+
+## 9. Interface
+
+- **Écran des royaumes** : liste, couleurs, population, villes, guerres et alliances.
+- **Tableau de hiérarchie** (façon armée de Sauron) : roi en haut, capitaines dessous,
+  portraits, surnoms, rivalités tracées entre eux.
+- **Fiche d'individu** enrichie : famille, clan, métier, mémoire, relations, renommée,
+  surnoms, cicatrices.
+- **Frontières** colorées sur la carte, bannières des royaumes au-dessus des villes.
+- Pouvoirs de dieu (déjà : poser, gommer) — d'autres plus tard (bénir, maudire, foudre…).
+
+---
+
+## 10. Architecture (prévoir le mode gestion)
+
+- Séparer **décision** et **action** : l'IA d'un royaume produit des **ordres**
+  (construire, recruter, attaquer, capturer…) exécutés par les systèmes. En mode gestion,
+  c'est le joueur qui produira ces ordres pour **son** royaume ; les autres restent à l'IA.
+- Un royaume a un « contrôleur » : `ai` (par défaut) ou `player` (plus tard).
+- Données sérialisables (sauvegarde du monde à prévoir).
+- Systèmes séparés et modulables : population, économie, construction, diplomatie,
+  combat, mémoire/renommée, esclavage, chronique.
+- Performance : des centaines d'habitants sur iPhone → grille spatiale, IA cadencée
+  (tous ne réfléchissent pas à chaque image), sprites cuits à la demande et en cache.
+
+---
+
+## 11. Sprites à produire (énorme, et c'est voulu)
+
+Pour **chaque peuple** :
+- **villageois** : homme, femme, enfant, ancien (variantes de cheveux, peau, tenues) ;
+- **métiers** avec leurs outils et animations : paysan (houe, semer, récolter),
+  mineur (pioche), bûcheron (hache), bâtisseur (marteau), chasseur/pêcheur, porteur ;
+- **soldats** : 8 grades (fait) ;
+- **dirigeants** : roi/reine, chefs de ville, capitaines (insignes, capes, couronnes) ;
+- **esclaves** : chaînes, haillons, animation de travail forcé, entraves ;
+- **cicatrices** : œil crevé / bandeau, balafre, bras de fer, brûlure, bandages, jambe de bois ;
+- **états** : KO à terre, porté, enchaîné, en fuite, en deuil, en fête ;
+- **animations** : travailler, porter, manger, dormir, danser / fêter, se prosterner devant
+  le roi, se battre en duel, s'agenouiller, mourir de vieillesse…
+
+Et pour le monde :
+- **bâtiments** par peuple (feu de camp, hutte, maison, mairie, caserne, mine, scierie,
+  champs, enclos à esclaves, remparts, tour) avec plusieurs états (neuf, abîmé, ruine) ;
+- **ressources** : arbres, rochers, filons, buissons à baies, gibier, eau ;
+- **frontières** et **bannières** de royaume.
+
+---
+
+## 12. Feuille de route
+
+1. **Individus Nemesis** : sexe, mémoire, relations, renommée, surnoms, KO, épargner /
+   achever, retours avec cicatrices (sprites de cicatrices), chronique enrichie.
+2. **Monde et ressources** : arbres, rochers, filons, baies, eau ; temps qui passe.
+3. **Villageois et métiers** : sprites civils par peuple (hommes, femmes, enfants, anciens),
+   métiers, travail, âges, naissances.
+4. **Villages et royaumes** : fondation automatique, frontières, bâtiments, croissance,
+   clans, hiérarchie, écran des royaumes.
+5. **Esclavage** : capture, chaînes, travail forcé, destins.
+6. **Guerres et politique** : diplomatie, raids, sièges, duels, trahisons, scissions,
+   rébellions, tableau de hiérarchie.
+7. **Mode gestion** (plus tard) : prendre le contrôle d'un royaume.
