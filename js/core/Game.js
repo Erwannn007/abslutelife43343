@@ -43,7 +43,7 @@ export class Game {
     this.tools = buildTools();
     this.tool = this.tools[0];
     this.input = new Input(canvas, this);
-    this.loop = new Loop(CONFIG.SIM.step, CONFIG.SIM.maxSteps, (dt) => this.update(dt), (t) => this.renderer.render(this, t));
+    this.loop = new Loop(CONFIG.SIM.step, CONFIG.SIM.maxSteps, (dt) => this.update(dt), (t) => { this.camera.tick(t); this.renderer.render(this, t); });
   }
 
   boot() {

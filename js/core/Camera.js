@@ -11,6 +11,29 @@ export class Camera {
     this.vh = 1;
     this.bw = 0;
     this.bh = 0;
+    this.fvx = 0; // élan (px écran / s)
+    this.fvy = 0;
+    this.lastTick = 0;
+  }
+
+  fling(vx, vy) {
+    const max = 3000, sp = Math.hypot(vx, vy);
+    const k = sp > max ? max / sp : 1;
+    this.fvx = vx * k;
+    this.fvy = vy * k;
+  }
+
+  stopFling() { this.fvx = 0; this.fvy = 0; }
+
+  // Appelé à chaque image : fait glisser la caméra puis la freine.
+  tick(t) {
+    const dt = Math.min(0.05, t - (this.lastTick || t));
+    this.lastTick = t;
+    if (Math.abs(this.fvx) + Math.abs(this.fvy) < 5) { this.fvx = this.fvy = 0; return; }
+    this.pan(this.fvx * dt, this.fvy * dt);
+    const damp = Math.exp(-4.5 * dt);
+    this.fvx *= damp;
+    this.fvy *= damp;
   }
 
   setViewport(w, h) { this.vw = w; this.vh = h; this.clamp(); }

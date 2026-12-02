@@ -18,13 +18,13 @@ export class CombatSystem {
     if (Math.random() < (ts.dodge || 0)) {
       t.kx += nx * 80;
       t.ky += ny * 80;
-      fx.text(t.x, t.y - 28, 'esquive', '#bfe3ff');
+      fx.text(t.x, t.y - 24, 'esquive', '#bfe3ff');
       return;
     }
     const facing = dirFromVector(-dx, -dy) === t.dir;
     if (facing && Math.random() < (ts.block || 0)) {
       fx.sparks(t.x - nx * 5, t.y - 12, 9);
-      fx.text(t.x, t.y - 28, 'bloqué', '#ffe08a');
+      fx.text(t.x, t.y - 24, 'bloqué', '#ffe08a');
       t.kx += nx * 35;
       t.ky += ny * 35;
       return;
@@ -41,7 +41,7 @@ export class CombatSystem {
     t.kx += nx * push;
     t.ky += ny * push;
     fx.blood(t.x, t.y, nx, ny, crit ? 14 : 7);
-    fx.text(t.x, t.y - 28, String(dmg), crit ? '#ff6a3a' : '#ffffff', crit);
+    fx.text(t.x, t.y - 24, String(dmg), crit ? '#ff6a3a' : '#ffffff', crit);
 
     if (t.hp <= 0) {
       t.hp = 0;

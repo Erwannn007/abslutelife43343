@@ -1,20 +1,9 @@
-import { DIR } from '../../../core/dirs.js';
-
-// Objets tenus dans la main libre.
+// Objets tenus dans la main libre. r.offDepth > 0 : côté caméra (on voit la face).
 export const OFFHANDS = {
   shield(art, r) {
-    const p = r.pal, h = r.offHand;
-    if (r.d === DIR.RIGHT) {
-      // vu de profil : bouclier de chant devant le corps
-      const x = h.x, y0 = h.y - 4;
-      art.vline(x, y0, y0 + 7, p.shield);
-      art.vline(x + 1, y0, y0 + 7, p.shieldRim);
-      art.set(x + 2, y0 + 3, p.shieldRim);
-      return;
-    }
-    const front = r.d === DIR.DOWN;
-    const x0 = h.x - 2, y0 = h.y - 4;
-    const widths = [5, 5, 5, 5, 5, 3, 1];
+    const p = r.pal, h = r.offHand, front = r.offDepth > -0.1;
+    const x0 = Math.round(h.x) - 2, y0 = Math.round(h.y) - 3;
+    const widths = [5, 5, 5, 5, 3, 1];
     widths.forEach((w, j) => {
       const xs = x0 + (5 - w) / 2;
       for (let i = 0; i < w; i++) {
@@ -26,7 +15,7 @@ export const OFFHANDS = {
       }
     });
     if (front) {
-      art.vline(x0 + 2, y0 + 1, y0 + 4, p.shieldEmblem);
+      art.vline(x0 + 2, y0 + 1, y0 + 3, p.shieldEmblem);
       art.hline(x0 + 1, x0 + 3, y0 + 2, p.shieldEmblem);
     }
   },

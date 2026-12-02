@@ -4,7 +4,7 @@ import { GrassRenderer } from './GrassRenderer.js';
 import { Wind } from './Wind.js';
 import { PixelArt } from './pixel.js';
 import { hash2 } from '../core/rng.js';
-import { SPRITE } from './sprites/humanoid.js';
+import { SPRITE, HEAD_HEIGHT } from './sprites/humanoid.js';
 
 // Rendu "vrai pixel art" : la scène est dessinée en pixels monde dans un petit
 // tampon, puis agrandie d'un bloc à l'écran sans lissage.
@@ -93,7 +93,7 @@ export class Renderer {
     live.sort((a, c) => a.y - c.y);
 
     for (const u of dead) this.drawUnit(b, game, u);
-    for (const u of live) b.drawImage(this.shadow, Math.round(u.x) - 6, Math.round(u.y) - 3);
+    for (const u of live) b.drawImage(this.shadow, Math.round(u.x) - 7, Math.round(u.y) - 3);
 
     const tx0 = Math.max(0, Math.floor(ix / T) - 1), tx1 = Math.min(w.w - 1, Math.floor((ix + bw) / T) + 1);
     const ty0 = Math.max(0, Math.floor(iy / T)), ty1 = Math.min(w.h - 1, Math.floor((iy + bh + 10) / T));
@@ -120,7 +120,7 @@ export class Renderer {
     b.drawImage(spr, x - SPRITE.AX, y - SPRITE.AY);
     b.globalAlpha = 1;
     if (u.alive && u.hp < u.maxHp) {
-      const bx = x - 7, by = y - 31, wpx = Math.max(1, Math.round((u.hp / u.maxHp) * 12));
+      const bx = x - 7, by = y - HEAD_HEIGHT - 8, wpx = Math.max(1, Math.round((u.hp / u.maxHp) * 12));
       b.fillStyle = '#1a1320';
       b.fillRect(bx - 1, by - 1, 14, 4);
       b.fillStyle = '#4a1d22';
@@ -132,10 +132,10 @@ export class Renderer {
 }
 
 function makeShadow() {
-  const art = new PixelArt(12, 5);
-  for (let y = 0; y < 5; y++) {
-    for (let x = 0; x < 12; x++) {
-      const dx = (x - 5.5) / 6, dy = (y - 2) / 2.5;
+  const art = new PixelArt(14, 6);
+  for (let y = 0; y < 6; y++) {
+    for (let x = 0; x < 14; x++) {
+      const dx = (x - 6.5) / 7, dy = (y - 2.5) / 3;
       const d = dx * dx + dy * dy;
       if (d < 1) art.setRaw(x, y, [10, 25, 12, d < 0.45 ? 110 : 70]);
     }

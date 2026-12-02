@@ -1,6 +1,8 @@
-// Armes : une lame dessinée le long d'un angle depuis la main.
-function drawBlade(art, h, deg, s) {
-  const a = (deg * Math.PI) / 180, ux = Math.cos(a), uy = Math.sin(a), px = -uy, py = ux;
+// Armes : une lame dessinée depuis la main le long d'une direction projetée
+// (raccourcie quand elle pointe vers la caméra ou s'en éloigne).
+function drawBlade(art, h, dir, s) {
+  const ux = dir.x, uy = dir.y, len = Math.hypot(ux, uy) || 0.001;
+  const px = -uy / len, py = ux / len;
   const c = s.colors;
   for (let i = 1; i <= s.grip; i++) art.set(h.x - ux * i, h.y - uy * i, c.grip);
   art.set(h.x - ux * (s.grip + 1), h.y - uy * (s.grip + 1), c.pommel);
@@ -14,7 +16,7 @@ function drawBlade(art, h, deg, s) {
 }
 
 function weapon(spec) {
-  return { ...spec, draw: (art, hand, deg) => drawBlade(art, hand, deg, spec) };
+  return { ...spec, draw: (art, hand, dir) => drawBlade(art, hand, dir, spec) };
 }
 
 export const WEAPONS = {
@@ -23,7 +25,7 @@ export const WEAPONS = {
     colors: { blade: '#e3e8f1', edge: '#9aa3b5', tip: '#ffffff', grip: '#5b3a24', guard: '#d9ad3c', pommel: '#d9ad3c' },
   }),
   katana: weapon({
-    length: 12, grip: 3, guard: 1, width: 1, curve: 1.4,
+    length: 11, grip: 3, guard: 1, width: 1, curve: 1.3,
     colors: { blade: '#f0f3f8', edge: '#aab3c4', tip: '#ffffff', grip: '#2a2430', guard: '#c9a23a', pommel: '#c9a23a' },
   }),
 };

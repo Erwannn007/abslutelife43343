@@ -9,58 +9,68 @@ import { OFFHANDS } from './parts/offhands.js';
 import { BACKS } from './parts/backs.js';
 import { gripAt } from './parts/grips.js';
 import { drawLimb } from './parts/limbs.js';
+import { FACING, ground, dir3 } from './projection.js';
 
 // Taille du canvas d'un sprite et point d'ancrage (sol, entre les pieds).
 export const SPRITE = { W: 40, H: 40, AX: 20, AY: 34 };
+// Hauteur du haut de la tête au-dessus des pieds (barres de vie, textes…).
+export const HEAD_HEIGHT = 17;
 
-// Les parties sont dessinées dans un repère "logique" où les pieds sont en y=28
-// et le corps centré entre x=15 et x=16.
+// Repère "logique" des parties : pieds en y=28, corps centré sur x=15.5.
 const OX = SPRITE.AX - 16;
 const OY = SPRITE.AY - 1 - 28;
 
-function buildRig(look, d, pose) {
-  const bob = pose.bob || 0;
-  const lean = d === DIR.RIGHT ? pose.lean || 0 : 0;
-  const r = {
-    d, bob, lean, pose, pal: look.palette,
-    headTop: 8 + bob, torsoTop: 16 + bob, hipY: 23 + bob, footY: 28,
+// Main + lame pour une phase de coup donnée.
+function weaponPose(look, f, s, chest) {
+  const g = gripAt(look.grip, s);
+  const hp = ground(f, g.az, g.dist);
+  const d = dir3(f, g.bAz, g.el);
+  return {
+    hand: { x: chest.x + hp.x, y: chest.y + hp.y - g.h },
+    handDepth: hp.depth,
+    dir: { x: d.x, y: d.y },
+    bladeDepth: d.depth,
   };
-  let sW, sO;
-  if (d === DIR.RIGHT) { sW = { x: 16 + lean, y: 17 + bob }; sO = { x: 15 + lean, y: 17 + bob }; }
-  else if (d === DIR.DOWN) { sW = { x: 11, y: 17 + bob }; sO = { x: 20, y: 17 + bob }; }
-  else { sW = { x: 20, y: 17 + bob }; sO = { x: 11, y: 17 + bob }; }
-  r.shoulderW = sW;
-  r.shoulderO = sO;
+}
 
-  const armSwing = pose.armSwing || 0;
-  const g = gripAt(look.grip, d, pose.swing || 0);
-  r.hand = { x: sW.x + g.hx + (d === DIR.RIGHT ? armSwing : 0), y: sW.y + g.hy };
-  r.angle = g.a;
-  r.swingFrom = gripAt(look.grip, d, 2).a;
+function buildRig(look, d, pose) {
+  const bob = pose.bob || 0, f = FACING[d];
+  const lv = ground(f, 0, pose.lean || 0);
+  const r = {
+    d, f, bob, pose, pal: look.palette,
+    headTop: 12 + bob, torsoTop: 20 + bob, hipY: 26 + bob, footY: 28,
+    lx: Math.round(lv.x), ly: Math.round(lv.y),
+    chest: { x: 15.5, y: 22 + bob },
+  };
+  Object.assign(r, weaponPose(look, f, pose.swing || 0, r.chest));
+
+  const sw = ground(f, 90, 4), so = ground(f, -90, 4);
+  r.shoulderW = { x: r.chest.x + sw.x, y: r.chest.y + sw.y - 1 };
+  r.shoulderO = { x: r.chest.x + so.x, y: r.chest.y + so.y - 1 };
 
   if (look.grip === 'twoHand') {
-    r.offHand = { x: r.hand.x + (d === DIR.DOWN ? 1 : -1), y: r.hand.y + 1 };
-  } else if (d === DIR.RIGHT) {
-    r.offHand = look.offhand === 'shield' ? { x: sO.x + 3, y: sO.y + 4 } : { x: sO.x - 1 - armSwing, y: sO.y + 5 };
+    r.offHand = { x: r.hand.x + Math.sign(r.chest.x - r.hand.x), y: r.hand.y + 1 };
+    r.offDepth = r.handDepth;
   } else {
-    r.offHand = { x: sO.x, y: sO.y + 5 };
+    const oh = ground(f, -75 - (pose.armSwing || 0) * 12, 5);
+    r.offHand = { x: r.chest.x + oh.x, y: r.chest.y + oh.y + 1 };
+    r.offDepth = oh.depth;
   }
-
   r.legs = { swing: pose.legSwing || 0, liftA: pose.liftA || 0, liftB: pose.liftB || 0 };
   return r;
 }
 
-function drawSmear(art, r, weapon) {
-  const s = r.shoulderW;
-  const R = Math.hypot(r.hand.x - s.x, r.hand.y - s.y) + weapon.length - 1;
-  const a0 = r.swingFrom, a1 = r.angle;
-  const steps = Math.max(2, Math.ceil(Math.abs(a1 - a0) / 4));
-  for (let i = 0; i <= steps; i++) {
-    const f = i / steps, a = ((a0 + (a1 - a0) * f) * Math.PI) / 180;
+// Traînée de la lame : on suit la pointe depuis la position "armée" jusqu'à maintenant.
+function drawSmear(art, look, r, weapon) {
+  const end = r.pose.swing || 0;
+  if (end <= 2) return;
+  const L = weapon.length;
+  for (let s = 2; s <= end + 1e-6; s += 0.06) {
+    const w = weaponPose(look, r.f, s, r.chest);
+    const k01 = (s - 2) / (end - 2);
     for (let k = 0; k < 3; k++) {
-      const rr = R - k * 1.4;
-      const alpha = Math.round((40 + 170 * f) * (1 - k * 0.3));
-      art.setIfEmpty(s.x + Math.cos(a) * rr, s.y + Math.sin(a) * rr, [255, 255, 255, alpha]);
+      const a = Math.round((50 + 170 * k01) * (1 - k * 0.3));
+      art.setIfEmpty(w.hand.x + w.dir.x * (L - k * 1.5) + r.lx, w.hand.y + w.dir.y * (L - k * 1.5) + r.ly, [255, 255, 255, a]);
     }
   }
 }
@@ -75,38 +85,42 @@ export function drawHumanoid(look, dir, pose) {
   const weapon = WEAPONS[look.weapon];
   const two = look.grip === 'twoHand';
 
+  // Le haut du corps peut se pencher (décalage lx, ly) ; les jambes restent au sol.
+  const upper = (fn) => () => { art.ox += r.lx; art.oy += r.ly; fn(); art.ox -= r.lx; art.oy -= r.ly; };
   const parts = {
-    back: () => look.back && BACKS[look.back](art, r),
+    back: upper(() => look.back && BACKS[look.back](art, r)),
     legs: () => LEGS[look.legs](art, r),
-    torso: () => TORSOS[look.torso](art, r),
-    head: () => HEADS[look.head](art, r),
-    arm: () => drawLimb(art, r.shoulderW, r.hand, r.pal.sleeve, r.pal.glove),
-    offArm: () => drawLimb(art, r.shoulderO, r.offHand, r.pal.sleeve, r.pal.glove),
-    weapon: () => weapon && weapon.draw(art, r.hand, r.angle),
-    off: () => look.offhand && OFFHANDS[look.offhand](art, r),
+    torso: upper(() => TORSOS[look.torso](art, r)),
+    head: upper(() => HEADS[look.head](art, r)),
+    weaponSide: upper(() => {
+      if (weapon) weapon.draw(art, r.hand, r.dir);
+      drawLimb(art, r.shoulderW, r.hand, r.pal.sleeve, r.pal.glove);
+      if (two) drawLimb(art, r.shoulderO, r.offHand, r.pal.sleeve, r.pal.glove);
+    }),
+    offSide: upper(() => {
+      if (two) return;
+      drawLimb(art, r.shoulderO, r.offHand, r.pal.sleeve, r.pal.glove);
+      if (look.offhand) OFFHANDS[look.offhand](art, r);
+    }),
   };
 
-  const raised = Math.sin((r.angle * Math.PI) / 180) < -0.3 && r.hand.y < r.shoulderW.y;
-  let order;
-  if (d === DIR.DOWN) {
-    order = ['back', 'legs', 'torso', raised && 'weapon', 'head', 'offArm', 'off', !raised && 'weapon', 'arm'];
-  } else if (d === DIR.UP) {
-    order = [
-      !raised && 'weapon', !raised && 'arm', !raised && two && 'offArm',
-      !two && 'off', !two && 'offArm',
-      'legs', 'torso', 'head', 'back',
-      raised && 'weapon', raised && 'arm', raised && two && 'offArm',
-    ];
-  } else {
-    order = ['back', !two && 'offArm', 'legs', raised && 'weapon', 'torso', 'off', 'head', two && 'offArm', !raised && 'weapon', 'arm'];
-  }
+  const wFront = r.handDepth + r.bladeDepth * 0.6 > -0.15;
+  const oFront = r.offDepth > -0.15;
+  const backFront = Math.sin(((r.f + 180) * Math.PI) / 180) > 0.5;
+  const order = [
+    !backFront && 'back', 'legs',
+    !oFront && 'offSide', !wFront && 'weaponSide',
+    'torso', 'head',
+    backFront && 'back',
+    oFront && 'offSide', wFront && 'weaponSide',
+  ];
   for (const name of order) if (name) parts[name]();
 
   if (pose.rot) {
     const k = Math.abs(pose.rot) / 90;
-    art = art.rotated(pose.rot, SPRITE.AX, SPRITE.AY - 12, 0, Math.round(9 * k));
+    art = art.rotated(pose.rot, SPRITE.AX, SPRITE.AY - 8, 0, Math.round(5 * k));
   }
   art.outline(CONFIG.COLORS.outline);
-  if (pose.smear && weapon) drawSmear(art, r, weapon);
+  if (pose.smear && weapon) drawSmear(art, look, r, weapon);
   return art.toCanvas(dir === DIR.LEFT);
 }
