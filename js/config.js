@@ -1,31 +1,31 @@
 // Réglages globaux du jeu. Tout ce qui est "équilibrage" ou "taille" vit ici.
 export const CONFIG = {
-  TILE: 16, // pixels monde par case
-
   WORLD_SIZES: {
-    small:  { label: 'Petit', w: 64,  h: 64 },
-    medium: { label: 'Moyen', w: 128, h: 128 },
-    large:  { label: 'Grand', w: 256, h: 256 },
+    small:  { label: 'Petit', w: 48,  h: 48 },
+    medium: { label: 'Moyen', w: 96,  h: 96 },
+    large:  { label: 'Grand', w: 160, h: 160 },
   },
   DEFAULT_SIZE: 'medium',
 
-  CAMERA: { minZoom: 1, maxZoom: 8, defaultZoom: 3 },
+  // Zoom = pixels écran (CSS) par pixel de jeu, relatif à la plus petite dimension de l'écran :
+  // par défaut on voit ~260 pixels de jeu (comme BRAINLESS ~240).
+  CAMERA: { viewDefault: 260, viewMin: 1100, viewMax: 90 },
 
-  TERRAIN: { chunkTiles: 16, cacheSize: 80, buildsPerFrame: 2 },
+  TERRAIN: { cacheSize: 220, buildsPerFrame: 3 },
 
-  GRASS: { tuftsPerTile: 3, lodZoom: 1.7 },
+  GRASS: { maxPixels: 900000 }, // au-delà (très dézoomé), on ne dessine plus les touffes
 
   WIND: {
     angle: 0.35,      // direction des rafales (radians)
-    speed: 70,        // vitesse de déplacement des rafales (px/s)
-    bandScale: 0.016, // largeur des vagues de vent
+    speed: 90,        // vitesse de déplacement des rafales (px/s)
+    bandScale: 0.012, // largeur des vagues de vent
     breeze: 0.7,      // petite oscillation permanente
     strength: 2.6,    // amplitude des rafales
   },
 
   SIM: { step: 1 / 60, maxSteps: 6, speeds: [1, 2, 3] },
 
-  UNITS: { corpseTime: 30, separation: 9, spawnHeight: 30 },
+  UNITS: { corpseTime: 40, separation: 0.42, spawnHeight: 40 },
 
-  COLORS: { void: '#0b1310', outline: '#1a1320' },
+  COLORS: { void: '#0b1310' },
 };

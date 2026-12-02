@@ -51,11 +51,11 @@ export class AISystem {
     u.wanderT -= dt;
     if (u.wanderT <= 0) {
       if (Math.random() < 0.4) { u.wx = null; u.wanderT = rand(1, 3); }
-      else { u.wx = u.x + rand(-50, 50); u.wy = u.y + rand(-50, 50); u.wanderT = rand(2, 4); }
+      else { u.wx = u.x + rand(-3, 3); u.wy = u.y + rand(-3, 3); u.wanderT = rand(2, 4); }
     }
     if (u.wx != null) {
       const dx = u.wx - u.x, dy = u.wy - u.y, d = Math.hypot(dx, dy);
-      if (d < 2) { u.wx = null; u.vx = u.vy = 0; u.setState('idle'); return; }
+      if (d < 0.1) { u.wx = null; u.vx = u.vy = 0; u.setState('idle'); return; }
       const sp = u.stats.speed * 0.4;
       u.vx = (dx / d) * sp;
       u.vy = (dy / d) * sp;

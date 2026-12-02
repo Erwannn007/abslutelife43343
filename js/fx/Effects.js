@@ -12,7 +12,7 @@ export class Effects {
   blood(x, y, nx, ny, n = 8) {
     for (let i = 0; i < n; i++) {
       this.parts.push({
-        x, y, z: rand(6, 11),
+        x, y, z: rand(10, 18),
         vx: nx * rand(15, 55) + rand(-18, 18), vy: ny * rand(15, 55) + rand(-18, 18), vz: rand(20, 75),
         life: rand(2.5, 5), max: 5, color: pick(['#b3131b', '#8a0d14', '#d8202a', '#6e0a10']),
         size: Math.random() < 0.25 ? 2 : 1, stain: true, g: 260,

@@ -1,0 +1,74 @@
+// Briques communes aux modèles d'humains (charte BRAINLESS) : rampes, poses, sang, chute.
+import { ramp, hash } from '../raster.js';
+
+export const C = {
+  SKIN: ramp('#7a4632', '#b5714f', '#e0a27a', '#f6c9a0'),
+  STEEL: ramp('#353b48', '#626b7c', '#9aa3b4', '#dfe5ee'),
+  GOLD: ramp('#6b4a10', '#b0851e', '#e0b23a', '#ffe07a'),
+  BLUE: ramp('#1a2a4a', '#2a4474', '#3d62a0', '#5d88c8'),
+  PLUME: ramp('#5e0c18', '#9c1628', '#d22838', '#ff5a5e'),
+  SHOE: ramp('#1a100a', '#2e1c10', '#4a2e1a', '#6b4426'),
+  WOOD: ramp('#3d2614', '#5e3d22', '#86593a', '#a87a52'),
+  CREAM: ramp('#8f8470', '#c2b8a0', '#e6dcc4', '#fbf4e2'),
+  RED: ramp('#4a1018', '#7d1f2a', '#a83240', '#d0545c'),
+  LACQ: ramp('#4a0c14', '#8a1626', '#c42838', '#ec5a5e'),
+  BLACK: ramp('#0e0e16', '#1c1c2a', '#2c2c40', '#44445e'),
+  INDIGO: ramp('#141a30', '#222c4e', '#34416e', '#4c5c92'),
+  STRAW: ramp('#6e5420', '#a3812f', '#cfa94a', '#ead37a'),
+  BLOOD: ramp('#3e060c', '#6e0e18', '#a01824', '#d02c36'),
+  EYE: [[24, 16, 14], [24, 16, 14], [24, 16, 14], [24, 16, 14]],
+};
+
+export const TAU = Math.PI * 2;
+export const lerp = (a, b, u) => a + (b - a) * u;
+export const up1 = (R, s) => R[Math.min(3, s + 1)];
+
+// Le point (normale) fait-il face au regard ?
+export const front = (p, k) => p.nx * p.fc[0] + p.ny * p.fc[1] + p.nz * p.fc[2] > k;
+// Hauteur relative d'un point sur une sphère (-1 bas, 1 haut), vue caméra.
+export const heightOn = (p) => -p.ny * 0.866 + p.nz * 0.5;
+
+// Interpolation de poses par clés (lissée).
+export function keyed(base, keys, t) {
+  const full = keys.map((k) => ({ t: k.t, p: Object.assign(base(), k.p) }));
+  for (let i = 0; i < full.length - 1; i++) {
+    if (t <= full[i + 1].t) {
+      let u = (t - full[i].t) / (full[i + 1].t - full[i].t);
+      u = Math.max(0, Math.min(1, u));
+      u = u * u * (3 - 2 * u);
+      const a = full[i].p, b = full[i + 1].p, out = {};
+      for (const k in a) out[k] = Array.isArray(a[k]) ? a[k].map((v, j) => lerp(v, b[k][j], u)) : lerp(a[k], b[k] ?? a[k], u);
+      return out;
+    }
+  }
+  return full[full.length - 1].p;
+}
+
+// Taches de sang sur toutes les parties.
+export function applyBlood(parts) {
+  for (const part of parts) {
+    const t0 = part.tex;
+    part.tex = (p) => {
+      const r = t0 ? t0(p) : p.shade;
+      if (r === null) return null;
+      return hash(p.x >> 1, p.y, 77) < 0.3 ? C.BLOOD[Math.min(3, Math.max(1, p.shade))] : r;
+    };
+  }
+}
+
+// Bascule tout le corps sur le dos (fall = 0 debout, 1 à terre).
+export function applyFall(parts, fall) {
+  if (!fall) return;
+  const th = (fall * Math.PI) / 2, cs = Math.cos(th), sn = Math.sin(th);
+  const tr = (p) => [p[0], p[1] * cs - p[2] * sn + 11 * fall, p[1] * sn + p[2] * cs + 2.4 * fall];
+  for (const part of parts) { part.a = tr(part.a); if (part.b) part.b = tr(part.b); }
+}
+
+// Animations communes à tous les humanoïdes. hit = image où le coup porte.
+export const HUMAN_ANIMS = {
+  idle: { frames: 4, fps: 4 },
+  walk: { frames: 6, fps: 9 },
+  attack: { frames: 6, fps: 12, once: true, hit: 3 },
+  hurt: { frames: 2, fps: 8, once: true },
+  die: { frames: 4, fps: 10, once: true },
+};

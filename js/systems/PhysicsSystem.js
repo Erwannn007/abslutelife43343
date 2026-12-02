@@ -16,7 +16,7 @@ export class PhysicsSystem {
         if (o.id <= u.id || o.z > 0 || !o.alive) continue;
         let dx = o.x - u.x, dy = o.y - u.y, d = Math.hypot(dx, dy);
         if (d >= R) continue;
-        if (d < 0.01) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d = Math.hypot(dx, dy); }
+        if (d < 0.001) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d = Math.hypot(dx, dy); }
         const push = (R - d) * 0.5, nx = dx / d, ny = dy / d;
         const mu = u.stats.mass || 1, mo = o.stats.mass || 1, s = mu + mo;
         u.x -= nx * push * (mo / s) * 2;

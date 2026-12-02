@@ -40,7 +40,7 @@ function spawnTool(type) {
     id: `spawn:${type.id}`,
     label: type.name,
     paint: true,
-    spacing: 14,
+    spacing: 0.7,
     last: null,
     icon: (game) => game.sprites.icon(type),
     start(game, w) { game.spawnUnit(type.id, w.x, w.y); this.last = w; },
@@ -60,8 +60,8 @@ export function buildTools() {
     ...Object.values(UNIT_TYPES).map(spawnTool),
     {
       id: 'erase', label: 'Gomme', paint: true, icon: staticIcon(ERASE_ICON),
-      start(game, w) { game.eraseAt(w.x, w.y, 10); },
-      move(game, w) { game.eraseAt(w.x, w.y, 10); },
+      start(game, w) { game.eraseAt(w.x, w.y, 0.7); },
+      move(game, w) { game.eraseAt(w.x, w.y, 0.7); },
     },
   ];
 }

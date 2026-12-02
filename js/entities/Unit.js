@@ -1,11 +1,11 @@
-import { getAnim, frameAt } from '../render/sprites/animations.js';
-import { DIR, dirFromVector } from '../core/dirs.js';
+import { animMeta, frameAt } from '../render/sprites/SpriteCache.js';
+import { dir8 } from '../render/iso.js';
 import { CONFIG } from '../config.js';
 
 let NEXT_ID = 1;
 
-// Une unité vivante sur la carte. Le "cerveau" est dans AISystem,
-// les coups dans CombatSystem : ici uniquement l'état et la physique de base.
+// Une unité sur la carte (position en tuiles, z = hauteur en pixels).
+// Le "cerveau" est dans AISystem, les coups dans CombatSystem.
 export class Unit {
   constructor(type, x, y) {
     this.id = NEXT_ID++;
@@ -19,13 +19,13 @@ export class Unit {
     this.vy = 0;
     this.kx = 0; // recul
     this.ky = 0;
-    this.dir = DIR.DOWN;
+    this.dir = 2; // 0..7, 2 = face caméra
     this.maxHp = type.stats.hp;
     this.hp = this.maxHp;
     this.alive = true;
     this.state = 'idle';
     this.anim = 'idle';
-    this.animTime = Math.random() * 1.5;
+    this.animTime = Math.random() * 2;
     this.frame = 0;
     this.target = null;
     this.retarget = 0;
@@ -41,6 +41,8 @@ export class Unit {
   }
 
   get stats() { return this.type.stats; }
+  get sx() { return (this.x - this.y) * 16; }
+  get sy() { return (this.x + this.y) * 8; }
 
   setAnim(name, restart = false) {
     if (this.anim === name && !restart) return;
@@ -55,7 +57,7 @@ export class Unit {
     if (s === 'walk' || s === 'idle') this.setAnim(s);
   }
 
-  face(dx, dy) { this.dir = dirFromVector(dx, dy); }
+  face(dx, dy) { if (dx || dy) this.dir = dir8(dx, dy); }
 
   startAttack() {
     this.state = 'attack';
@@ -76,19 +78,19 @@ export class Unit {
   die() {
     this.alive = false;
     this.state = 'dead';
-    this.setAnim('death', true);
+    this.setAnim('die', true);
     this.vx = this.vy = 0;
     this.target = null;
   }
 
   update(dt, game) {
     if (this.z > 0 || this.vz !== 0) {
-      this.vz -= 520 * dt;
+      this.vz -= 600 * dt;
       this.z += this.vz * dt;
       if (this.z <= 0) {
         this.z = 0;
         this.vz = 0;
-        game.effects.dust(this.x, this.y, 8);
+        game.effects.dust(this.sx, this.sy, 8);
       }
     }
     if (this.flash > 0) this.flash -= dt;
@@ -102,11 +104,11 @@ export class Unit {
 
     if (!this.alive) this.deadTime += dt;
 
-    const anim = getAnim(this.type, this.anim);
+    const meta = animMeta(this.type, this.anim);
     this.animTime += dt;
-    const f = frameAt(anim, this.animTime);
+    const f = frameAt(meta, this.animTime);
     this.frame = f.index;
-    if (this.state === 'attack' && !this.hitDone && anim.hitFrame != null && f.index >= anim.hitFrame) {
+    if (this.state === 'attack' && !this.hitDone && meta.hit != null && f.index >= meta.hit) {
       this.hitDone = true;
       game.combat.resolveHit(this);
     }

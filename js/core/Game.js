@@ -16,6 +16,7 @@ import { AISystem } from '../systems/AISystem.js';
 import { CombatSystem } from '../systems/CombatSystem.js';
 import { PhysicsSystem } from '../systems/PhysicsSystem.js';
 import { buildTools } from '../tools/tools.js';
+import { fromIso } from '../render/iso.js';
 import { MainMenu } from '../ui/MainMenu.js';
 import { HUD } from '../ui/HUD.js';
 import { Toolbar } from '../ui/Toolbar.js';
@@ -30,7 +31,7 @@ export class Game {
     this.renderer = new Renderer(canvas, this.camera);
     this.sprites = new SpriteCache();
     this.effects = new Effects();
-    this.grid = new SpatialGrid(32);
+    this.grid = new SpatialGrid(2);
     this.ai = new AISystem(this);
     this.combat = new CombatSystem(this);
     this.physics = new PhysicsSystem(this);
@@ -55,6 +56,7 @@ export class Game {
     window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
     onResize();
     this.startPreview();
+    this.sprites.prewarm(Object.values(UNIT_TYPES));
     this.loop.start();
   }
 
@@ -63,15 +65,16 @@ export class Game {
     this.units = [];
     this.effects.clear();
     this.renderer.setWorld(world);
-    this.camera.setBounds(world.pxW, world.pxH);
-    this.camera.centerOn(world.pxW / 2, world.pxH / 2);
+    // limites de la caméra = boîte du losange du monde (en pixels iso)
+    this.camera.setBounds({ x0: -world.h * 16, x1: world.w * 16, y0: 0, y1: (world.w + world.h) * 8 + 16 });
+    this.camera.centerOn((world.w - world.h) * 8, (world.w + world.h) * 4);
   }
 
   // Monde d'ambiance derrière le menu, avec une petite bataille.
   startPreview() {
     this.mode = 'menu';
-    this.loadWorld(generateWorld(48, 48));
-    this.camera.zoom = 3;
+    this.loadWorld(generateWorld(24, 24));
+    this.camera.resetZoom();
     this.previewT = 0.5;
     this.hud.hide();
     this.toolbar.hide();
@@ -83,7 +86,7 @@ export class Game {
     this.loadWorld(generateWorld(s.w, s.h));
     this.mode = 'play';
     this.paused = false;
-    this.camera.zoom = CONFIG.CAMERA.defaultZoom;
+    this.camera.resetZoom();
     this.menu.hide();
     this.hud.show();
     this.toolbar.show();
@@ -94,7 +97,7 @@ export class Game {
   factionColor(id) { return (FACTIONS[id] && FACTIONS[id].color) || '#ffffff'; }
 
   spawnUnit(typeId, x, y) {
-    if (!this.world || !this.world.containsPx(x, y)) return null;
+    if (!this.world || !this.world.contains(x, y)) return null;
     const u = new Unit(UNIT_TYPES[typeId], x, y);
     this.units.push(u);
     this.bus.emit('spawn', u);
@@ -107,7 +110,9 @@ export class Game {
 
   useTool(phase, sx, sy) {
     const fn = this.tool && this.tool[phase];
-    if (fn) fn.call(this.tool, this, this.camera.screenToWorld(sx, sy));
+    if (!fn) return;
+    const p = this.camera.screenToWorld(sx, sy);
+    fn.call(this.tool, this, fromIso(p.x, p.y));
   }
 
   update(dt) {
@@ -125,16 +130,16 @@ export class Game {
   }
 
   updatePreview(dt) {
-    const cx = this.world.pxW / 2, cy = this.world.pxH / 2;
-    this.camera.centerOn(cx + Math.sin(this.time * 0.1) * 30, cy + Math.cos(this.time * 0.08) * 20);
+    const cx = this.world.w / 2, cy = this.world.h / 2;
+    this.camera.centerOn((cx - cy) * 16 + Math.sin(this.time * 0.1) * 30, (cx + cy) * 8 + Math.cos(this.time * 0.08) * 20);
     let alive = 0;
     for (const u of this.units) if (u.alive) alive++;
     if (alive <= 1) {
       this.previewT -= dt;
       if (this.previewT <= 0) {
         for (let i = 0; i < 3; i++) {
-          this.spawnUnit('knight', cx - 70 + rand(-10, 10), cy - 20 + i * 18);
-          this.spawnUnit('samurai', cx + 70 + rand(-10, 10), cy - 20 + i * 18);
+          this.spawnUnit('knight', cx - 4 + rand(-0.5, 0.5), cy - 3 + i * 1.5 + 3);
+          this.spawnUnit('samurai', cx + 1 + i * 1.5, cy - 4 + rand(-0.5, 0.5));
         }
         this.previewT = 3;
       }
