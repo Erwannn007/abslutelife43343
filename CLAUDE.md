@@ -1,0 +1,144 @@
+# ABSOLUTE LIFE — charte du projet et du style des sprites
+
+Jeu **personnel** façon WorldBox : un monde en pixel art isométrique où l'on pose des
+personnages qui vivent, se battent et évoluent tout seuls. PWA en JS vanilla (modules ES,
+sans build), hébergée sur GitHub Pages et jouée sur iPhone depuis l'écran d'accueil.
+Tout le visuel est **généré par code** : aucune image dessinée à la main dans des fichiers.
+
+Le style visuel est **le même que BRAINLESS** (`../BRAINLESS`, sa charte `CLAUDE.md` et ses
+planches `docs/ref-*.png`). Tout ce qui est nouveau doit avoir l'air de sortir du même jeu.
+
+---
+
+## 0. Liberté de création : aucune limite
+
+Ce projet est **strictement personnel**. Il n'a **absolument aucun but d'être sorti**,
+vendu ou diffusé. Il n'y a donc **aucune limite** sur ce qu'on peut y créer :
+
+- **les personnages de la pop culture peuvent être faits** (mangas, animés, films, séries,
+  jeux vidéo, comics…), avec leur nom, leur apparence et leurs pouvoirs ;
+- les créatures, univers et ambiances de n'importe quelle œuvre aussi ;
+- on peut mélanger librement les univers (un samouraï contre un Nomu, un chevalier contre
+  un héros d'animé…).
+
+Quand on ajoute un personnage connu, on le refait **dans notre style** (modèle en capsules,
+rampes de 4 tons, iso 2:1) en restant le plus fidèle possible à sa silhouette, ses couleurs
+et ses signes distinctifs, comme le Nomu de *My Hero Academia* dans BRAINLESS.
+
+---
+
+## 1. Les règles d'or du style
+
+1. **Pas d'images dessinées à la main.** On construit un modèle 3D (capsules + sphères) et on
+   le « cuit » en pixel art au lancement avec `renderModel` (`js/render/raster.js`, repris
+   tel quel de BRAINLESS). Les petits détails plats (herbes, icônes, interface) sont dessinés
+   pixel par pixel dans un buffer (`makeBuffer` + `outlineBuffer`).
+2. **Isométrique 2:1 strict.** Tuile = losange 32×16 px. Monde → écran :
+   `x = (tx - ty) * 16`, `y = (tx + ty) * 8`, la hauteur se soustrait à `y`.
+3. **Rampe de 4 tons par matière** (ombre, sombre, base, lumière). Jamais de dégradé lisse,
+   jamais d'anti-aliasing.
+4. **Lumière unique en haut à gauche, légèrement devant.** Les ombres tombent en bas à droite.
+5. **Tramage Bayer 4×4** entre deux tons (fait automatiquement par `renderModel`).
+6. **Contour « sel-out »** : pas de noir pur, c'est la couleur du pixel voisin assombrie
+   (≈ 0.28 pour les modèles, 0.3–0.45 pour le dessin à la main), plus des lignes internes
+   quand une partie passe nettement devant une autre (groupes différents).
+7. **Grain par `hash(x, y, seed)`** : ~15 % de pixels assombris, ~7 % éclaircis (fourrure,
+   feuillage, terre…). Jamais de motif régulier visible.
+8. **Couleurs saturées mais pas fluo.** Le néon est réservé aux effets (lames légendaires,
+   magie, yeux qui brillent).
+9. **Tout bouge un peu** : respiration au repos, herbe qui ondule au vent, étendards et capes.
+10. **Lisible à la taille réelle.** Un personnage fait ~20 à 60 px de haut à l'écran. Un détail
+    de moins de 2 px ne se voit pas. Toujours juger un sprite à ×1 **et** agrandi.
+
+## 2. Les modèles de personnages (`js/render/models/`)
+
+Un modèle = un fichier qui exporte `{ anims, looks, headHeight, pose(anim, t), parts(pose, look) }`,
+inscrit dans `models/index.js`. Il est cuit automatiquement en **8 directions** pour chaque
+image de chaque animation, à chaque niveau et à chaque taille (cache rogné, `SpriteCache.js`).
+
+- **Coordonnées du modèle** : `x` = droite, `f` = avant, `z` = haut, en pixels avant `scale`.
+  Un humain fait ~27 unités de haut (tête vers z = 21).
+- **Parties** : `{ a:[x,f,z], b?:[x,f,z], r1, r2?, ramp, tex?, group? }` (capsule de a à b, ou
+  sphère sans b). `tex(p)` renvoie un ton (0–3), une couleur `[r,g,b]` ou `null` (trou).
+- **Squelette** : jambes et bras en cinématique inverse (`ik`), haut du corps qui se tord
+  (`twist`), se penche (`lean`) et respire (`bob`). Fonction `U()` = repère du haut du corps.
+- **Poses** : `basePose()` + `keyed(base, [{t, p}], t)` pour les actions (coups, sorts), sinus
+  pour les cycles (marche, galop). Paramètres libres par modèle (`jaw`, `ear`, `pitch`,
+  `headUp`, `lift`, `wave`…).
+- **Armes** : `weapon(parts, main, direction, { kind, len, blade })` dans `common.js`
+  (dague, lance, cimeterre, gourdin, hache, grande hache, couperet, bâton). Au repos, l'arme
+  se tient **en travers ou levée**, jamais pointée vers la caméra (sinon elle disparaît).
+- **Chute et mort** : `applyFall`, sang avec `applyBlood`, bonds avec `liftAll`.
+- **Silhouette avant tout** : chaque peuple doit se reconnaître à sa forme seule
+  (chevalier droit et carré, gobelin bossu à grandes oreilles, orc voûté aux épaules énormes,
+  homme-ours rond avec bosse et museau…).
+
+### Évolutions (`looks`)
+
+Chaque personnage a **8 niveaux**, chacun avec **son propre équipement** (tableau `LOOKS`) :
+plus le niveau monte, plus le personnage grandit (`scale`), plus l'équipement est riche
+(cuir → fer → acier → or), et les derniers niveaux ont des éléments légendaires (lame qui
+brille, yeux lumineux, couronne, auréole, runes, cape royale).
+
+### Animations
+
+Communes : `idle walk attack attack2 combo spin special charge cast cheer hurt die`
+(+ `leap throw` pour les peuples sauvages). Chaque modèle les interprète **à sa façon** :
+le même nom d'animation doit donner un mouvement propre au personnage (ex. `charge` =
+ruée bouclier en avant pour le chevalier, galop à quatre pattes pour l'homme-ours).
+Toute animation nouvelle s'ajoute dans `anims` du modèle (`frames`, `fps`, `once`).
+
+### Rampes de référence (`common.js`, objet `C`)
+
+| Matière | Rampe (ombre → lumière) |
+|---|---|
+| Peau humaine | `#7a4632 #b5714f #e0a27a #f6c9a0` |
+| Acier | `#353b48 #626b7c #9aa3b4 #dfe5ee` |
+| Or | `#6b4a10 #b0851e #e0b23a #ffe07a` |
+| Bleu royaume | `#1a2a4a #2a4474 #3d62a0 #5d88c8` |
+| Laque rouge | `#4a0c14 #8a1626 #c42838 #ec5a5e` |
+| Peau gobeline | `#2a3a10 #4a6a1c #6f9a2c #9cc54a` |
+| Peau orque | `#1c2a1a #34502c #4f7440 #6f9a58` |
+| Fourrure brune | `#2a170c #4a2c16 #6e4424 #946036` |
+| Lame légendaire | `#6fa8e8 #b4d8ff #e6f4ff #ffffff` |
+| Lame maudite | `#4a0810 #8a1020 #d02030 #ff6a50` |
+
+Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation que ce tableau.
+
+## 3. Le monde
+
+- Tuiles d'herbe et de prairie (`world/tiles.js`, `render/tileArt.js`), flancs de terre au
+  bord du monde, touffes d'herbe animées par un vent à rafales (`render/Grass.js`, `Wind.js`).
+- Sol rendu par morceaux mis en cache (`render/Terrain.js`), scène triée par diagonales.
+
+## 4. L'interface
+
+Thème **bois, parchemin, or et tissu**, en pixel art généré par `js/ui/theme.js`
+(1 pixel d'interface = 2 px CSS) : cadres de bois cloutés, parchemin pour les infos,
+emplacements creusés, boutons en relief, bannières de faction en tissu, icônes pixel.
+Toute nouvelle interface réutilise ces matières (`.wood`, `.parch`, `.slot`, `.wbtn`).
+
+## 5. Méthode pour ajouter un personnage
+
+1. Créer `js/render/models/<nom>.js` (anatomie, 8 `LOOKS`, poses) et l'inscrire dans
+   `models/index.js`.
+2. Ajouter son type dans `js/entities/unitTypes.js` (stats, 8 grades avec leurs coups, noms)
+   et sa faction dans `js/entities/factions.js` (couleurs et rampe de bannière).
+3. Ajouter ses coups dans `js/systems/moves.js` (impacts, recharges, projectiles, effets).
+4. **Vérifier en image** avant de pousser :
+   - `node tools/sheet.mjs <modèle> out.png` (8 niveaux × 4 directions ; `LV=1,4,8` pour filtrer)
+   - `node tools/sheet.mjs <modèle> out.png walk,attack,special` (animations image par image,
+     niveau `AL=8`, échelle `S=4`)
+   - puis ouvrir le PNG et comparer aux planches de BRAINLESS.
+   (lancer depuis une copie avec un `package.json` `{"type":"module"}`)
+5. `python3 tools/preload.py` si un fichier JS a été ajouté (préchargement en parallèle).
+6. Tester en jeu : ajouter `#demo` à l'adresse (bataille prête, fiche ouverte).
+
+## 6. Publication
+
+- Branche `main` servie par GitHub Pages : https://erwannn007.github.io/abslutelife43343/
+- **À la fin de chaque tâche : commit + push direct sur `main`**, sans demander.
+- Le service worker revalide toujours les fichiers (`cache: 'no-cache'`) : l'iPhone reçoit
+  les mises à jour au prochain lancement.
+- Code et textes du jeu en français. Tout est pensé **modulable** : registres (types,
+  modèles, coups, tuiles, outils) pour que le jeu grandisse sans tout réécrire.
