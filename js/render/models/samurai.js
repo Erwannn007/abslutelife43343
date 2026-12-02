@@ -179,7 +179,7 @@ function parts(P, L) {
 
   if (L.helm === 'jingasa') {
     // chapeau conique laqué
-    parts.push({ a: add(head, [0, 0, 1.6]), b: add(head, [0, 0, 3.6]), r1: hr + 2.6, r2: 0.5, ramp: C.BLACK, group: 10,
+    parts.push({ a: add(head, [0, 0, 2.3]), b: add(head, [0, 0, 4.4]), r1: hr + 1.7, r2: 0.4, ramp: C.BLACK, group: 10,
       tex: (p) => (hash(p.x, p.y, 8) < 0.1 ? Math.min(3, p.shade + 1) : p.shade) });
   } else {
     const helm = L.helm === 'grand' ? C.GOLDARM : C.BLACK;

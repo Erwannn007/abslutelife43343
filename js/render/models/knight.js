@@ -168,10 +168,10 @@ function parts(P, L) {
     // chapel de fer : visage découvert, calotte et large bord
     parts.push({ a: head, r1: hr, ramp: C.SKIN, group: 4 });
     for (const side of [-1, 1]) parts.push({ a: add(head, rotZ([side * hr * 0.36, hr * 0.85, -0.1], P.twist)), r1: 0.55, ramp: C.EYE, group: 5 });
-    parts.push({ a: add(head, [0, 0, 0.9]), r1: hr + 0.25, ramp: A, group: 10, tex: (p) => (heightOn(p) < 0.15 ? null : p.shade) });
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * TAU;
-      parts.push({ a: add(head, [Math.cos(a) * (hr + 1.2), Math.sin(a) * (hr + 1.2), 1.4]), r1: 1, ramp: A, group: 10 });
+    parts.push({ a: add(head, [0, 0, 1.3]), r1: hr + 0.1, ramp: A, group: 10, tex: (p) => (heightOn(p) < 0.35 ? null : p.shade) });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU;
+      parts.push({ a: add(head, [Math.cos(a) * (hr + 0.9), Math.sin(a) * (hr + 0.9), 2]), r1: 0.75, ramp: A, group: 10 });
     }
   } else {
     parts.push({
