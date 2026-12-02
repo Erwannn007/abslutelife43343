@@ -188,11 +188,12 @@ button { -webkit-appearance: none; appearance: none; }
   align-items: flex-start;
   pointer-events: none;
 }
-.banners { display: flex; gap: 2px; flex-wrap: wrap; max-width: calc(100vw - 180px); }
+.banners { display: flex; gap: 1px; max-width: calc(100vw - 160px); }
 .banner {
-  width: 48px;
-  height: 64px;
-  background-size: 48px 64px;
+  width: 40px;
+  height: 54px;
+  background-size: 40px 54px;
+  flex: 0 0 auto;
   background-repeat: no-repeat;
   display: flex;
   flex-direction: column;
@@ -202,7 +203,7 @@ button { -webkit-appearance: none; appearance: none; }
   font-size: 12px;
   image-rendering: pixelated;
 }
-.banner img { width: 28px; height: 28px; margin-bottom: 1px; }
+.banner img { width: 24px; height: 24px; margin-bottom: 0; }
 .banner span { display: inline-block; }
 .banner.bump span { animation: bump 0.3s steps(3); }
 @keyframes bump { 50% { transform: scale(1.4); color: var(--gold); } }
@@ -215,7 +216,7 @@ button { -webkit-appearance: none; appearance: none; }
 /* ---------------------------------------------------------- chronique */
 .chronicle {
   position: fixed;
-  top: calc(env(safe-area-inset-top) + 86px);
+  top: calc(env(safe-area-inset-top) + 66px);
   left: calc(env(safe-area-inset-left) + 8px);
   display: flex;
   flex-direction: column;
@@ -316,8 +317,9 @@ button { -webkit-appearance: none; appearance: none; }
 
 /* petits écrans : barre d'outils plus compacte (8 emplacements) */
 @media (max-width: 520px) {
-  .hotbar .slot { width: 46px; height: 46px; border-width: 10px; }
-  .hotbar .slot img { width: 28px; height: 28px; }
+  .hotbar { border-width: 12px; border-image-width: 12px; }
+  .hotbar .slot { width: 42px; height: 42px; border-width: 9px; border-image-width: 9px; }
+  .hotbar .slot img { width: 26px; height: 26px; }
   .hotbar .level { font-size: 7px; }
   .hotbar .level .stars { width: 26px; }
   .hotbar .level .stars img { width: 7px; height: 7px; }
