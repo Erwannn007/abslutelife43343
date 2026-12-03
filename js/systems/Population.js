@@ -95,7 +95,11 @@ export class Population {
     const g = this.game;
     c.stock.food = Math.max(0, c.stock.food - BIRTH_FOOD);
     mother.lastBirth = g.time;
-    const child = new Unit(mother.type, c.x + rand(-1, 1), c.y + rand(-1, 1), 1, { role: 'civilian', age: 0, parents: [mother, father] });
+    // un peu plus souvent du sexe qui manque au village
+    let men = 0, women = 0;
+    for (const m of c.members) if (m.alive && !m.slave && m.ageGroup !== 'elder') m.persona.sex === 'male' ? men++ : women++;
+    const sex = Math.random() < (men > women ? 0.65 : men < women ? 0.35 : 0.5) ? 'female' : 'male';
+    const child = new Unit(mother.type, c.x + rand(-1, 1), c.y + rand(-1, 1), 1, { role: 'civilian', age: 0, sex, parents: [mother, father] });
     // un prénom que personne ne porte déjà au campement (ni ses parents)
     const taken = new Set([...c.members].map((m) => m.name));
     const names = child.persona.sex === 'female' && child.type.namesF ? child.type.namesF : child.type.names;
@@ -179,8 +183,10 @@ export class Population {
     if (c.population >= c.cap) return;
     const ad = [...c.members].filter((m) => m.alive && !m.slave && m.ageGroup === 'adult');
     const men = ad.filter((m) => m.persona.sex === 'male').length, women = ad.length - men;
-    if ((men && women) || Math.random() > 0.6) return;
-    const sex = men ? 'female' : 'male';
+    // personne de l'autre sexe, ou bien trop peu (moins d'un pour trois)
+    const lack = !men || !women ? 0.6 : (Math.min(men, women) * 3 <= Math.max(men, women) ? 0.4 : 0);
+    if (Math.random() >= lack) return;
+    const sex = men > women ? 'female' : 'male';
     let spot = null;
     for (let k = 0; k < 20 && !spot; k++) {
       const a = rand(0, Math.PI * 2), d = rand(7, 11), x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d;
