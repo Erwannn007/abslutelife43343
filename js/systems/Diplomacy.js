@@ -16,6 +16,7 @@ import { rand, pick } from '../core/rng.js';
 //  - Politique interne : duel pour le trône (un guerrier plus renommé que le roi le défie),
 //    sécession d'un village lointain.
 const AGGR = { berserk: 0.25, cruel: 0.2, brave: 0.1, careful: -0.05, calm: -0.1, coward: -0.1 };
+const PEOPLE_AGGR = { orc: 0.14, goblin: 0.1, samurai: 0.05, knight: 0.03, bear: 0 }; // goût de la guerre
 const CAMPAIGN = 90;      // durée d'une campagne (s de jeu)
 const CONQUER = 6;        // secondes sans défenseur pour prendre un village
 
@@ -103,7 +104,7 @@ export class Diplomacy {
       r.opinion = Math.max(-100, Math.min(100, r.opinion));
       if (r.state === 'peace') {
         const att = Math.random() < 0.5 ? a : b, def = att === a ? b : a;
-        const aggr = 0.12 + (att.king ? AGGR[att.king.persona.temper] || 0 : 0);
+        const aggr = 0.12 + (PEOPLE_AGGR[att.type.id] || 0) + (att.king ? AGGR[att.king.persona.temper] || 0 : 0);
         const strong = this.power(att) >= Math.max(2, this.power(def) * 0.8);
         if (Y >= r.truce && r.opinion < -25 && strong && Math.random() < aggr) this.declare(att, def, r);
         else if (r.opinion > 35 && Math.random() < 0.25 + (this.commonEnemy(a, b) ? 0.3 : 0)) { r.state = 'alliance'; r.since = Y; this.emit('alliance', { a, b }); }
@@ -169,10 +170,10 @@ export class Diplomacy {
     const g = this.game;
     if ((k.marchCd || 0) > g.time) return;
     if (g.units.some((u) => u.raid && u.raid.kind === 'war' && u.raid.k === k)) return;
-    // on garde un défenseur par village, les autres partent
+    // on garde un défenseur par village quand on en a assez, les autres partent
     const all = k.members().filter((m) => m.role === 'soldier' && !m.raid && !m.duel && m.hp > m.maxHp * 0.6 && m !== k.king);
     const keep = new Set();
-    for (const s of k.settlements) { const d = all.find((m) => m.home === s && !keep.has(m)); if (d) keep.add(d); }
+    if (all.length >= k.settlements.length + 2) for (const s of k.settlements) { const d = all.find((m) => m.home === s && !keep.has(m)); if (d) keep.add(d); }
     const army = all.filter((m) => !keep.has(m));
     if (army.length < 2) return;
     let target = null, bd = Infinity;
