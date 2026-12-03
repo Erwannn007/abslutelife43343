@@ -122,6 +122,24 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
 - Touffes d'herbe au vent (`render/Grass.js`, `Wind.js`), scène triée par diagonales.
 - Aperçu d'un monde sans navigateur : `node tools/worldview.mjs <taille> out.png [graine] [zoom]`.
 
+## 3 bis. Villageois, métiers, campements
+
+- Chaque peuple a ses **villageois** (`civ` dans `unitTypes.js`) : humains = modèle `villager`
+  (cultures `west` / `east`), gobelins, orcs et hommes-ours = leur propre modèle. Chaque modèle
+  exporte `civLook({ sex, age, job, seed })` : tenue selon le sexe, l'âge (enfant, adulte,
+  ancien) et le métier (outil en main).
+- **Métiers** (`entities/jobs.js`) et **animations de travail** communes (`WORK_ANIMS` /
+  `workPose` dans `common.js`, adaptées à chaque morphologie) : `chop mine gather hoe hammer
+  fish carry play`. Outils dans `weapon()` : hache, pioche, houe, marteau, canne à pêche, canne.
+- **Travail** (`systems/Work.js`) : chercher, travailler, rapporter au campement ; nature qui
+  repousse (souches → pousses → arbres, baies, blé en 3 stades).
+- **Campements** (`entities/Camp.js`) : feu de camp, tas de ressources, stock, population.
+- **Population** (`systems/Population.js`), chaque année (60 s de jeu) : naissances, âge
+  adulte (métier ou les armes), anciens, mort de vieillesse.
+- Apparence d'un individu = `u.gfx` (`soldierGfx` / `civGfx` dans `SpriteCache.js`).
+- Planche des villageois : `CIVS=west node tools/sheet.mjs villager out.png` (ou `east`, ou un
+  autre modèle).
+
 ## 4. L'interface
 
 Thème **bois, parchemin, or et tissu**, en pixel art généré par `js/ui/theme.js`

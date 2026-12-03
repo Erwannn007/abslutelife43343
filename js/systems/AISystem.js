@@ -20,9 +20,13 @@ export class AISystem {
     if (u.nemesis && u.nemesis.alive && !u.nemesis.escaping && !u.nemesis.remove) return u.nemesis;
     if (T.vengeful && u.lastAttacker && u.lastAttacker.alive) return u.lastAttacker;
     let best = null, bestScore = Infinity;
+    const home = u.home;
     for (const o of this.game.units) {
       if (!this.isEnemy(u, o)) continue;
       const d = Math.hypot(o.x - u.x, o.y - u.y);
+      // un soldat qui a un campement le défend : il ne part pas en guerre à l'autre bout du monde
+      // (les guerres entre peuples viendront avec la diplomatie)
+      if (home && d > 8 && Math.hypot(o.x - home.x, o.y - home.y) > 12) continue;
       // sanguinaire : préfère une proie blessée proche à un ennemi en pleine forme
       let score = T.targetWeak && d < 7 ? d * 0.4 + (o.hp / o.maxHp) * 6 : d;
       if (o.isCivilian) score += T.targetWeak ? 1 : 4; // les soldats visent d'abord les soldats

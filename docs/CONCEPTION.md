@@ -210,7 +210,7 @@ Et pour le monde :
 1. ✅ **Individus Nemesis** (fait) : sexe, mémoire, relations, renommée, surnoms, KO, épargner /
    achever, retours avec cicatrices (sprites de cicatrices), chronique enrichie.
 2. ✅ **Monde et ressources** (fait) : arbres, rochers, filons, baies, eau ; temps qui passe.
-3. **Villageois et métiers** : sprites civils par peuple (hommes, femmes, enfants, anciens),
+3. ✅ **Villageois et métiers** (fait) : sprites civils par peuple (hommes, femmes, enfants, anciens),
    métiers, travail, âges, naissances.
 4. **Villages et royaumes** : fondation automatique, frontières, bâtiments, croissance,
    clans, hiérarchie, écran des royaumes.
