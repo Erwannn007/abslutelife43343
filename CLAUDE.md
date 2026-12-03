@@ -140,6 +140,20 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
 - Planche des villageois : `CIVS=west node tools/sheet.mjs villager out.png` (ou `east`, ou un
   autre modèle).
 
+## 3 ter. Villages et royaumes
+
+- **Bâtiments** en volumes (boîtes, toits à deux pans, cônes, cylindres) cuits par
+  `render/solids.js` (moteur de BRAINLESS) ; architecture de chaque peuple dans
+  `render/buildingArt.js` (maison, grande salle, chantier), sprites faits à la demande.
+  Planche : `node tools/buildings.mjs out.png [zoom]`. Ce sont des objets du monde
+  (`house_<peuple>`, `hall_<peuple>`, `site` dans `world/objects.js`).
+- **Colonie** (`entities/Camp.js`) : stock, bâtiments, chantier, capacité, territoire
+  (`world.owner`), chef. **Royaume** (`entities/Kingdom.js`) : nom, couleur, capitale,
+  colonies, souverain (`u.ruler` → couronne via la variante). Noms dans `entities/names.js`.
+- **Système** `systems/Kingdoms.js` : chantiers, bâtisseurs, village, territoire, succession,
+  colonies. Villageois guidés par A* (`World.findPath`).
+- Interface : panneau des royaumes `ui/RealmPanel.js` (bouton couronne).
+
 ## 4. L'interface
 
 Thème **bois, parchemin, or et tissu**, en pixel art généré par `js/ui/theme.js`

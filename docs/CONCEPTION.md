@@ -212,8 +212,15 @@ Et pour le monde :
 2. ✅ **Monde et ressources** (fait) : arbres, rochers, filons, baies, eau ; temps qui passe.
 3. ✅ **Villageois et métiers** (fait) : sprites civils par peuple (hommes, femmes, enfants, anciens),
    métiers, travail, âges, naissances.
-4. **Villages et royaumes** : fondation automatique, frontières, bâtiments, croissance,
-   clans, hiérarchie, écran des royaumes.
+4. ✅ **Villages et royaumes** (fait) : chaque groupe isolé fonde son campement et son royaume
+   (nom, couleur, bannière) ; les bâtisseurs élèvent maisons et grande salle propres à chaque
+   peuple (moteur de volumes `render/solids.js`, `render/buildingArt.js`) ; la grande salle
+   fait du campement un village ; territoire qui grandit avec les bâtiments (voile et
+   frontière de couleur) ; souverain couronné (le plus renommé, puis ses enfants héritent),
+   chefs de village ; clans (noms de famille hérités du père) ; colonies fondées par des
+   couples quand le village est plein ; panneau des royaumes (bouton couronne) ; chronique.
+   En attendant la diplomatie, **paix armée** : les soldats d'un village ne frappent que les
+   intrus sur leur territoire (les soldats posés sans village se battent partout).
 5. **Esclavage** : capture, chaînes, travail forcé, destins.
 6. **Guerres et politique** : diplomatie, raids, sièges, duels, trahisons, scissions,
    rébellions, tableau de hiérarchie.
