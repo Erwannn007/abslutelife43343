@@ -245,14 +245,14 @@ export class WorkSystem {
       g.effects.bits((T.tx - T.ty) * 16, (T.tx + T.ty + 1) * 8 - w.level(T.tx, T.ty) * 8 - 10, BITS[res], 8);
       if (w.objHp[T.idx] <= 0) this.deplete(T.tx, T.ty, o);
       this.release(u);
-      u.loadN = n;
+      u.loadN = res === 'food' ? n * 2 : n; // un panier de baies ou une gerbe nourrit plusieurs bouches
       u.setLoad(res);
     } else if (T.kind === 'plant') {
       if (!w.obj(T.tx, T.ty)) { w.setObj(T.tx, T.ty, OBJ.wheat1); this.grow(T.idx, 'wheat1'); }
       g.effects.bits(sx, sy, ['#664330', '#7d5638', '#5fa843'], 6);
       this.release(u);
     } else if (T.kind === 'fish') {
-      if (Math.random() < 0.65) { u.loadN = 2; this.release(u); u.setLoad('food'); g.effects.bits(sx, sy - 10, ['#8cc6ee', '#ffffff', '#b8c4d0'], 6); }
+      if (Math.random() < 0.65) { u.loadN = 3; this.release(u); u.setLoad('food'); g.effects.bits(sx, sy - 10, ['#8cc6ee', '#ffffff', '#b8c4d0'], 6); }
       else this.release(u);
     } else if (T.kind === 'build') {
       u.home.built++;

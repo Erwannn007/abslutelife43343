@@ -10,10 +10,10 @@ import { pick, rand } from '../core/rng.js';
 //    la guerre du souverain, et davantage en temps de guerre) ; quand il manque des
 //    guerriers, des villageois prennent les armes ;
 //  - une fois par an : les enfants deviennent adultes, les anciens, la mort de vieillesse.
-const BIRTH_FOOD = 2;          // nourriture prise dans la réserve pour une naissance
+const BIRTH_FOOD = 1;          // nourriture prise dans la réserve pour une naissance
 const MOTHER_REST = 30;        // secondes de jeu entre deux enfants d'une même mère
 const CHECK = 2;               // secondes entre deux passages
-const BIRTH_RATE = 0.035;      // chance par couple et par passage (≈ 1 enfant par an et par couple)
+const BIRTH_RATE = 0.045;      // chance par couple et par passage (≈ 1 enfant par an et par couple)
 
 export const FERTILITY = { goblin: 1.5, orc: 1.2, knight: 1, samurai: 0.9, bear: 0.7 };
 export const ARMY_SHARE = { orc: 0.4, goblin: 0.35, samurai: 0.35, knight: 0.3, bear: 0.3 };
@@ -36,9 +36,12 @@ export class Population {
   // ---------------------------------------------------------------- naissances
   births(c) {
     const now = this.game.time, members = [...c.members].filter((m) => m.alive);
-    if (members.length >= c.cap || c.stock.food < BIRTH_FOOD) return;
+    // un petit campement trouve toujours de quoi nourrir un nouveau-né ; ensuite il faut des réserves
+    if (members.length >= c.cap || (c.stock.food < BIRTH_FOOD && members.length >= 6)) return;
     const adults = members.filter((m) => m.ageGroup === 'adult' && !m.slave && !m.raid);
-    const men = adults.filter((m) => m.persona.sex === 'male');
+    let men = adults.filter((m) => m.persona.sex === 'male');
+    // pas d'homme au village : un homme d'un autre village du royaume (les familles voyagent)
+    if (!men.length && c.kingdom) men = c.kingdom.members().filter((m) => m.alive && m.persona.sex === 'male' && m.ageGroup === 'adult' && !m.raid).slice(0, 1);
     const women = adults.filter((m) => m.persona.sex === 'female' && m.age < 46 && (m.lastBirth == null || now - m.lastBirth > MOTHER_REST));
     const couples = Math.min(men.length, women.length);
     if (!couples) return;
@@ -53,7 +56,7 @@ export class Population {
 
   birth(c, mother, father) {
     const g = this.game;
-    c.stock.food -= BIRTH_FOOD;
+    c.stock.food = Math.max(0, c.stock.food - BIRTH_FOOD);
     mother.lastBirth = g.time;
     const child = new Unit(mother.type, c.x + rand(-1, 1), c.y + rand(-1, 1), 1, { role: 'civilian', age: 0, parents: [mother, father] });
     // un prénom que personne ne porte déjà au campement (ni ses parents)
