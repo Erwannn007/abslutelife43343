@@ -24,9 +24,10 @@ export class AISystem {
     for (const o of this.game.units) {
       if (!this.isEnemy(u, o)) continue;
       const d = Math.hypot(o.x - u.x, o.y - u.y);
-      // un soldat qui a un campement le défend : il ne part pas en guerre à l'autre bout du monde
-      // (les guerres entre peuples viendront avec la diplomatie)
-      if (home && d > 8 && Math.hypot(o.x - home.x, o.y - home.y) > 12) continue;
+      // un soldat qui a un village le défend : il ne frappe que les intrus sur son territoire
+      // ou qui l'attaquent (les guerres entre royaumes viendront avec la diplomatie, étape 6)
+      if (home && !home.dead && o !== u.lastAttacker && Math.hypot(o.x - home.x, o.y - home.y) > home.radius + 2) continue;
+      if (home && d > 10) continue;
       // sanguinaire : préfère une proie blessée proche à un ennemi en pleine forme
       let score = T.targetWeak && d < 7 ? d * 0.4 + (o.hp / o.maxHp) * 6 : d;
       if (o.isCivilian) score += T.targetWeak ? 1 : 4; // les soldats visent d'abord les soldats

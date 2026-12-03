@@ -58,7 +58,8 @@ export class Kingdoms {
       if (c.dead) continue;
       if (c.population === 0) { this.abandon(c); continue; }
       this.plan(c);
-      if (c.kingdom && (!c.kingdom.king || !c.kingdom.king.alive)) this.crown(c.kingdom);
+      const king = c.kingdom && c.kingdom.king;
+      if (c.kingdom && (!king || (!king.alive && !king.ko))) this.crown(c.kingdom); // à terre : on attend son sort
     }
     g.camps = g.camps.filter((c) => !c.dead);
   }
