@@ -15,6 +15,8 @@ import { pick, rand } from '../core/rng.js';
 const PLAN_EVERY = 1.5;   // secondes entre deux décisions de chantier
 const MAX_HOUSES = 12;
 const MAX_SETTLEMENTS = 8;
+// Remparts : solidité d'un pan selon le peuple (pierre, plâtre, pieux…)
+export const WALL_HP = { knight: 170, samurai: 140, goblin: 80, orc: 110, bear: 120 };
 
 export class Kingdoms {
   constructor(game) {
@@ -58,6 +60,7 @@ export class Kingdoms {
       if (c.dead) continue;
       if (c.population === 0) { this.abandon(c); continue; }
       this.plan(c);
+      if (c.walls) c.walls.sealed = this.sealed(c);
       const king = c.kingdom && c.kingdom.king;
       if (c.kingdom && (!king || (!king.alive && !king.ko))) this.crown(c.kingdom); // à terre : on attend son sort
     }
@@ -83,9 +86,9 @@ export class Kingdoms {
     let kind = null;
     if (!c.isVillage && pop >= 4 && c.canAfford('hall')) kind = 'hall';
     else if (houses < MAX_HOUSES && c.canAfford('house') && !saving && (houses < Math.ceil(pop / 3) + 1 || pop >= c.cap - 4)) kind = 'house';
-    if (!kind) return;
+    if (!kind) { this.planWalls(c); return; }
     const spot = this.findSpot(c, kind);
-    if (!spot) return;
+    if (!spot) { if (kind === 'house') this.planWalls(c); return; }
     c.pay(kind);
     this.game.world.setObj(spot.tx, spot.ty, OBJ.site);
     c.site = { kind, tx: spot.tx, ty: spot.ty, work: 0, need: BUILDINGS[kind].work };
@@ -96,7 +99,8 @@ export class Kingdoms {
   findSpot(c, kind) {
     const w = this.game.world, lv = w.level(c.tx, c.ty);
     const rMax = Math.min(7, 3 + Math.floor(c.buildings.length / 3));
-    for (let r = kind === 'hall' ? 2 : 2; r <= rMax; r++) {
+    for (let r = 2; r <= rMax; r++) {
+      if (c.walls && r >= c.walls.R - 1) break; // on bâtit à l'abri des remparts
       const cands = [];
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
@@ -143,6 +147,7 @@ export class Kingdoms {
     s.work++;
     if (s.work < s.need) return;
     const g = this.game, w = g.world;
+    if (s.kind === 'wall' || s.kind === 'gate') { this.wallDone(c, s); return; }
     w.setObj(s.tx, s.ty, OBJ[`${s.kind}_${c.type.id}`] || OBJ[`${s.kind}_knight`]);
     c.buildings.push({ kind: s.kind, tx: s.tx, ty: s.ty });
     c.site = null;
@@ -151,6 +156,130 @@ export class Kingdoms {
     g.effects.sparkle(sx, sy - 20, ['#ffe07a', '#ffffff', '#e0b23a'], 14);
     this.claim(c);
     if (s.kind === 'hall') g.bus.emit('realm', { kind: 'village', c, k: c.kingdom });
+  }
+
+  // ---------------------------------------------------------------- remparts
+  // Un village bien bâti s'entoure d'un rempart carré (un losange à l'écran), à deux cases
+  // de ses dernières maisons, avec une porte au milieu de chaque côté. Les bâtisseurs
+  // l'élèvent pan par pan quand il n'y a pas de maison à bâtir ; une brèche se répare.
+  ring(c, R) {
+    const out = [];
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== R) continue;
+      let o, gate = false;
+      if (Math.abs(dx) === R && Math.abs(dy) === R) o = `c${(dx > 0 ? 1 : 0) + (dy > 0 ? 2 : 0)}`;
+      else if (Math.abs(dy) === R) { o = 'u'; gate = dx === 0; }
+      else { o = 'v'; gate = dy === 0; }
+      // vers l'extérieur (pour savoir où se tiennent les assiégeants)
+      out.push({ tx: c.tx + dx, ty: c.ty + dy, o, gate, nx: Math.abs(dx) === R ? Math.sign(dx) : 0, ny: Math.abs(dy) === R ? Math.sign(dy) : 0 });
+    }
+    // les portes d'abord : on garde toujours un passage
+    return out.sort((a, b) => b.gate - a.gate);
+  }
+
+  planWalls(c) {
+    const g = this.game, w = g.world;
+    if (!c.walls) {
+      if (!c.isVillage || c.count('house') < 3 || c.population < 8) return;
+      let far = 2;
+      for (const b of [...c.buildings, ...Object.values(c.piles)]) far = Math.max(far, Math.abs(b.tx - c.tx), Math.abs(b.ty - c.ty));
+      const R = Math.max(5, far + 2);
+      if (R > 9) return;
+      const ring = this.ring(c, R).filter((t) => t.tx > 1 && t.ty > 1 && t.tx < w.w - 2 && t.ty < w.h - 2);
+      c.walls = { R, ring, hp: new Map(), sealed: false, done: false };
+    }
+    if (c.site) return;
+    // le prochain pan à élever (ou une brèche à refermer)
+    for (const t of c.walls.ring) {
+      const i = w.idx(t.tx, t.ty), o = OBJECTS[w.objs[i]];
+      if (o && o.wall) continue;
+      if (TILES[w.tiles[i]].liquid || w.reserved.has(i)) continue;
+      if (o && (o.solid || o.building || o.fire)) continue; // un arbre, un rocher : il bouche déjà
+      if (Math.abs(w.levels[i] - w.level(c.tx, c.ty)) > 1) continue;
+      if (g.units.some((u) => Math.floor(u.x) === t.tx && Math.floor(u.y) === t.ty)) continue;
+      const kind = t.gate ? 'gate' : 'wall';
+      if (!c.canAfford(kind)) return;
+      c.pay(kind);
+      w.setObj(t.tx, t.ty, OBJ.site);
+      c.site = { kind, tx: t.tx, ty: t.ty, work: 0, need: BUILDINGS[kind].work, seg: t };
+      this.ensureBuilder(c);
+      return;
+    }
+  }
+
+  wallDone(c, s) {
+    const g = this.game, w = g.world, t = s.seg, p = c.type.id;
+    const key = t.gate ? `${c.siege ? 'gatec' : 'gate'}_${p}_${t.o}` : `wall_${p}_${t.o}`;
+    w.setObj(s.tx, s.ty, OBJ[key] ?? OBJ[key.replace(p, 'knight')]);
+    c.walls.hp.set(w.idx(s.tx, s.ty), WALL_HP[p] || 120);
+    c.site = null;
+    const sx = (s.tx - s.ty) * 16, sy = (s.tx + s.ty + 1) * 8 - w.level(s.tx, s.ty) * 8;
+    g.effects.dust(sx, sy, 8);
+    if (!c.walls.done && c.walls.ring.every((r) => OBJECTS[w.obj(r.tx, r.ty)]?.wall || !w.walkable(r.tx + 0.5, r.ty + 0.5))) {
+      c.walls.done = true;
+      g.bus.emit('realm', { kind: 'walls', c, k: c.kingdom });
+    }
+  }
+
+  // Le village est-il fermé ? (plus aucune case du rempart où passer)
+  sealed(c) {
+    const w = this.game.world;
+    return !!c.walls && c.walls.ring.every((t) => !w.walkable(t.tx + 0.5, t.ty + 0.5));
+  }
+
+  inside(u, c) { return !!c.walls && Math.max(Math.abs(Math.floor(u.x) - c.tx), Math.abs(Math.floor(u.y) - c.ty)) < c.walls.R; }
+
+  // Fermer (siège) ou rouvrir les portes.
+  setGates(c, closed) {
+    c.siege = closed;
+    if (!c.walls) return;
+    const w = this.game.world;
+    for (const t of c.walls.ring) {
+      if (!t.gate) continue;
+      const o = OBJECTS[w.obj(t.tx, t.ty)];
+      if (!o || !o.gate) continue;
+      w.setObj(t.tx, t.ty, OBJ[`${closed ? 'gatec' : 'gate'}_${o.people}_${t.o}`]);
+    }
+    c.walls.sealed = this.sealed(c);
+  }
+
+  // Le pan de rempart à abattre le plus proche d'un assiégeant, et où se tenir pour frapper.
+  siegeSpot(c, u) {
+    const w = this.game.world;
+    let best = null, bd = Infinity;
+    for (const t of c.walls.ring) {
+      const o = OBJECTS[w.obj(t.tx, t.ty)];
+      if (!o || !o.wall) continue;
+      const x = t.tx + 0.5 + t.nx * 0.95, y = t.ty + 0.5 + t.ny * 0.95;
+      if (!w.walkable(x, y)) continue;
+      const d = Math.hypot(x - u.x, y - u.y) + (o.gate ? -1.5 : 0); // les portes cèdent plus vite
+      if (d < bd) { bd = d; best = { t, x, y, c }; }
+    }
+    return best;
+  }
+
+  wallStands(s) { const o = OBJECTS[this.game.world.obj(s.t.tx, s.t.ty)]; return !!o && o.wall; }
+
+  // Un coup de bélier, de hache ou d'épaule dans le rempart.
+  hitWall(a) {
+    const s = a.wallTarget, g = this.game, w = g.world;
+    if (!s || !this.wallStands(s)) return;
+    const c = s.c, i = w.idx(s.t.tx, s.t.ty), o = OBJECTS[w.objs[i]];
+    const dmg = Math.round(((a.stats.damage[0] + a.stats.damage[1]) / 2) * a.damageMul * (o.gate ? 1.3 : 1));
+    const hp = (c.walls.hp.get(i) ?? (WALL_HP[o.people] || 120)) - dmg;
+    const sx = (s.t.tx - s.t.ty) * 16, sy = (s.t.tx + s.t.ty + 1) * 8 - w.level(s.t.tx, s.t.ty) * 8;
+    g.effects.dust(sx, sy - 6, 5);
+    g.effects.sparks && g.effects.sparks(sx, sy - 10, 4);
+    if (hp > 0) { c.walls.hp.set(i, hp); return; }
+    // brèche !
+    c.walls.hp.delete(i);
+    w.setObj(s.t.tx, s.t.ty, 0);
+    g.effects.dust(sx, sy, 26);
+    g.shake && g.shake(5);
+    c.walls.sealed = false;
+    c.walls.done = false;
+    g.effects.text(sx, sy - 30, o.gate ? 'La porte cède !' : 'Brèche !', '#ffb070', true);
+    g.bus.emit('war', { kind: 'breach', c, u: a, k: a.home && a.home.kingdom, gate: !!o.gate });
   }
 
   // ---------------------------------------------------------------- territoire
@@ -234,8 +363,9 @@ export class Kingdoms {
     if (!k || k.king !== u) return;
     u.ruler = null;
     // tué en duel pour le trône : le vainqueur se couronne
-    if (killer && killer.duel === u && killer.alive) {
+    if (killer && (killer.duel === u || killer.plotOn === k) && killer.alive) {
       killer.duel = null;
+      if (killer.plotOn === k) { killer.plotOn = null; k.king = null; this.setRuler(k, killer); return; }
       k.king = null;
       this.setRuler(k, killer);
       this.game.bus.emit('war', { kind: 'usurp', k, u: killer, old: u });

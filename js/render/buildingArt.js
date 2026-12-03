@@ -207,10 +207,158 @@ function site() {
   return solid(prims);
 }
 
-// Sprite brut d'un bâtiment : art = 'house_knight' | 'hall_orc' | 'site'…
+// ---------------------------------------------------------------- remparts
+// Un pan de mur couvre sa case d'un bord à l'autre (les voisins se raccordent) ; la tour
+// d'angle lance deux bouts de mur vers ses voisins ; la porte laisse passer (ouverte) ou
+// se ferme de lourds battants pendant un siège.
+// axe 'u' = le mur court le long de x (côté nord ou sud du village), 'v' = le long de y.
+const HALF = 8;
+const along = (axis, a0, a1, t, z0, z1, R, mat) => (axis === 'u' ? box(a0, a1, -t, t, z0, z1, R, mat) : box(-t, t, a0, a1, z0, z1, R, mat));
+const at = (axis, a, w = 0) => (axis === 'u' ? [a, w] : [w, a]);
+
+// palissade : rondins pointus serrés
+function stakes(axis, a0, a1, { R = LOGS, r = 1.3, h = 9, jitter = 0, tip = 2.4, step = 2.5, seed = 1 } = {}) {
+  const out = [];
+  for (let a = a0 + r; a <= a1 - r + 0.01; a += step) {
+    const hh = h + (jitter ? (hash(Math.round(a * 3), seed, 9) - 0.5) * jitter : 0);
+    const [u, v] = at(axis, a);
+    out.push(cylinder(u, v, r, 0, hh, R, (q) => (Math.abs(q.z - hh * 0.62) < 0.45 ? Math.max(0, q.shade - 1) : q.shade)));
+    out.push(cone(u, v, r + 0.15, hh, hh + tip, R, null, 1.2));
+  }
+  return out;
+}
+
+const WALLS = {
+  knight: {
+    run: (axis, a0, a1) => {
+      const H = 10, out = [along(axis, a0, a1, 2.2, 0, H, STONE, wall('stone', 99, H, { door: null }))];
+      for (let a = Math.ceil(a0 / 4) * 4; a <= a1 - 1.5; a += 4) out.push(along(axis, a, a + 2, 2.2, H, H + 2, STONE));
+      return out;
+    },
+    tower: () => {
+      const W = 4.6, H = 15, out = [box(-W, W, -W, W, 0, H, STONE, wall('stone', W, H, { door: null, windows: [['l', -1, 1, 9, 12.5], ['r', -1, 1, 9, 12.5]] }))];
+      for (const [u, v] of [[-W, -W], [W - 1.8, -W], [-W, W - 1.8], [W - 1.8, W - 1.8], [-0.9, -W], [-0.9, W - 1.8], [-W, -0.9], [W - 1.8, -0.9]]) out.push(box(u, u + 1.8, v, v + 1.8, H, H + 2.2, STONE));
+      out.push(...flag(0, 0, H + 2, BLUE));
+      return out;
+    },
+    gate: (axis, closed) => {
+      const H = 12, out = [along(axis, -HALF, -4.5, 2.6, 0, H, STONE, wall('stone', 99, H, { door: null })), along(axis, 4.5, HALF, 2.6, 0, H, STONE, wall('stone', 99, H, { door: null })), along(axis, -4.5, 4.5, 2.6, 8.5, H, STONE, wall('stone', 99, H, { door: null }))];
+      for (const a of [-HALF, -5, 3, 6]) out.push(along(axis, a, a + 2, 2.6, H, H + 2, STONE));
+      if (closed) out.push(along(axis, -4.5, 4.5, 0.8, 0, 8.5, DOOR, (q) => ((((axis === 'u' ? q.u : q.v) + 20) % 2.2) < 0.4 ? Math.max(0, q.shade - 1) : q.shade)));
+      return out;
+    },
+  },
+  samurai: {
+    run: (axis, a0, a1) => [
+      along(axis, a0, a1, 2, 0, 1.6, STONE),
+      along(axis, a0, a1, 1.6, 1.6, 8, PLASTER, (q) => (q.face !== 't' && q.z < 2.6 ? DARKWOOD[q.shade] : q.shade)),
+      gable({ axis: axis === 'u' ? 'u' : 'v', a0, a1, hw: 3, zb: 8, rh: 2.4, thick: 1.4, ramp: KAWARA, kind: 'slate' }),
+    ],
+    tower: () => {
+      const W = 4.4, H = 12;
+      return [
+        box(-W - 0.6, W + 0.6, -W - 0.6, W + 0.6, 0, 3, STONE, wall('stone', W, 3, { door: null })),
+        box(-W, W, -W, W, 3, H, PLASTER, wall('paper', W, H, { door: null, base: 3 })),
+        pyramid(W + 2, H - 0.2, 4, 1.6, KAWARA),
+        capsule([0, 0, H + 3.6], [0, 0, H + 5], 0.4, GOLD),
+      ];
+    },
+    gate: (axis, closed) => {
+      const out = [];
+      for (const a of [-5.2, 5.2]) { const [u, v] = at(axis, a); out.push(cylinder(u, v, 1, 0, 10, LACQ)); }
+      out.push(along(axis, -HALF, -6, 1.6, 0, 8, PLASTER), along(axis, 6, HALF, 1.6, 0, 8, PLASTER));
+      out.push(along(axis, -6.5, 6.5, 0.8, 8.6, 9.6, LACQ));
+      out.push(gable({ axis: axis === 'u' ? 'u' : 'v', a0: -HALF, a1: HALF, hw: 4, zb: 10, rh: 3.4, thick: 1.6, ramp: KAWARA, kind: 'slate' }));
+      if (closed) out.push(along(axis, -4.2, 4.2, 0.7, 0, 8.6, DARKWOOD, (q) => ((((axis === 'u' ? q.u : q.v) + 20) % 2.8) < 0.4 ? Math.max(0, q.shade - 1) : q.shade)));
+      return out;
+    },
+  },
+  goblin: {
+    run: (axis, a0, a1) => {
+      const out = stakes(axis, a0, a1, { R: WOOD, r: 1.2, h: 8, jitter: 3, step: 2.3, seed: 5 });
+      out.push(along(axis, a0, a1, 1.4, 3, 4, DARKWOOD));
+      return out;
+    },
+    tower: () => {
+      const out = [];
+      for (const [u, v] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) out.push(pole(u, v, 0, 12, 0.7, WOOD));
+      out.push(box(-4.2, 4.2, -4.2, 4.2, 11, 12.2, WOOD), cone(0, 0, 5.2, 12.2, 19, THATCH, null, 1.6));
+      out.push(pole(-4, 4.2, 12, 15, 0.4, WOOD), capsule([-4, 4.2, 15.5], [-4, 4.2, 16.2], 1.2, BONE));
+      return out;
+    },
+    gate: (axis, closed) => {
+      const out = [...stakes(axis, -HALF, -5.5, { R: WOOD, r: 1.2, h: 8, step: 2.3 }), ...stakes(axis, 5.5, HALF, { R: WOOD, r: 1.2, h: 8, step: 2.3 })];
+      for (const a of [-5, 5]) { const [u, v] = at(axis, a); out.push(pole(u, v, 0, 12, 0.8, WOOD), capsule([u, v, 12.4], [u, v, 13], 1.3, BONE)); }
+      out.push(along(axis, -5, 5, 0.5, 10.5, 11.3, WOOD));
+      if (closed) out.push(...stakes(axis, -4.2, 4.2, { R: DARKWOOD, r: 1, h: 7.5, step: 2, tip: 1.4 }));
+      return out;
+    },
+  },
+  orc: {
+    run: (axis, a0, a1) => {
+      const out = stakes(axis, a0, a1, { R: DARKWOOD, r: 1.4, h: 11, jitter: 1.5, step: 2.7, seed: 8 });
+      out.push(along(axis, a0, a1, 1.6, 6.5, 7.5, HIDE));
+      // pointes d'os tournées vers l'ennemi (des deux côtés : on ne sait pas d'où il vient)
+      for (let a = a0 + 2; a < a1 - 1; a += 5.4) { const [u, v] = at(axis, a, 0); const o = axis === 'u' ? [0, 1] : [1, 0]; out.push(capsule([u, v, 4], [u + o[0] * 4, v + o[1] * 4, 6], 0.45, BONE)); }
+      return out;
+    },
+    tower: () => {
+      const out = [];
+      for (const [u, v] of [[-3.4, -3.4], [3.4, -3.4], [-3.4, 3.4], [3.4, 3.4]]) out.push(cylinder(u, v, 1.1, 0, 14, DARKWOOD));
+      out.push(box(-4.8, 4.8, -4.8, 4.8, 12.5, 14, DARKWOOD, wall('planks', 4.8, 14, { door: null })), pyramid(5.6, 14, 4.5, 1.6, HIDE));
+      out.push(capsule([4.8, -1.2, 16], [6.4, -3, 20], 0.6, BONE), capsule([4.8, 1.2, 16], [6.4, 3, 20], 0.6, BONE));
+      return out;
+    },
+    gate: (axis, closed) => {
+      const out = [...stakes(axis, -HALF, -5.5, { R: DARKWOOD, r: 1.4, h: 11, step: 2.7 }), ...stakes(axis, 5.5, HALF, { R: DARKWOOD, r: 1.4, h: 11, step: 2.7 })];
+      for (const a of [-5, 5]) { const [u, v] = at(axis, a); out.push(cylinder(u, v, 1.3, 0, 13, DARKWOOD)); }
+      out.push(along(axis, -6, 6, 0.8, 11, 12.4, DARKWOOD));
+      const [u, v] = at(axis, 0); out.push(capsule([u, v, 12.6], [u, v, 13.4], 1.5, BONE)); // crâne au-dessus de l'entrée
+      if (closed) out.push(along(axis, -4, 4, 0.9, 0, 10, DARKWOOD, wall('planks', 99, 10, { door: null })));
+      return out;
+    },
+  },
+  bear: {
+    run: (axis, a0, a1) => {
+      const out = stakes(axis, a0, a1, { R: LOGS, r: 1.7, h: 9.5, step: 3.3, tip: 1.6 });
+      out.push(along(axis, a0, a1, 1.9, 5.5, 6.6, LOGS));
+      return out;
+    },
+    tower: () => {
+      const W = 4.5, H = 13;
+      return [
+        box(-W, W, -W, W, 0, H, LOGS, wall('logs', W, H, { door: null, windows: [['l', -1.2, 1.2, 8.5, 11], ['r', -1.2, 1.2, 8.5, 11]] })),
+        pyramid(W + 1.8, H, 4.5, 1.6, SHINGLE),
+        capsule([-1, W + 0.4, H - 1], [-3, W + 0.6, H + 2], 0.35, BONE), capsule([1, W + 0.4, H - 1], [3, W + 0.6, H + 2], 0.35, BONE),
+      ];
+    },
+    gate: (axis, closed) => {
+      const out = [...stakes(axis, -HALF, -5.5, { R: LOGS, r: 1.7, h: 9.5, step: 3.3, tip: 1.6 }), ...stakes(axis, 5.5, HALF, { R: LOGS, r: 1.7, h: 9.5, step: 3.3, tip: 1.6 })];
+      for (const a of [-5, 5]) { const [u, v] = at(axis, a); out.push(cylinder(u, v, 1.6, 0, 12, LOGS)); }
+      out.push(along(axis, -6.4, 6.4, 1.2, 10.5, 12.2, LOGS));
+      const [u, v] = at(axis, 0); out.push(capsule([u - (axis === 'u' ? 2.5 : 0), v - (axis === 'v' ? 2.5 : 0), 12.5], [u - (axis === 'u' ? 4.5 : 0), v - (axis === 'v' ? 4.5 : 0), 15.5], 0.4, BONE), capsule([u + (axis === 'u' ? 2.5 : 0), v + (axis === 'v' ? 2.5 : 0), 12.5], [u + (axis === 'u' ? 4.5 : 0), v + (axis === 'v' ? 4.5 : 0), 15.5], 0.4, BONE));
+      if (closed) out.push(along(axis, -3.6, 3.6, 1, 0, 10, LOGS, wall('logs', 99, 10, { door: null })));
+      return out;
+    },
+  },
+};
+
+// Pan, tour ou porte : o = 'u' | 'v' | 'c0'..'c3' (coin : bit 1 = côté +x, bit 2 = côté +y)
+function wallSprite(people, o, gate, closed) {
+  const W = WALLS[people] || WALLS.knight;
+  if (gate) return solid(W.gate(o, closed));
+  if (o === 'u' || o === 'v') return solid(W.run(o, -HALF, HALF));
+  const c = +o[1], sx = c & 1 ? 1 : -1, sy = c & 2 ? 1 : -1;
+  // les bouts de mur partent vers l'intérieur du village (vers les voisins du coin)
+  const ru = sx > 0 ? [-HALF, 0] : [0, HALF], rv = sy > 0 ? [-HALF, 0] : [0, HALF];
+  return solid([...W.run('u', ...ru), ...W.run('v', ...rv), ...W.tower()]);
+}
+
+// Sprite brut d'un bâtiment : art = 'house_knight' | 'hall_orc' | 'site' | 'wall_orc_u' | 'gatec_bear_v'…
 export function buildingSprite(art, v = 0) {
   if (art === 'site') return site();
-  const [kind, people] = art.split('_');
+  const [kind, people, o] = art.split('_');
+  if (kind === 'wall' || kind === 'gate' || kind === 'gatec') return wallSprite(people, o, kind !== 'wall', kind === 'gatec');
   return solid(BUILD[people][kind](v));
 }
 

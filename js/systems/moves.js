@@ -29,6 +29,9 @@ export const MOVES = {
   // ---- Nemesis : coup de grâce sur un vaincu à terre
   execute: { name: 'Coup de grâce', anim: 'attack', hits: [{ f: 3, execute: true }] },
 
+  // ---- siège : on cogne le rempart (Kingdoms.hitWall)
+  siege: { name: 'Assaut', anim: 'attack', hits: [{ f: 3, wall: true }] },
+
   // ---- Gobelins : vifs et sournois
   stab:       { name: 'Coup de dague', anim: 'attack', hits: [{ f: 3, mult: 1 }] },
   gash:       { name: 'Entaille', anim: 'attack2', hits: [{ f: 3, mult: 1.1 }] },

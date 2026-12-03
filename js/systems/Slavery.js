@@ -88,6 +88,8 @@ export class Slavery {
     s.master.members.delete(u);
     u.formerSlave = { kingdom: s.master.kingdom, place: s.master.place, by: s.by };
     u.slave = null;
+    u.front = null;
+    if (u.raid && u.raid.kind === 'war') u.raid = null;
     u.faction = s.origin;
     u.role = s.wasSoldier ? 'soldier' : 'civilian';
     if (u.role === 'civilian') u.job = u.ageGroup === 'adult' ? rollJob() : null;

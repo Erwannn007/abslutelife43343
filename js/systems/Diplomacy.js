@@ -2,6 +2,7 @@ import { areHostile } from '../entities/factions.js';
 import { Kingdom } from '../entities/Kingdom.js';
 import { SLAVER } from './Slavery.js';
 import { rand, pick } from '../core/rng.js';
+import { renownTier } from './Nemesis.js';
 
 // Guerres et politique (conception §5.5 et §7).
 //  - Relations entre royaumes : paix (méfiance entre peuples différents : on défend son
@@ -14,11 +15,17 @@ import { rand, pick } from '../core/rng.js';
 //    une partie des vaincus est enchaînée par les esclavagistes). Un royaume sans village
 //    est absorbé.
 //  - Politique interne : duel pour le trône (un guerrier plus renommé que le roi le défie),
+//    assassinat (un ambitieux poignarde le souverain et prend sa place, ou y laisse la vie),
 //    sécession d'un village lointain.
+//  - Sièges : un village entouré de remparts ferme ses portes à l'approche de l'armée ; les
+//    assaillants abattent un pan ou la porte avant d'entrer. Trahisons : un lâche passe à
+//    l'ennemi quand tout semble perdu, un traître ouvre les portes.
+//  - Les esclavagistes envoient leurs esclaves en première ligne.
 const AGGR = { berserk: 0.25, cruel: 0.2, brave: 0.1, careful: -0.05, calm: -0.1, coward: -0.1 };
 const PEOPLE_AGGR = { orc: 0.14, goblin: 0.1, samurai: 0.05, knight: 0.03, bear: 0 }; // goût de la guerre
 const CAMPAIGN = 90;      // durée d'une campagne (s de jeu)
 const CONQUER = 6;        // secondes sans défenseur pour prendre un village
+const FODDER = 0.3;       // goût de l'esclavage à partir duquel on envoie ses esclaves au front
 
 export const RELATION_LABEL = { peace: 'Paix', war: 'Guerre', alliance: 'Alliance' };
 
@@ -141,7 +148,7 @@ export class Diplomacy {
     r.since = this.game.clock.year;
     r.truce = r.since + 2;
     r.opinion = Math.max(r.opinion, -5);
-    for (const u of this.game.units) if (u.raid && u.raid.kind === 'war' && (u.raid.k === r.a || u.raid.k === r.b)) u.raid = null;
+    for (const u of this.game.units) if (u.raid && u.raid.kind === 'war' && (u.raid.k === r.a || u.raid.k === r.b)) { if (u.raid.target.siege) this.game.kingdoms.setGates(u.raid.target, false); u.raid = null; u.front = null; }
     this.emit('peace', { a: r.a, b: r.b });
   }
 
@@ -188,25 +195,82 @@ export class Diplomacy {
     const captain = army.slice().sort((a, b) => g.kingdoms.score(b) - g.kingdoms.score(a))[0];
     const c = { kind: 'war', k, enemy, target, t: CAMPAIGN, taken: 0, party: army, captain, hold: 0 };
     for (const u of army) { u.raid = c; u.target = null; }
+    // les esclavagistes poussent leurs esclaves devant eux (pas ceux du peuple d'en face)
+    let fodder = 0;
+    if ((SLAVER[k.type.id] || 0) >= FODDER) {
+      const slaves = k.slaves().filter((m) => m.alive && m.ageGroup === 'adult' && !m.runTo && m.slave.origin !== enemy.faction && m.hp > m.maxHp * 0.6);
+      for (const m of slaves.slice(0, army.length)) {
+        g.work.release(m);
+        m.front = c; m.raid = c; m.target = null;
+        c.party.push(m);
+        fodder++;
+      }
+    }
     k.marchCd = g.time + CAMPAIGN + 30;
-    this.emit('march', { k, enemy, target, u: captain, n: army.length });
+    this.emit('march', { k, enemy, target, u: captain, n: army.length, fodder });
+    if (fodder) g.effects.text(captain.sx, captain.sy - 44, pick(['En avant, chiens !', 'Les esclaves devant !', 'Marchez ou crevez !']), '#ff8a6a');
   }
 
   updateCampaign(c, step) {
     const g = this.game, T = c.target;
     const alive = c.party.filter((u) => u.alive && u.raid === c);
-    const end = () => { for (const u of c.party) if (u.raid === c) u.raid = null; };
+    const K = g.kingdoms;
+    const end = () => {
+      for (const u of c.party) if (u.raid === c) { u.raid = null; u.front = null; u.siegeOn = null; }
+      if (T.siege && !g.units.some((u) => u.raid && u.raid !== c && u.raid.target === T)) K.setGates(T, false);
+    };
+    if (T.dead) T.betrayed = false;
     if (T.dead || T.kingdom !== c.enemy || !this.atWar(c.k, c.enemy) || c.t <= 0 || !alive.length) {
       if (!c.over && !T.dead && T.kingdom === c.enemy && this.atWar(c.k, c.enemy)) this.emit('retreat', { k: c.k, target: T, u: c.captain });
       c.over = true;
       end();
       return;
     }
+    // l'armée approche : un village fortifié ferme ses portes
+    const near = alive.filter((u) => Math.hypot(u.x - T.x, u.y - T.y) < (T.walls ? T.walls.R + 7 : 0)).length;
+    if (T.walls && near && !T.siege && !T.betrayed && T.walls.ring.some((r) => r.gate)) {
+      K.setGates(T, true);
+      if (T.walls.sealed) this.emit('siege', { k: c.k, c: T, u: c.captain });
+    }
     // le village tombe quand plus aucun de ses guerriers ne le défend et que nous y sommes
-    const defenders = [...T.members].filter((m) => m.alive && m.role === 'soldier' && Math.hypot(m.x - T.x, m.y - T.y) < T.radius + 3).length;
+    const defs = [...T.members].filter((m) => m.alive && m.role === 'soldier' && Math.hypot(m.x - T.x, m.y - T.y) < T.radius + 3);
+    const defenders = defs.length;
+    // trahisons : quand tout semble perdu, un lâche passe à l'ennemi ; un traître ouvre les portes
+    if (near || alive.some((u) => Math.hypot(u.x - T.x, u.y - T.y) < T.radius + 4)) {
+      const odds = alive.length / Math.max(1, defenders);
+      if (odds >= 2) for (const m of defs) {
+        if (m === c.enemy.king || m.ruler || !['coward', 'careful'].includes(m.persona.temper)) continue;
+        if (Math.random() < 0.006 * step * odds) { this.defect(m, c); break; }
+      }
+      if (T.siege && T.walls.sealed && !T.betrayed && odds >= 1.5 && Math.random() < 0.004 * step) {
+        const traitor = [...T.members].find((m) => m.alive && !m.slave && m.ageGroup === 'adult' && m !== c.enemy.king && ['coward', 'cruel'].includes(m.persona.temper));
+        if (traitor) {
+          T.betrayed = true;
+          K.setGates(T, false);
+          g.effects.text(traitor.sx, traitor.sy - 42, 'Ouvrez les portes…', '#c8a0ff');
+          this.emit('gates', { u: traitor, c: T, k: c.k });
+        }
+      }
+    }
     const inside = alive.filter((u) => Math.hypot(u.x - T.x, u.y - T.y) < 3.5).length;
     c.hold = !defenders && inside ? c.hold + step : 0;
     if (c.hold >= CONQUER) { this.conquer(T, c.k, c.captain); c.over = true; end(); }
+  }
+
+  // Un guerrier change de camp en pleine bataille : il rejoint l'armée qui l'assiège.
+  defect(m, c) {
+    const g = this.game, old = m.home, k = c.k;
+    if (old) old.members.delete(m);
+    m.home = k.capital;
+    k.capital.members.add(m);
+    m.faction = k.faction;
+    m.target = null; m.lastAttacker = null; m.fleeing = false;
+    m.raid = c;
+    c.party.push(m);
+    m.traitor = true;
+    m.refreshLook();
+    g.effects.text(m.sx, m.sy - 42, pick(['Je me rends ! Je suis avec vous !', 'Je change de camp !', 'Pitié… je combats pour vous !']), '#c8a0ff');
+    this.emit('treason', { u: m, from: old && old.kingdom, k });
   }
 
   // ---------------------------------------------------------------- conquête
@@ -216,6 +280,8 @@ export class Diplomacy {
     k.settlements.push(c);
     c.kingdom = k;
     c.chief = null;
+    c.betrayed = false;
+    if (c.siege) g.kingdoms.setGates(c, false);
     if (old.king && old.king.home === c) { old.king.ruler = null; old.king.refreshVariant(); old.king = null; }
     // les esclaves du village : ceux du peuple vainqueur sont libérés (ils restent, libres)
     for (const m of [...c.members]) {
@@ -256,6 +322,14 @@ export class Diplomacy {
           this.emit('duel', { k, u: rival, king });
         }
       }
+      // complot : un ambitieux (ou un lâche rancunier) poignarde le souverain
+      if (king && king.alive && !king.ko && !king.duel) {
+        const losing = this.relationsOf(k).some((r) => r.state === 'war' && r.attacker !== k && r.losses > 4);
+        const p = 0.05 + (king.persona.temper === 'cruel' ? 0.06 : 0) + (losing ? 0.05 : 0);
+        const plotters = k.members().filter((m) => m !== king && m.alive && !m.ko && m.ageGroup === 'adult' && !m.raid && ['cruel', 'coward'].includes(m.persona.temper)
+          && (k.captains.includes(m) || k.settlements.some((s) => s.chief === m)));
+        if (plotters.length && Math.random() < p) this.assassinate(pick(plotters), king, k);
+      }
       // sécession d'un village lointain et peuplé
       if (k.settlements.length >= 3) {
         for (const c of k.settlements) {
@@ -265,6 +339,30 @@ export class Diplomacy {
           if (far > 18 && Math.random() < 0.04 + 0.04 * (k.settlements.length - 3) + (foreign ? 0.15 : 0)) { this.secede(c, k); break; }
         }
       }
+    }
+  }
+
+  assassinate(m, king, k) {
+    const g = this.game;
+    // il se glisse auprès du souverain, la nuit venue
+    g.effects.smoke(m.sx, m.sy);
+    m.x = king.x + 0.6; m.y = king.y + 0.3;
+    g.world.clampEntity(m);
+    g.effects.smoke(m.sx, m.sy);
+    m.face(king.x - m.x, king.y - m.y);
+    const odds = 0.55 + (m.level > king.level ? 0.15 : 0) - (king.persona.temper === 'careful' ? 0.15 : 0) - Math.min(0.2, renownTier(king) * 0.07);
+    if (Math.random() < odds) {
+      g.effects.text(king.sx, king.sy - 46, 'Une lame dans l\'ombre…', '#c8a0ff', true);
+      // ses enfants n'oublieront pas
+      for (const ch of king.children || []) if (ch.alive && ch.ageGroup !== 'child' && ch !== m) ch.nemesis = m;
+      m.plotOn = k;
+      this.emit('assassin', { k, u: m, king });
+      g.combat.kill(king, m, { noKO: true });
+      m.plotOn = null;
+    } else {
+      g.effects.text(m.sx, m.sy - 46, 'Gardes ! Un traître !', '#ff8a6a', true);
+      this.emit('assassin_fail', { k, u: m, king });
+      g.combat.kill(m, king, { noKO: true, executed: true });
     }
   }
 

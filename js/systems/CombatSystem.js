@@ -8,6 +8,7 @@ export class CombatSystem {
 
   resolveHit(a, move, hit) {
     const g = this.game, fx = g.effects;
+    if (hit.wall) { g.kingdoms.hitWall(a); return; }
     // coup de grâce sur un vaincu à terre
     if (hit.execute) {
       const t = a.target;
@@ -140,6 +141,10 @@ export class CombatSystem {
     if (a.temper.braveBonus && g.ai.enemiesNear(a, 2.5) > g.ai.count(a, 2.5, false) + 1) dmg *= a.temper.braveBonus;
     const crit = Math.random() < (hit.crit ?? 0.1) + (a.stats.crit || 0);
     if (crit) dmg *= 1.6;
+    // derrière ses remparts, on se bat mieux (abri, hauteur, on connaît chaque recoin)
+    const H = t.home;
+    if (H && !H.dead && H.walls && H.walls.hp.size >= 4 && g.kingdoms.inside(t, H) && !g.kingdoms.inside(a, H)) dmg *= 0.6;
+    else if (H && !H.dead && H.walls && H.walls.hp.size >= 4 && g.kingdoms.inside(t, H)) dmg *= 0.8;
     dmg = Math.max(1, Math.round(dmg - (ts.armor || 0)));
 
     t.hp -= dmg;

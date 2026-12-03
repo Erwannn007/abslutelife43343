@@ -12,7 +12,8 @@ export class AISystem {
   constructor(game) { this.game = game; }
 
   // un esclave n'est la cible de personne (ses maîtres le gardent, les siens veulent le libérer)
-  isEnemy(u, o) { return o.alive && !o.escaping && !o.slave && o !== u && o.z <= 0 && this.game.diplomacy.hostile(u, o); }
+  // (sauf l'esclave qu'on envoie en première ligne : lui, on le frappe)
+  isEnemy(u, o) { return o.alive && !o.escaping && !(o.slave && !o.front) && o !== u && o.z <= 0 && this.game.diplomacy.hostile(u, o); }
 
   findEnemy(u) {
     const T = u.temper;
@@ -32,11 +33,15 @@ export class AISystem {
         // chasse aux esclaves : on ne s'intéresse qu'aux gens du village visé (et à qui nous attaque)
         const tg = u.raid.target;
         if (o !== u.lastAttacker && Math.hypot(o.x - tg.x, o.y - tg.y) > tg.radius + 4 && d > 4) continue;
+        // remparts fermés : ceux de l'autre côté sont hors d'atteinte
+        if (tg.walls && tg.walls.sealed && d > 1.6 && this.game.kingdoms.inside(o, tg) !== this.game.kingdoms.inside(u, tg)) continue;
       } else if (u.rebel) {
         if (d > 12) continue; // révoltés : ils frappent leurs anciens maîtres autour d'eux
       } else {
         if (home && !home.dead && o !== u.lastAttacker && Math.hypot(o.x - home.x, o.y - home.y) > home.radius + 2) continue;
         if (home && d > 10) continue;
+        // à l'abri des remparts fermés, on ne sort pas
+        if (home && home.walls && home.walls.sealed && d > 1.6 && this.game.kingdoms.inside(u, home) !== this.game.kingdoms.inside(o, home)) continue;
       }
       // sanguinaire : préfère une proie blessée proche à un ennemi en pleine forme
       let score = T.targetWeak && d < 7 ? d * 0.4 + (o.hp / o.maxHp) * 6 : d;
@@ -107,7 +112,7 @@ export class AISystem {
       // libéré ou évadé : il rentre chez les siens (en évitant ses anciens maîtres)
       if (u.runTo) { this.runHome(u); continue; }
       // ---- villageois : fuir le danger, sinon travailler
-      if (u.isCivilian) {
+      if (u.isCivilian && !u.front) {
         if (u.feared > 0 && u.fearFrom && u.fearFrom.alive) {
           const dx = u.x - u.fearFrom.x, dy = u.y - u.fearFrom.y, d = Math.hypot(dx, dy) || 1;
           u.vx = (dx / d) * u.stats.speed * 1.1;
@@ -224,6 +229,7 @@ export class AISystem {
         u.retarget = rand(0.4, 0.8);
       }
       const t = u.target;
+      if (!t && u.raid && u.raid.kind === 'war' && this.siege(u)) continue;
       if (!t && u.raid) { this.marchTo(u, u.raid.target.x, u.raid.target.y, 2.5); continue; }
       if (!t && u.raid === null && u.home && u.rebel == null && Math.hypot(u.x - u.home.x, u.y - u.home.y) > 9) { this.marchTo(u, u.home.x, u.home.y, 3); continue; }
       if (!t) { this.wander(u, dt); continue; }
@@ -249,6 +255,9 @@ export class AISystem {
       const move = u.cooldown <= 0 ? this.chooseMove(u, d) : null;
       if (move) { u.startMove(move, this.game); continue; }
       if (d > u.stats.range) {
+        // un rempart entre nous : on le contourne (par la porte ou la brèche)
+        const W = u.raid ? u.raid.target : u.home;
+        if (W && W.walls && d > 2 && this.game.kingdoms.inside(u, W) !== this.game.kingdoms.inside(t, W)) { this.game.work.goTo(u, t.x, t.y, u.stats.range * 0.9); continue; }
         u.vx = (dx / d) * speed;
         u.vy = (dy / d) * speed;
         u.setState('walk');
@@ -257,6 +266,22 @@ export class AISystem {
         u.setState('idle');
       }
     }
+  }
+
+  // Siège : remparts fermés, l'assaillant va cogner le pan le plus proche (ou la porte).
+  siege(u) {
+    const T = u.raid.target, K = this.game.kingdoms;
+    if (!T.walls || !T.walls.sealed || K.inside(u, T)) { u.siegeOn = null; return false; }
+    let s = u.siegeOn;
+    if (!s || s.c !== T || !K.wallStands(s)) s = u.siegeOn = K.siegeSpot(T, u);
+    if (!s) return false;
+    const d = Math.hypot(s.x - u.x, s.y - u.y);
+    if (d > 0.5) { this.game.work.goTo(u, s.x, s.y, 0.4); return true; }
+    u.vx = u.vy = 0;
+    u.face(s.t.tx + 0.5 - u.x, s.t.ty + 0.5 - u.y);
+    if (u.cooldown <= 0) { u.wallTarget = s; u.target = null; u.startMove('siege', this.game); }
+    else u.setState('idle');
+    return true;
   }
 
   // Marche décidée vers un point (chasse, retour au village), en suivant un chemin.

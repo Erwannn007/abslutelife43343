@@ -270,6 +270,7 @@ export class Game {
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 30);
     this.work.update(dt);
     this.kingdoms.update(dt);
+    this.population.update(dt);
     this.slavery.update(dt);
     this.diplomacy.update(dt);
     this.units = this.units.filter((u) => !u.remove && !(!u.alive && u.deadTime > CONFIG.UNITS.corpseTime));

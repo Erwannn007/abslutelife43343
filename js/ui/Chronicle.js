@@ -20,8 +20,11 @@ export class Chronicle {
     game.bus.on('life', (e) => {
       const u = e.u, f = u.persona.sex === 'female';
       switch (e.kind) {
-        case 'birth': this.add('baby', ['Naissance de ', this.who(u), `, ${f ? 'fille' : 'fils'} de `, this.who(e.mother), ' et ', this.who(e.father)]); break;
-        case 'arms': this.add('sword', [this.who(u), ` prend les armes à ${u.age} ans`]); break;
+        // les naissances et les enrôlements sont fréquents : on ne raconte que ceux des grandes familles
+        case 'birth': if (!(e.mother.ruler || e.father.ruler || [e.mother, e.father].some((p) => p.home && p.home.chief === p))) break;
+          this.add('baby', ['Naissance de ', this.who(u), `, ${f ? 'fille' : 'fils'} de `, this.who(e.mother), ' et ', this.who(e.father)]); break;
+        case 'arms': if (!u.parents || !u.parents.some((p) => p.ruler)) break;
+          this.add('sword', [this.who(u), ` prend les armes à ${u.age} ans`]); break;
         case 'adult': this.add('up', [this.who(u), ` devient ${u.title.toLowerCase()}`]); break;
         case 'oldage': this.add('skull', [this.who(u), ` s'est éteint${f ? 'e' : ''} de vieillesse à ${u.age} ans`]); break;
         case 'camp': break; // annoncé par le royaume
@@ -34,6 +37,7 @@ export class Chronicle {
         case 'king': this.add('crown', [this.who(e.u), ` devient ${k.kingTitle.toLowerCase()} de `, K]); break;
         case 'succession': this.add('crown', [this.who(e.u), ` succède à ${e.old.name} : ${k.kingTitle.toLowerCase()} de `, K]); break;
         case 'village': this.add('home', [`${e.c.place} devient un village de `, K]); break;
+        case 'walls': this.add('home', [`${e.c.place} achève ses remparts (`, K, ')']); break;
         case 'colony': this.add('home', [this.who(e.u), ` part fonder ${e.c.place} pour `, K]); break;
         case 'capital': this.add('home', [`${e.c.place} devient la capitale de `, K]); break;
         case 'fall': this.add('skull', [K, ' a disparu']); break;
@@ -47,7 +51,13 @@ export class Chronicle {
         case 'peace': this.add('star', ['Paix entre ', R(e.a), ' et ', R(e.b)]); break;
         case 'alliance': this.add('star', [R(e.a), ' et ', R(e.b), ' s\'allient']); break;
         case 'breakup': this.add('skull', ["Fin de l'alliance entre ", R(e.a), ' et ', R(e.b)]); break;
-        case 'march': this.add('sword', [this.who(e.u), ` mène ${e.n} guerriers contre ${e.target.name}`]); break;
+        case 'march': this.add('sword', [this.who(e.u), ` mène ${e.n} guerriers${e.fodder ? ` et ${e.fodder} esclave${e.fodder > 1 ? 's' : ''} en première ligne` : ''} contre ${e.target.name}`]); break;
+        case 'siege': this.add('sword', [`${e.c.name} ferme ses portes : `, R(e.k), ' en fait le siège']); break;
+        case 'breach': this.add('sword', [this.who(e.u), e.gate ? ` enfonce la porte de ${e.c.name}` : ` ouvre une brèche dans les remparts de ${e.c.name}`]); break;
+        case 'gates': this.add('skull', [this.who(e.u), ` trahit ${e.c.name} et ouvre les portes à l'ennemi`]); break;
+        case 'treason': this.add('skull', [this.who(e.u), ' trahit les siens et passe à ', R(e.k)]); break;
+        case 'assassin': this.add('skull', [this.who(e.u), ' assassine ', this.who(e.king), ' et s\'empare du trône de ', R(e.k)]); break;
+        case 'assassin_fail': this.add('skull', [this.who(e.u), ' a tenté d\'assassiner ', this.who(e.king), ' : exécuté']); break;
         case 'retreat': this.add('skull', [this.who(e.u), ` bat en retraite devant ${e.target.name}`]); break;
         case 'conquest': this.add('crown', [this.who(e.u), ` prend ${e.c.name} pour `, R(e.k)]); break;
         case 'absorbed': this.add('skull', [R(e.old), ' est absorbé par ', R(e.k)]); break;

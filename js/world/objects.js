@@ -33,6 +33,18 @@ for (const people of PEOPLES) {
     const id = OBJECTS.length, key = `${kind}_${people}`;
     OBJECTS.push({ id, key, name, art: key, solid: true, building: true, kind, people, res: {} });
   }
+  // remparts : pans de mur (u = le long de x, v = le long de y), tours d'angle (c0..c3),
+  // portes ouvertes (on y passe) et fermées (pendant un siège)
+  for (const o of ['u', 'v', 'c0', 'c1', 'c2', 'c3']) {
+    const key = `wall_${people}_${o}`;
+    OBJECTS.push({ id: OBJECTS.length, key, name: 'Rempart', art: key, solid: true, building: true, wall: true, kind: 'wall', people, res: {} });
+  }
+  for (const o of ['u', 'v']) {
+    for (const [st, solid] of [['gate', false], ['gatec', true]]) {
+      const key = `${st}_${people}_${o}`;
+      OBJECTS.push({ id: OBJECTS.length, key, name: solid ? 'Porte fermée' : 'Porte', art: key, solid, building: true, wall: true, gate: true, kind: 'gate', people, res: {} });
+    }
+  }
 }
 
 // Ce que chaque métier récolte (clés d'objets), et ce que ça rapporte.

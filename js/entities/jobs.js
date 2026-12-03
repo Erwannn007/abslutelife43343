@@ -10,7 +10,7 @@ export const JOBS = {
 
 export const AGE_LABEL = { child: ['Enfant', 'Enfant'], elder: ['Ancien', 'Ancienne'] };
 
-export const ADULT_AT = 12;   // âge adulte (ans)
+export const ADULT_AT = 7;    // âge adulte (ans)
 export const ELDER_AT = 55;   // âge où l'on devient ancien
 
 export function rollJob(counts = {}) {

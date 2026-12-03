@@ -7,6 +7,8 @@ let NEXT_CAMP = 1;
 export const BUILDINGS = {
   house: { name: 'Maison', cost: { wood: 8, stone: 2 }, work: 8, cap: 4 },
   hall: { name: 'Grande salle', cost: { wood: 14, stone: 8 }, work: 16, cap: 6 },
+  wall: { name: 'Rempart', cost: { wood: 2, stone: 1 }, work: 2, cap: 0 },
+  gate: { name: 'Porte', cost: { wood: 4 }, work: 3, cap: 0 },
 };
 const BASE_CAP = 8;
 
@@ -33,6 +35,8 @@ export class Camp {
     this.built = 0;         // travail des bâtisseurs
     this.kingdom = null;
     this.chief = null;      // chef du village (le souverain dans la capitale)
+    this.walls = null;      // remparts { R, ring, hp, sealed, done } (systems/Kingdoms.js)
+    this.siege = false;     // portes fermées : une armée ennemie est aux portes
     this.dead = false;
   }
 
