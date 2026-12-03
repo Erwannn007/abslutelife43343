@@ -175,6 +175,9 @@ export class Diplomacy {
     const keep = new Set();
     if (all.length >= k.settlements.length + 2) for (const s of k.settlements) { const d = all.find((m) => m.home === s && !keep.has(m)); if (d) keep.add(d); }
     const army = all.filter((m) => !keep.has(m));
+    // trop peu de guerriers : le souverain prend lui-même la tête de l'armée
+    const king = k.king;
+    if (army.length < 2 && king && king.alive && king.role === 'soldier' && !king.raid && !king.duel && king.hp > king.maxHp * 0.6) army.push(king);
     if (army.length < 2) return;
     let target = null, bd = Infinity;
     for (const s of enemy.settlements) {
