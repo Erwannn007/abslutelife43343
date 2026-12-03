@@ -117,7 +117,8 @@ export class Diplomacy {
         else if (r.opinion > 35 && Math.random() < 0.25 + (this.commonEnemy(a, b) ? 0.3 : 0)) { r.state = 'alliance'; r.since = Y; this.emit('alliance', { a, b }); }
       } else if (r.state === 'war') {
         const years = Y - r.since;
-        if (years >= 1 && Math.random() < 0.15 + 0.12 * (years - 1) + Math.min(0.3, r.losses * 0.02)) this.peace(r);
+        // au moins une année entière de guerre avant de parler de paix
+        if (years >= 1 && this.game.time - (r.startT || 0) >= 60 && Math.random() < 0.15 + 0.12 * (years - 1) + Math.min(0.3, r.losses * 0.02)) this.peace(r);
       } else if (r.state === 'alliance' && r.opinion < 10) {
         r.state = 'peace'; r.since = Y; this.emit('breakup', { a, b });
       }
@@ -133,13 +134,14 @@ export class Diplomacy {
   declare(att, def, r = this.rel(att, def)) {
     r.state = 'war';
     r.since = this.game.clock.year;
+    r.startT = this.game.time;
     r.losses = 0;
     r.attacker = att;
     this.emit('declare', { a: att, b: def });
     // les alliés du défenseur entrent en guerre à ses côtés
     for (const x of this.relationsOf(def)) if (x.state === 'alliance' && x.other !== att) {
       const r2 = this.rel(x.other, att);
-      if (r2.state !== 'war') { r2.state = 'war'; r2.since = r.since; r2.losses = 0; this.emit('join', { a: x.other, b: att, ally: def }); }
+      if (r2.state !== 'war') { r2.state = 'war'; r2.since = r.since; r2.startT = r.startT; r2.losses = 0; this.emit('join', { a: x.other, b: att, ally: def }); }
     }
   }
 
@@ -198,7 +200,7 @@ export class Diplomacy {
     // les esclavagistes poussent leurs esclaves devant eux (pas ceux du peuple d'en face)
     let fodder = 0;
     if ((SLAVER[k.type.id] || 0) >= FODDER) {
-      const slaves = k.slaves().filter((m) => m.alive && m.ageGroup === 'adult' && !m.runTo && m.slave.origin !== enemy.faction && m.hp > m.maxHp * 0.6);
+      const slaves = k.slaves().filter((m) => m.alive && m.ageGroup === 'adult' && !m.runTo && m.slave.origin !== enemy.faction && m.hp > m.maxHp * 0.3);
       for (const m of slaves.slice(0, army.length)) {
         g.work.release(m);
         m.front = c; m.raid = c; m.target = null;
