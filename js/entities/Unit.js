@@ -46,6 +46,8 @@ export class Unit {
     this.pendingKO = null; // vaincu dont il doit décider le sort
     this.escaping = false; // se relève et fuit vers le bord du monde
     this.morale = 1;       // bonus de dégâts près d'une légende alliée
+    this.ruler = null;     // royaume dont il est le souverain
+    this.clan = null;      // nom de famille (hérité du père)
     this.refreshVariant();
     this.gz = 0;           // hauteur du sol sous ses pieds (px)
     this.x = x;
@@ -98,7 +100,8 @@ export class Unit {
   // Apparence propre à l'individu (sexe, cicatrices, charge) : clé de cache des sprites.
   refreshVariant() {
     const fem = this.persona.sex === 'female';
-    this.variant = { fem, scars: this.scars.slice(), load: this.load, key: `${fem ? 'f' : 'm'}${this.scars.join('.')}${this.load ? '+' + this.load : ''}` };
+    const crown = !!this.ruler;
+    this.variant = { fem, crown, scars: this.scars.slice(), load: this.load, key: `${fem ? 'f' : 'm'}${crown ? 'K' : ''}${this.scars.join('.')}${this.load ? '+' + this.load : ''}` };
   }
 
   // Modèle et équipement : soldat de son niveau, ou villageois de son âge et de son métier.

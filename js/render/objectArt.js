@@ -2,6 +2,7 @@
 // balancent au vent (4 images), sapins à étages de rameaux, buissons, baies, rochers
 // moussus, filons de fer et d'or. Plusieurs variantes par objet.
 import { renderModel, ramp, hash, makeBuffer, outlineBuffer } from './raster.js';
+import { buildingSprite } from './buildingArt.js';
 
 const BARK = ramp('#2e1c10', '#553620', '#7a5233', '#9a6d45');
 const LEAF = ramp('#1d4728', '#2d6a33', '#4a923d', '#7dc257');
@@ -195,4 +196,12 @@ export function buildObjectArt() {
   S.stonepile = set((v) => stonepile(v));
   S.foodpile = set((v) => foodpile(v));
   return S;
+}
+
+// Bâtiments : lourds à cuire, donc faits à la demande, la première fois qu'on en voit un.
+// Les maisons du royaume ont deux toits (chaume, bardeaux).
+export function buildingArt(art) {
+  const one = [toSprite(buildingSprite(art, 0))];
+  const two = art === 'house_knight' ? [toSprite(buildingSprite(art, 1))] : one;
+  return Array.from({ length: VARIANTS }, (_, v) => (v % 2 ? two : one));
 }

@@ -24,7 +24,19 @@ export class Chronicle {
         case 'arms': this.add('sword', [this.who(u), ` prend les armes à ${u.age} ans`]); break;
         case 'adult': this.add('up', [this.who(u), ` devient ${u.title.toLowerCase()}`]); break;
         case 'oldage': this.add('skull', [this.who(u), ` s'est éteint${f ? 'e' : ''} de vieillesse à ${u.age} ans`]); break;
-        case 'camp': this.add('home', [this.who(u), ' fonde un campement']); break;
+        case 'camp': break; // annoncé par le royaume
+      }
+    });
+    game.bus.on('realm', (e) => {
+      const k = e.k, K = this.realm(k);
+      switch (e.kind) {
+        case 'kingdom': this.add('crown', [this.who(e.u), ' fonde ', K]); break;
+        case 'king': this.add('crown', [this.who(e.u), ` devient ${k.kingTitle.toLowerCase()} de `, K]); break;
+        case 'succession': this.add('crown', [this.who(e.u), ` succède à ${e.old.name} : ${k.kingTitle.toLowerCase()} de `, K]); break;
+        case 'village': this.add('home', [`${e.c.place} devient un village de `, K]); break;
+        case 'colony': this.add('home', [this.who(e.u), ` part fonder ${e.c.place} pour `, K]); break;
+        case 'capital': this.add('home', [`${e.c.place} devient la capitale de `, K]); break;
+        case 'fall': this.add('skull', [K, ' a disparu']); break;
       }
     });
     game.bus.on('legend', (e) => {
@@ -46,6 +58,12 @@ export class Chronicle {
   who(u, plain = false) {
     const s = el('span', { text: plain ? u.name : u.displayName });
     s.style.color = FACTIONS[u.faction].ink;
+    return s;
+  }
+
+  realm(k) {
+    const s = el('span', { text: k.name });
+    s.style.color = k.banner[1];
     return s;
   }
 

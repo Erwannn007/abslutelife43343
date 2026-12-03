@@ -21,6 +21,8 @@ if (location.hash === '#demo') {
     for (let i = 0; i < 5; i++) game.spawnUnit(t, cx + (i % 3) * 0.8, cy + Math.floor(i / 3) * 0.8, 0);
     game.spawnUnit(t, cx + 1, cy - 1, 2);
   });
+  // de quoi bâtir tout de suite : maisons et grande salle apparaissent en quelques instants
+  for (const c of game.camps) Object.assign(c.stock, { wood: 40, stone: 16, food: 14 });
   const c = game.camps[0];
   if (c) game.camera.centerOn((c.x - c.y) * 16, (c.x + c.y) * 8 - 20);
   setTimeout(() => game.select(game.units.find((u) => u.isCivilian && u.job === 'lumberjack') || game.units[0]), 3000);

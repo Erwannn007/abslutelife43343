@@ -1,10 +1,19 @@
 import { OBJ } from '../world/objects.js';
+import { placeName } from './names.js';
 
 let NEXT_CAMP = 1;
 
-// Campement : un feu de camp autour duquel des villageois d'un même peuple vivent,
-// rapportent leurs ressources et font naître leurs enfants.
-// C'est la graine d'un futur village (étape 4 : villages et royaumes).
+// Ce que coûte chaque bâtiment (pris dans le stock) et le travail des bâtisseurs.
+export const BUILDINGS = {
+  house: { name: 'Maison', cost: { wood: 8, stone: 2 }, work: 8, cap: 4 },
+  hall: { name: 'Grande salle', cost: { wood: 14, stone: 8 }, work: 16, cap: 6 },
+};
+const BASE_CAP = 8;
+
+// Campement → village : un feu de camp autour duquel des villageois d'un même peuple vivent,
+// rapportent leurs ressources et font naître leurs enfants. Les bâtisseurs y élèvent des
+// maisons (qui logent plus de monde) puis une grande salle : le campement devient un village.
+// Chaque colonie appartient à un royaume et règne sur un territoire autour d'elle.
 export class Camp {
   constructor(type, tx, ty, founder) {
     this.id = NEXT_CAMP++;
@@ -14,13 +23,25 @@ export class Camp {
     this.ty = ty;
     this.x = tx + 0.5;
     this.y = ty + 0.5;
-    this.name = `Camp de ${founder.name}`;
+    this.place = placeName(type.id);  // nom du lieu (le village le portera)
+    this.founder = founder ? founder.name : '';
     this.stock = { wood: 0, stone: 0, iron: 0, gold: 0, food: 6 };
     this.members = new Set();
     this.piles = {};        // ressource -> case du tas { tx, ty }
-    this.cap = 12;          // population maximale (les maisons l'augmenteront)
-    this.built = 0;         // travail des bâtisseurs (servira aux constructions)
+    this.buildings = [];    // { kind, tx, ty }
+    this.site = null;       // chantier en cours { kind, tx, ty, work, need }
+    this.built = 0;         // travail des bâtisseurs
+    this.kingdom = null;
+    this.chief = null;      // chef du village (le souverain dans la capitale)
+    this.dead = false;
   }
+
+  get isVillage() { return this.buildings.some((b) => b.kind === 'hall'); }
+  get name() { return this.isVillage ? this.place : `Camp de ${this.place}`; }
+  count(kind) { let n = 0; for (const b of this.buildings) if (b.kind === kind) n++; return n; }
+  get cap() { return BASE_CAP + this.buildings.reduce((n, b) => n + BUILDINGS[b.kind].cap, 0); }
+  // rayon du territoire (cases) : grandit avec les bâtiments
+  get radius() { return Math.min(9, 3 + this.buildings.length * 0.6 + (this.isVillage ? 1.5 : 0)); }
 
   get population() { let n = 0; for (const u of this.members) if (u.alive || u.ko) n++; return n; }
 
@@ -28,7 +49,14 @@ export class Camp {
   dropPoint() { return { x: this.x + 0.9, y: this.y + 0.9 }; }
 
   // Pose le feu de camp, et les tas à côté au fil des dépôts.
-  place(world) { world.setObj(this.tx, this.ty, OBJ.campfire); }
+  settle(world) { world.setObj(this.tx, this.ty, OBJ.campfire); }
+
+  canAfford(kind) {
+    const c = BUILDINGS[kind].cost;
+    return Object.entries(c).every(([r, n]) => (this.stock[r] || 0) >= n);
+  }
+
+  pay(kind) { for (const [r, n] of Object.entries(BUILDINGS[kind].cost)) this.stock[r] -= n; }
 
   deposit(world, res, n) {
     this.stock[res] = (this.stock[res] || 0) + n;

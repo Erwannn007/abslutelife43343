@@ -13,6 +13,8 @@ export class World {
     this.objs = new Uint8Array(w * h);
     this.objHp = new Uint8Array(w * h);  // ressources restantes dans l'objet
     this.reserved = new Map();           // case -> id de l'ouvrier qui s'en occupe
+    this.owner = new Uint16Array(w * h); // case -> id de la colonie qui la possède (territoire)
+    this.ownerVersion = 0;
   }
 
   // Pose (ou retire, id = 0) un objet, avec sa réserve de ressources.

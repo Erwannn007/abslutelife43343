@@ -20,6 +20,7 @@ import { Nemesis } from '../systems/Nemesis.js';
 import { Time } from '../systems/Time.js';
 import { WorkSystem } from '../systems/Work.js';
 import { Population } from '../systems/Population.js';
+import { Kingdoms } from '../systems/Kingdoms.js';
 import { Camp } from '../entities/Camp.js';
 import { rollJob } from '../entities/jobs.js';
 import { MAX_LEVEL as MAX_HEIGHT } from '../world/tiles.js';
@@ -30,6 +31,7 @@ import { HUD } from '../ui/HUD.js';
 import { Toolbar } from '../ui/Toolbar.js';
 import { UnitCard } from '../ui/UnitCard.js';
 import { Chronicle } from '../ui/Chronicle.js';
+import { RealmPanel } from '../ui/RealmPanel.js';
 import { LEVEL_XP, MAX_LEVEL } from '../entities/unitTypes.js';
 import { scaleOf, headHeightOf } from '../render/sprites/SpriteCache.js';
 
@@ -52,6 +54,7 @@ export class Game {
     this.clock = new Time(this); // jours, nuits, années
     this.work = new WorkSystem(this);
     this.population = new Population(this);
+    this.kingdoms = new Kingdoms(this); // villages, territoires, souverains
     this.camps = [];
     this.world = null;
     this.units = [];
@@ -74,6 +77,7 @@ export class Game {
     this.toolbar = new Toolbar(this);
     this.card = new UnitCard(this);
     this.chronicle = new Chronicle(this);
+    this.realms = new RealmPanel(this);
     const onResize = () => this.renderer.resize();
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
@@ -98,6 +102,7 @@ export class Game {
     this.selected = null;
     this.effects.clear();
     this.camps = [];
+    this.kingdoms.clear();
     this.work.clear();
     this.projectiles.clear();
     this.nemesis.clear();
@@ -115,6 +120,7 @@ export class Game {
     this.camera.resetZoom();
     this.previewT = 0.5;
     this.hud.hide();
+    this.realms.hide();
     this.toolbar.hide();
     this.chronicle.hide();
     this.menu.show(false);
@@ -175,7 +181,7 @@ export class Game {
   assignHome(u, found = u.isCivilian) {
     let c = this.campNear(u.faction, u.x, u.y, 12);
     if (!c && found && u.isCivilian && u.ageGroup === 'adult') c = this.foundCamp(u);
-    if (c) { u.home = c; c.members.add(u); }
+    if (c) { u.home = c; c.members.add(u); this.kingdoms.giveClan(u); }
   }
 
   foundCamp(u) {
@@ -185,9 +191,10 @@ export class Game {
         const a = (k / Math.max(1, r * 8)) * Math.PI * 2, tx = Math.floor(u.x + Math.cos(a) * r), ty = Math.floor(u.y + Math.sin(a) * r);
         if (tx < 2 || ty < 2 || tx >= w.w - 2 || ty >= w.h - 2 || w.obj(tx, ty) || !w.walkable(tx + 0.5, ty + 0.5)) continue;
         const c = new Camp(u.type, tx, ty, u);
-        c.place(w);
+        c.settle(w);
         this.camps.push(c);
         this.bus.emit('life', { kind: 'camp', u, camp: c });
+        this.kingdoms.found(c, u);
         return c;
       }
     }
@@ -257,6 +264,7 @@ export class Game {
     this.effects.update(dt);
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 30);
     this.work.update(dt);
+    this.kingdoms.update(dt);
     this.units = this.units.filter((u) => !u.remove && !(!u.alive && u.deadTime > CONFIG.UNITS.corpseTime));
   }
 

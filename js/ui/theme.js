@@ -189,10 +189,11 @@ const ICONS = {
   moon: ['..###..', '.##....', '##.....', '##.....', '##.....', '.##....', '..###..'],
   home: ['...#...', '..###..', '.#####.', '#######', '.#.#.#.', '.#.#.#.', '.#####.'],
   baby: ['..##...', '.####..', '..##...', '.####..', '#.##.#.', '..##...', '.#..#..'],
+  crown: ['#..#..#', '##.#.##', '#######', '#######', '.#####.', '.......', '.#####.'],
 };
 const ICON_COLORS = {
   pause: '#f8efd4', play: '#f8efd4', fast: '#f8efd4', menu: '#f8efd4', pan: '#f8efd4',
-  erase: '#ec5a5e', star: '#ffe07a', skull: '#f8efd4', sword: '#dfe5ee', up: '#ffe07a', sun: '#ffd34a', moon: '#cfe0ff', home: '#ffb347', baby: '#ffb0c8',
+  erase: '#ec5a5e', star: '#ffe07a', skull: '#f8efd4', sword: '#dfe5ee', up: '#ffe07a', sun: '#ffd34a', moon: '#cfe0ff', home: '#ffb347', baby: '#ffb0c8', crown: '#ffd34a',
 };
 
 function icon(name) {

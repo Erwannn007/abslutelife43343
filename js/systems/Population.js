@@ -48,6 +48,7 @@ export class Population {
     child.z = 0;
     child.gz = g.world.groundZ(child.x, child.y);
     child.home = c;
+    child.clan = father.clan || mother.clan;
     c.members.add(child);
     mother.children.push(child);
     father.children.push(child);

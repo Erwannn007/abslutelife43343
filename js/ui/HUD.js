@@ -24,6 +24,7 @@ export class HUD {
     this.speedTxt = el('b', { text: 'x1' });
     this.speedBtn = el('button', { class: 'wbtn', onclick: () => this.cycleSpeed() }, [el('img', { src: ICON_URL.fast, alt: 'Vitesse' }), this.speedTxt]);
     const menuBtn = el('button', { class: 'wbtn', onclick: () => game.openMenu() }, [el('img', { src: ICON_URL.menu, alt: 'Menu' })]);
+    this.realmBtn = el('button', { class: 'wbtn', onclick: () => game.realms.toggle() }, [el('img', { src: ICON_URL.crown, alt: 'Royaumes' })]);
 
     // horloge : soleil ou lune, année et jour
     this.clockImg = el('img', { src: ICON_URL.sun, alt: '' });
@@ -31,7 +32,7 @@ export class HUD {
     this.clockTag = el('div', { class: 'parch clock' }, [this.clockImg, this.clockTxt]);
     this.root = el('div', { class: 'hud-top hidden' }, [
       banners,
-      el('div', { class: 'hud-right' }, [el('div', { class: 'hud-btns' }, [this.pauseBtn, this.speedBtn, menuBtn]), this.clockTag]),
+      el('div', { class: 'hud-right' }, [el('div', { class: 'hud-btns' }, [this.realmBtn, this.pauseBtn, this.speedBtn, menuBtn]), this.clockTag]),
     ]);
     game.ui.append(this.root);
     setInterval(() => this.refresh(), 250);

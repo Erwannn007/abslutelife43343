@@ -6,7 +6,7 @@ import { rand, pick } from '../core/rng.js';
 // Le travail des villageois et le cycle de la nature.
 //  bûcheron → arbres (bois) ; mineur → rochers et filons (pierre, fer, or) ;
 //  cueilleur → baies ; paysan → sème, fait pousser et récolte le blé ;
-//  pêcheur → bord de l'eau ; bâtisseur → travaille au campement.
+//  pêcheur → bord de l'eau ; bâtisseur → élève maisons et grande salle (systems/Kingdoms.js).
 // Chacun va au travail, travaille (animation de son métier), rapporte sa récolte au
 // campement, puis recommence. La nuit, tout le monde se rassemble autour du feu.
 const WORK_TIME = { chop: 3.2, mine: 3.6, gather: 2.4, hoe: 3, fish: 7, hammer: 5 };
@@ -119,7 +119,15 @@ export class WorkSystem {
   // ---- trouver du travail
   findTask(u) {
     const job = u.job, c = u.home, w = this.game.world;
-    if (job === 'builder') return { kind: 'build', x: c.x + rand(-1.6, 1.6), y: c.y + rand(-1.6, 1.6), anim: 'hammer' };
+    if (job === 'builder') {
+      // un chantier ? on s'y met, à côté des poteaux ; sinon on rafistole le campement
+      if (c.site) {
+        const s = c.site, spots = [[0.95, 0.2], [0.2, 0.95], [-0.95, 0.2], [0.2, -0.95], [0.8, 0.8], [-0.8, 0.8]];
+        const ok = spots.map(([dx, dy]) => ({ x: s.tx + 0.5 + dx, y: s.ty + 0.5 + dy })).filter((p) => w.walkable(p.x, p.y));
+        if (ok.length) { const p = pick(ok); return { kind: 'build', site: true, tx: s.tx, ty: s.ty, x: p.x, y: p.y, anim: 'hammer' }; }
+      }
+      return { kind: 'build', x: c.x + rand(-1.6, 1.6), y: c.y + rand(-1.6, 1.6), anim: 'hammer' };
+    }
     if (job === 'fisher') {
       const spot = this.shoreNear(c);
       return spot ? { kind: 'fish', x: spot.x, y: spot.y, face: spot.face, anim: 'fish' } : null;
@@ -198,6 +206,8 @@ export class WorkSystem {
       else this.release(u);
     } else if (T.kind === 'build') {
       u.home.built++;
+      const s = u.home.site;
+      if (T.site && s && s.tx === T.tx && s.ty === T.ty) g.kingdoms.progress(u.home);
       g.effects.bits(sx, sy - 6, ['#a87a52', '#ffe07a'], 4);
       this.release(u);
     }

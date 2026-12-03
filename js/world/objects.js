@@ -22,7 +22,18 @@ export const OBJECTS = [
   { id: 15, key: 'woodpile', name: 'Tas de bois', art: 'woodpile', solid: true, res: {} },
   { id: 16, key: 'stonepile', name: 'Tas de pierres', art: 'stonepile', solid: true, res: {} },
   { id: 17, key: 'foodpile', name: 'Réserve de nourriture', art: 'foodpile', solid: true, res: {} },
+  // ---- villages (sprites cuits à la demande, render/buildingArt.js)
+  { id: 18, key: 'site', name: 'Chantier', art: 'site', solid: true, building: true, res: {} },
 ];
+
+// Maison et grande salle de chaque peuple : house_knight, hall_orc…
+export const PEOPLES = ['knight', 'samurai', 'goblin', 'orc', 'bear'];
+for (const people of PEOPLES) {
+  for (const [kind, name] of [['house', 'Maison'], ['hall', 'Grande salle']]) {
+    const id = OBJECTS.length, key = `${kind}_${people}`;
+    OBJECTS.push({ id, key, name, art: key, solid: true, building: true, kind, people, res: {} });
+  }
+}
 
 // Ce que chaque métier récolte (clés d'objets), et ce que ça rapporte.
 export const HARVEST = {

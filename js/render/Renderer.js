@@ -4,7 +4,7 @@ import { Grass } from './Grass.js';
 import { Wind } from './Wind.js';
 import { makeBuffer } from './raster.js';
 import { headHeightOf } from './sprites/SpriteCache.js';
-import { buildObjectArt, VARIANTS as OBJ_VARIANTS, SWAY } from './objectArt.js';
+import { buildObjectArt, buildingArt, VARIANTS as OBJ_VARIANTS, SWAY } from './objectArt.js';
 import { OBJECTS } from '../world/objects.js';
 import { hash } from './raster.js';
 import { skyAt } from '../systems/Time.js';
@@ -60,6 +60,7 @@ export class Renderer {
     if (this.world) {
       b.setTransform(1, 0, 0, 1, -ix, -iy);
       this.terrain.draw(b, ix, iy, bw, bh, bw * bh > CONFIG.GRASS.maxPixels ? 0 : t);
+      if (game.kingdoms && game.mode === 'play') this.drawBorders(b, game);
       this.drawScene(b, game, ix, iy, bw, bh, t);
       game.projectiles.draw(b, t);
       game.effects.drawWorld(b);
@@ -70,6 +71,40 @@ export class Renderer {
     ctx.drawImage(this.buf, 0, 0, bw, bh, -(left - ix) * z, -(top - iy) * z, bw * z, bh * z);
     if (this.world && game.clock) this.drawSky(ctx, game, left, top, z, t);
     game.effects.drawScreen(ctx, (x, y) => [(x - left) * z, (y - top) * z], z, this.dpr);
+  }
+
+  // Territoires des royaumes : voile léger de la couleur du royaume et frontière en escalier
+  // de pixels (2:1) sur les bords des cases, recalculés seulement quand le territoire change.
+  drawBorders(b, game) {
+    const w = this.world;
+    if (this.bordersV !== w.ownerVersion || this.bordersW !== w) {
+      this.bordersV = w.ownerVersion;
+      this.bordersW = w;
+      const byK = new Map(), K = (tx, ty) => game.kingdoms.kingdomAt(tx, ty);
+      for (let ty = 0; ty < w.h; ty++) for (let tx = 0; tx < w.w; tx++) {
+        if (!w.owner[ty * w.w + tx]) continue;
+        const k = K(tx, ty);
+        if (!k) continue;
+        let e = byK.get(k);
+        if (!e) byK.set(k, (e = { k, fill: new Path2D(), line: new Path2D() }));
+        const sx = (tx - ty) * 16, sy = (tx + ty) * 8 - w.level(tx, ty) * 8;
+        e.fill.moveTo(sx, sy); e.fill.lineTo(sx + 16, sy + 8); e.fill.lineTo(sx, sy + 16); e.fill.lineTo(sx - 16, sy + 8); e.fill.closePath();
+        // bords : haut-droite (ty-1), bas-droite (tx+1), bas-gauche (ty+1), haut-gauche (tx-1)
+        if (K(tx, ty - 1) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx + i, sy + i / 2 + 1, 2, 1);
+        if (K(tx + 1, ty) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx + 14 - i, sy + 8 + i / 2, 2, 1);
+        if (K(tx, ty + 1) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx - i - 2, sy + 14 - i / 2, 2, 1);
+        if (K(tx - 1, ty) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx - 16 + i, sy + 9 - i / 2, 2, 1);
+      }
+      this.borders = [...byK.values()];
+    }
+    for (const e of this.borders) {
+      b.globalAlpha = 0.1;
+      b.fillStyle = e.k.color;
+      b.fill(e.fill);
+      b.globalAlpha = 0.75;
+      b.fill(e.line);
+    }
+    b.globalAlpha = 1;
   }
 
   // Jour et nuit : teinte multipliée sur toute la scène, puis lucioles la nuit.
@@ -92,6 +127,15 @@ export class Renderer {
         grd.addColorStop(1, 'rgba(255,120,40,0)');
         ctx.fillStyle = grd;
         ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
+        // fenêtres éclairées des maisons
+        for (const h of c.buildings) {
+          const hx = ((h.tx - h.ty) * 16 - left) * z, hy = ((h.tx + h.ty + 1) * 8 - w.level(h.tx, h.ty) * 8 - 6 - top) * z, hr = 20 * z;
+          const g2 = ctx.createRadialGradient(hx, hy, 0, hx, hy, hr);
+          g2.addColorStop(0, `rgba(255,190,90,${0.35 * sky.night})`);
+          g2.addColorStop(1, 'rgba(255,140,50,0)');
+          ctx.fillStyle = g2;
+          ctx.fillRect(hx - hr, hy - hr, hr * 2, hr * 2);
+        }
       }
       ctx.globalCompositeOperation = 'source-over';
       // lucioles au-dessus de l'herbe et des forêts (positions fixes dans le monde, qui dérivent)
@@ -166,7 +210,8 @@ export class Renderer {
 
   // Objet du monde (arbre, rocher…) au centre de sa case, balancé par le vent.
   drawObject(b, tx, ty, t) {
-    const o = OBJECTS[this.world.obj(tx, ty)], frames = this.objArt[o.art][(hash(tx, ty, 77) * OBJ_VARIANTS) | 0];
+    const o = OBJECTS[this.world.obj(tx, ty)], art = this.objArt[o.art] || (this.objArt[o.art] = buildingArt(o.art));
+    const frames = art[(hash(tx, ty, 77) * OBJ_VARIANTS) | 0];
     const sx = (tx - ty) * 16, sy = (tx + ty + 1) * 8 - this.world.level(tx, ty) * 8;
     let f = 0;
     if (o.fire) f = Math.floor(t * 9) % frames.length; // flammes
@@ -223,7 +268,7 @@ export class Renderer {
       b.fillRect(x - 1, y - 1, 16, 4);
       b.fillStyle = '#4a1d22';
       b.fillRect(x, y, 14, 2);
-      b.fillStyle = game.factionColor(u.faction);
+      b.fillStyle = (u.home && u.home.kingdom && u.home.kingdom.color) || game.factionColor(u.faction);
       b.fillRect(x, y, wpx, 2);
     }
   }
