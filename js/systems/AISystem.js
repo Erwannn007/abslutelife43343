@@ -257,7 +257,8 @@ export class AISystem {
       if (d > u.stats.range) {
         // un rempart entre nous : on le contourne (par la porte ou la brèche)
         const W = u.raid ? u.raid.target : u.home;
-        if (W && W.walls && d > 2 && this.game.kingdoms.inside(u, W) !== this.game.kingdoms.inside(t, W)) { this.game.work.goTo(u, t.x, t.y, u.stats.range * 0.9); continue; }
+        // (ou un obstacle : feu, maison, rocher) : on le contourne par un chemin
+        if ((W && W.walls && d > 2 && this.game.kingdoms.inside(u, W) !== this.game.kingdoms.inside(t, W)) || this.blocked(u, t, d)) { this.game.work.goTo(u, t.x, t.y, u.stats.range * 0.9); continue; }
         u.vx = (dx / d) * speed;
         u.vy = (dy / d) * speed;
         u.setState('walk');
@@ -266,6 +267,13 @@ export class AISystem {
         u.setState('idle');
       }
     }
+  }
+
+  // Un obstacle entre lui et sa cible ? (quelques points sur la ligne droite)
+  blocked(u, t, d) {
+    const w = this.game.world, n = Math.min(8, Math.ceil(d * 2));
+    for (let i = 1; i < n; i++) { const k = i / n; if (!w.walkable(u.x + (t.x - u.x) * k, u.y + (t.y - u.y) * k)) return true; }
+    return false;
   }
 
   // Siège : remparts fermés, l'assaillant va cogner le pan le plus proche (ou la porte).
