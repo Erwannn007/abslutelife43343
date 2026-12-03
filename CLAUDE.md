@@ -110,9 +110,17 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
 
 ## 3. Le monde
 
-- Tuiles d'herbe et de prairie (`world/tiles.js`, `render/tileArt.js`), flancs de terre au
-  bord du monde, touffes d'herbe animées par un vent à rafales (`render/Grass.js`, `Wind.js`).
-- Sol rendu par morceaux mis en cache (`render/Terrain.js`), scène triée par diagonales.
+- Un **continent** généré (`world/generator.js`, passes successives) : mer profonde, eau,
+  plages, herbe, prairie, forêt, roche ; **relief** en marches de 8 px (`levels`, jusqu'à 4)
+  avec falaises de terre, de sable ou de roche (`render/tileArt.js`).
+- **Eau** sur une couche à part, animée en 4 images, sous la terre (`render/Terrain.js`).
+- **Objets** (`world/objects.js`, sprites dans `render/objectArt.js`) : chênes et sapins
+  (grappes de sphères, 4 images de balancement au vent), buissons, baies, rochers moussus,
+  filons de fer et d'or, cailloux. Les objets `solid` bloquent le passage.
+- Les personnages suivent le relief (`gz`), contournent l'eau et les obstacles (`World.steer`).
+- **Temps** (`systems/Time.js`) : jour / nuit (teinte du ciel, lucioles), jours, années, âge.
+- Touffes d'herbe au vent (`render/Grass.js`, `Wind.js`), scène triée par diagonales.
+- Aperçu d'un monde sans navigateur : `node tools/worldview.mjs <taille> out.png [graine] [zoom]`.
 
 ## 4. L'interface
 

@@ -95,9 +95,11 @@ export class Renderer {
           const sx = ((fx - fy) * 16 - left) * z, sy = ((fx + fy) * 8 - w.level(tx, ty) * 8 - 10 - Math.sin(t * 1.3 + ph) * 4 - top) * z;
           if (sx < 0 || sy < 0 || sx > W || sy > H) continue;
           const a = sky.night * (0.5 + 0.5 * Math.sin(t * 3 + ph));
-          ctx.fillStyle = `rgba(200,255,120,${a * 0.35})`;
+          ctx.fillStyle = `rgba(200,255,120,${a * 0.3})`;
+          ctx.fillRect(sx - z * 2.5, sy - z * 2.5, z * 5, z * 5);
+          ctx.fillStyle = `rgba(230,255,150,${a * 0.6})`;
           ctx.fillRect(sx - z * 1.5, sy - z * 1.5, z * 3, z * 3);
-          ctx.fillStyle = `rgba(240,255,170,${a})`;
+          ctx.fillStyle = `rgba(255,255,210,${a})`;
           ctx.fillRect(sx - z * 0.5, sy - z * 0.5, z, z);
           n++;
         }
