@@ -30,7 +30,7 @@ export class RealmPanel {
   refresh() {
     if (this.root.classList.contains('hidden')) return;
     const ks = this.game.kingdoms.alive.sort((a, b) => b.population - a.population);
-    const sig = ks.map((k) => `${k.id}:${k.population}:${k.settlements.length}:${k.king && k.king.id}:${k.settlements.map((s) => s.buildings.length + s.name).join()}`).join('|') + (this.open && this.open.id);
+    const sig = ks.map((k) => `${k.id}:${k.population}:${k.slaves().length}:${k.settlements.length}:${k.king && k.king.id}:${k.settlements.map((s) => s.buildings.length + s.name).join()}`).join('|') + (this.open && this.open.id);
     if (sig === this.sig) return;
     this.sig = sig;
     if (!ks.length) { this.list.replaceChildren(el('div', { class: 'parch realm-empty', text: 'Aucun royaume. Posez des villageois (niveau « Villag. ») pour en fonder un.' })); return; }
@@ -38,7 +38,7 @@ export class RealmPanel {
   }
 
   row(k) {
-    const members = k.members(), soldiers = members.filter((m) => m.role === 'soldier').length;
+    const members = k.members(), soldiers = members.filter((m) => m.role === 'soldier').length, slaves = k.slaves().length;
     const flag = el('div', { class: 'realm-flag' });
     flag.style.backgroundImage = `url("${bannerURL(k.banner)}")`;
     const king = k.king && k.king.alive
@@ -50,7 +50,7 @@ export class RealmPanel {
       flag,
       el('div', { class: 'realm-body' }, [
         name, king,
-        el('div', { class: 'realm-stats', text: `${k.settlements.length} ${k.settlements.length > 1 ? 'colonies' : 'colonie'} · ${members.length} hab. · ${soldiers} soldats · fondé en l'an ${k.founded}` }),
+        el('div', { class: 'realm-stats', text: `${k.settlements.length} ${k.settlements.length > 1 ? 'colonies' : 'colonie'} · ${members.length} hab. · ${soldiers} soldats${slaves ? ` · ${slaves} esclaves` : ''} · fondé en l'an ${k.founded}` }),
       ]),
     ]);
     if (this.open !== k) return box;

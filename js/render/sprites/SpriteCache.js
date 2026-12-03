@@ -20,9 +20,14 @@ export function soldierGfx(type, level, size = 'normal') {
 const CIV_LOOKS = new Map();
 // who = { sex, age, job, seed (0..3 : quelques variantes de couleurs), culture }
 export function civGfx(type, who, size = 'normal') {
-  const civ = type.civ, key = `${type.id}|C|${who.job}|${who.sex}|${who.age}|${who.seed}|${size}`;
+  const civ = type.civ, key = `${type.id}|C|${who.job}|${who.sex}|${who.age}|${who.seed}|${size}${who.slave ? '|S' : ''}`;
   let look = CIV_LOOKS.get(key);
-  if (!look) { look = MODELS[civ.model].civLook({ ...who, culture: civ.culture }); CIV_LOOKS.set(key, look); }
+  if (!look) {
+    const M = MODELS[civ.model];
+    look = M.civLook({ ...who, culture: civ.culture });
+    if (who.slave && M.slaveLook) look = M.slaveLook({ ...look }); // haillons
+    CIV_LOOKS.set(key, look);
+  }
   return { model: civ.model, look, key, scale: look.scale * SIZES[size].scale };
 }
 

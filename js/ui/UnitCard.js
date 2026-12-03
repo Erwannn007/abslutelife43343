@@ -7,6 +7,7 @@ import { SCAR_LABELS } from '../render/models/common.js';
 
 // Traits négatifs (pastille rouge), les autres sont positifs (verte).
 const BAD = new Set(['frail', 'clumsy', 'slow']);
+const UNIT_TYPES_PLURAL = (u) => u.type.plural.toLowerCase();
 
 // Souvenirs, racontés en une ligne.
 const MEMORY = {
@@ -16,6 +17,11 @@ const MEMORY = {
   spared: (n) => `A épargné ${n}`,
   returned: () => "Revenu d'entre les morts",
   avenged: (n) => `S'est vengé de ${n}`,
+  enslaved_by: (n) => `Réduit en esclavage par ${n}`,
+  enslaved: (n) => `A enchaîné ${n}`,
+  freed_by: (n) => `Libéré par ${n}`,
+  escaped: () => "S'est évadé",
+  submitted: () => 'S\'est soumis à ses maîtres',
 };
 
 // Fiche de l'individu sélectionné, sur parchemin : portrait, nom et surnom, grade,
@@ -87,6 +93,10 @@ export class UnitCard {
     for (const s of u.scars) chips.push(el('span', { class: 'chip scar', text: SCAR_LABELS[s] }));
     this.chips.replaceChildren(...chips);
     const bonds = [];
+    if (u.slave) bonds.push(`Esclave à ${u.slave.master.name} depuis l'an ${u.slave.since} · soumission ${Math.round(u.slave.submission * 100)} %`);
+    if (u.formerSlave) bonds.push(`Ancien esclave de ${u.formerSlave.place}`);
+    if (u.converted) bonds.push(`Né chez les ${UNIT_TYPES_PLURAL(u)}`);
+    if (u.raid) bonds.push(`En chasse aux esclaves vers ${u.raid.target.name}`);
     if (k) bonds.push(`${k.name}${k.king && k.king !== u ? ` (${k.kingTitle.toLowerCase()} ${k.king.name})` : ''}`);
     if (u.nemesis) bonds.push(`Ennemi juré : ${u.nemesis.displayName}`);
     if (u.sparedBy && !u.nemesis) bonds.push(`Doit la vie à ${u.sparedBy.displayName}`);
@@ -107,7 +117,7 @@ export class UnitCard {
     const u = this.unit;
     if (!u) return;
     const c = u.home;
-    const sig = `${u.role}|${u.job}|${!!u.ruler}|${c && c.chief === u}|${c && c.name}|${u.children.length}|${c ? Object.values(c.stock).join(',') + c.population : ''}|${u.level}|${u.age}|${u.epithet}|${u.scars.length}|${u.memory.length}|${u.memory[0] && u.memory[0].t}|${u.nemesis && u.nemesis.id}`;
+    const sig = `${u.slave ? Math.round(u.slave.submission * 20) : '-'}|${!!u.raid}|${u.role}|${u.job}|${!!u.ruler}|${c && c.chief === u}|${c && c.name}|${u.children.length}|${c ? Object.values(c.stock).join(',') + c.population : ''}|${u.level}|${u.age}|${u.epithet}|${u.scars.length}|${u.memory.length}|${u.memory[0] && u.memory[0].t}|${u.nemesis && u.nemesis.id}`;
     if (sig !== this.sig) { this.sig = sig; this.renderStatic(u); }
     if (u.remove || (!u.alive && !u.ko)) {
       this.state.textContent = u.remove ? ' · Disparu' : ' · Tombé au combat';

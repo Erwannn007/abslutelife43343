@@ -248,7 +248,7 @@ export class Kingdoms {
       // chef du village : le plus renommé (le souverain dans sa capitale)
       if (c.kingdom.capital === c && c.kingdom.king?.alive) c.chief = c.kingdom.king;
       else if (!c.chief || !c.chief.alive || c.chief.home !== c) {
-        const all = [...c.members].filter((m) => m.alive && m.ageGroup !== 'child');
+        const all = [...c.members].filter((m) => m.alive && !m.slave && m.ageGroup !== 'child');
         c.chief = all.sort((a, b) => this.score(b) - this.score(a))[0] || null;
       }
       this.colonize(c);
@@ -260,7 +260,7 @@ export class Kingdoms {
     const k = c.kingdom, g = this.game;
     if (!c.isVillage || k.settlements.length >= MAX_SETTLEMENTS || c.population < c.cap - 2 || c.stock.food < 10) return;
     if (Math.random() < 0.4) return;
-    const adults = [...c.members].filter((m) => m.alive && m.isCivilian && m.ageGroup === 'adult' && m !== k.king && m !== c.chief && !m.task);
+    const adults = [...c.members].filter((m) => m.alive && m.role === 'civilian' && m.ageGroup === 'adult' && m !== k.king && m !== c.chief && !m.task);
     const men = adults.filter((m) => m.persona.sex === 'male'), women = adults.filter((m) => m.persona.sex === 'female');
     if (!men.length || !women.length) return;
     const spot = this.colonySpot(c);

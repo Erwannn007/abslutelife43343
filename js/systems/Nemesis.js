@@ -21,6 +21,7 @@ export function renownTier(u) {
 // Surnoms, du plus prestigieux au plus modeste. Un individu garde le plus prestigieux obtenu.
 // label : [masculin, féminin] ou fonction(u).
 const EPITHETS = [
+  { id: 'chainbreaker', label: ['Briseur de chaînes', 'Briseuse de chaînes'], test: (u) => (u.deeds.chainKills || 0) >= 3 },
   { id: 'legendslayer', label: ['Tueur de légendes', 'Tueuse de légendes'], test: (u) => u.deeds.legendKills > 0 },
   { id: 'avenger', label: ['le Vengeur', 'la Vengeresse'], test: (u) => u.deeds.vengeances > 0 },
   { id: 'giantslayer', label: ['Tueur de géants', 'Tueuse de géants'], test: (u) => u.deeds.giantKills > 0 },
@@ -119,6 +120,8 @@ export class Nemesis {
     if (t.renown > a.renown) p += 0.15;           // un trophée à prendre
     if (a.nemesis === t) p = 1;                   // pas de pitié pour son ennemi juré
     if (t.sparedBy === a) p += 0.3;               // on ne fait pas grâce deux fois
+    // l'enchaîner ? (esclavage : selon le peuple, le tempérament, une chasse en cours)
+    if (p < 1 && this.game.slavery && this.game.slavery.wantsCapture(a, t)) return 'capture';
     return Math.random() < Math.min(1, p) ? 'finish' : 'spare';
   }
 

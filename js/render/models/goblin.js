@@ -219,6 +219,8 @@ const GOB_TOOLS = {
   lumberjack: { kind: 'axe', len: 4.5, blade: C.IRON }, miner: { kind: 'pickaxe', len: 4.5, blade: C.IRON },
   farmer: { kind: 'hoe', len: 5, blade: C.IRON }, builder: { kind: 'hammer', len: 3, blade: C.IRON }, fisher: { kind: 'rod', len: 8 },
 };
+export function slaveLook(L) { return Object.assign(L, { cloth: C.RAGS, vest: null, hood: null }); }
+
 export function civLook({ sex, age, job, seed }) {
   const r = (k) => hash(seed, k, 31);
   return {
@@ -231,4 +233,4 @@ export function civLook({ sex, age, job, seed }) {
   };
 }
 
-export const goblin = { anims: { ...BEAST_ANIMS, ...WORK_ANIMS }, civLook, looks: LOOKS, headHeight: 24, pose, parts };
+export const goblin = { anims: { ...BEAST_ANIMS, ...WORK_ANIMS }, civLook, slaveLook, looks: LOOKS, headHeight: 24, pose, parts };

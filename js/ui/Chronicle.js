@@ -39,6 +39,20 @@ export class Chronicle {
         case 'fall': this.add('skull', [K, ' a disparu']); break;
       }
     });
+    game.bus.on('slave', (e) => {
+      const u = e.u, f = u && u.persona.sex === 'female', E = f ? 'e' : '';
+      switch (e.kind) {
+        case 'capture': this.add('chain', [this.who(e.a), ' a réduit ', this.who(e.t, true), ' en esclavage']); break;
+        case 'raid': this.add('sword', [this.who(u), ` mène ${e.n} guerriers chasser des esclaves à ${e.target.name}`]); break;
+        case 'raidback': this.add('chain', [`Les chasseurs de ${e.c.name} ramènent ${e.n} esclave${e.n > 1 ? 's' : ''}`]); break;
+        case 'submit': this.add('chain', [this.who(u, true), ` s'est soumis${E} : ${f ? 'elle' : 'il'} rejoint ${e.c.name}`]); break;
+        case 'escape': this.add('chain', [this.who(u, true), ` s'est évadé${E} de ${e.c.name}`]); break;
+        case 'liberated': this.add('star', [this.who(e.by), ' a brisé les chaînes de ', this.who(u, true)]); break;
+        case 'abandon': this.add('chain', [this.who(u, true), ' est libre : ses maîtres ont disparu']); break;
+        case 'revolt': this.add('sword', [`Révolte ! ${e.n} esclaves se soulèvent à ${e.c.name}`]); break;
+        case 'breaker': this.add('star', [this.who(u, true), ` est désormais « ${u.epithet} »`]); break;
+      }
+    });
     game.bus.on('legend', (e) => {
       switch (e.kind) {
         case 'spare': this.add('star', [this.who(e.a), ' a épargné ', this.who(e.t)]); break;

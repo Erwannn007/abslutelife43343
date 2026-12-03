@@ -26,7 +26,7 @@ export class Population {
       const members = [...c.members].filter((m) => m.alive);
       // chacun mange
       c.stock.food = Math.max(0, c.stock.food - Math.floor(members.length / 3));
-      const adults = members.filter((m) => m.ageGroup === 'adult' && m.isCivilian);
+      const adults = members.filter((m) => m.ageGroup === 'adult' && m.role === 'civilian');
       const men = adults.filter((m) => m.persona.sex === 'male'), women = adults.filter((m) => m.persona.sex === 'female');
       if (!men.length || !women.length || c.stock.food < BIRTH_FOOD || members.length >= c.cap) continue;
       if (Math.random() < 0.8) this.birth(c, pick(women), pick(men));
@@ -59,7 +59,7 @@ export class Population {
 
   comeOfAge(u) {
     const g = this.game;
-    if (!u.isCivilian) return;
+    if (u.role !== 'civilian') return; // un enfant esclave reste esclave
     const c = u.home;
     const soldiers = c ? [...c.members].filter((m) => m.alive && m.role === 'soldier').length : 0;
     // un tiers des jeunes prend les armes (davantage si le camp n'a pas de défenseurs)

@@ -12,7 +12,8 @@ import { renownTier } from './Nemesis.js';
 export class AISystem {
   constructor(game) { this.game = game; }
 
-  isEnemy(u, o) { return o.alive && !o.escaping && o !== u && o.z <= 0 && areHostile(u.faction, o.faction); }
+  // un esclave n'est la cible de personne (ses maîtres le gardent, les siens veulent le libérer)
+  isEnemy(u, o) { return o.alive && !o.escaping && !o.slave && o !== u && o.z <= 0 && areHostile(u.faction, o.faction); }
 
   findEnemy(u) {
     const T = u.temper;
@@ -23,11 +24,20 @@ export class AISystem {
     const home = u.home;
     for (const o of this.game.units) {
       if (!this.isEnemy(u, o)) continue;
+      if (u.slave && o.faction === u.slave.origin) continue; // un esclave ne fuit pas ses libérateurs
       const d = Math.hypot(o.x - u.x, o.y - u.y);
       // un soldat qui a un village le défend : il ne frappe que les intrus sur son territoire
       // ou qui l'attaquent (les guerres entre royaumes viendront avec la diplomatie, étape 6)
-      if (home && !home.dead && o !== u.lastAttacker && Math.hypot(o.x - home.x, o.y - home.y) > home.radius + 2) continue;
-      if (home && d > 10) continue;
+      if (u.raid) {
+        // chasse aux esclaves : on ne s'intéresse qu'aux gens du village visé (et à qui nous attaque)
+        const tg = u.raid.target;
+        if (o !== u.lastAttacker && Math.hypot(o.x - tg.x, o.y - tg.y) > tg.radius + 4 && d > 4) continue;
+      } else if (u.rebel) {
+        if (d > 12) continue; // révoltés : ils frappent leurs anciens maîtres autour d'eux
+      } else {
+        if (home && !home.dead && o !== u.lastAttacker && Math.hypot(o.x - home.x, o.y - home.y) > home.radius + 2) continue;
+        if (home && d > 10) continue;
+      }
       // sanguinaire : préfère une proie blessée proche à un ennemi en pleine forme
       let score = T.targetWeak && d < 7 ? d * 0.4 + (o.hp / o.maxHp) * 6 : d;
       if (o.isCivilian) score += T.targetWeak ? 1 : 4; // les soldats visent d'abord les soldats
@@ -94,6 +104,8 @@ export class AISystem {
       if (u.state === 'attack' || u.state === 'hurt' || u.state === 'cheer') { u.vx = u.vy = 0; continue; }
       // relevé après un K.O. : il fuit en boitant vers le bord du monde (et reviendra)
       if (u.escaping) { this.escape(u); continue; }
+      // libéré ou évadé : il rentre chez les siens (en évitant ses anciens maîtres)
+      if (u.runTo) { this.runHome(u); continue; }
       // ---- villageois : fuir le danger, sinon travailler
       if (u.isCivilian) {
         if (u.feared > 0 && u.fearFrom && u.fearFrom.alive) {
@@ -119,6 +131,14 @@ export class AISystem {
         else {
           if (!u.koChoice) u.koChoice = this.game.nemesis.decide(u, v);
           if (u.koChoice === 'spare') { this.game.nemesis.spare(u, v); u.pendingKO = null; u.koChoice = null; }
+          else if (u.koChoice === 'capture') {
+            // il va lui passer les fers
+            const dx = v.x - u.x, dy = v.y - u.y, d = Math.hypot(dx, dy) || 1;
+            u.face(dx, dy);
+            if (d > 0.9) { u.vx = (dx / d) * u.stats.speed; u.vy = (dy / d) * u.stats.speed; u.setState('walk'); }
+            else { this.game.slavery.capture(u, v); u.pendingKO = null; u.koChoice = null; u.vx = u.vy = 0; u.setState('idle'); }
+            continue;
+          }
           else {
             const dx = v.x - u.x, dy = v.y - u.y, d = Math.hypot(dx, dy) || 1;
             u.face(dx, dy);
@@ -204,6 +224,8 @@ export class AISystem {
         u.retarget = rand(0.4, 0.8);
       }
       const t = u.target;
+      if (!t && u.raid) { this.marchTo(u, u.raid.target.x, u.raid.target.y, 2.5); continue; }
+      if (!t && u.raid === null && u.home && u.rebel == null && Math.hypot(u.x - u.home.x, u.y - u.home.y) > 9) { this.marchTo(u, u.home.x, u.home.y, 3); continue; }
       if (!t) { this.wander(u, dt); continue; }
       const dx = t.x - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy) || 1;
       u.face(dx, dy);
@@ -235,6 +257,27 @@ export class AISystem {
         u.setState('idle');
       }
     }
+  }
+
+  // Marche décidée vers un point (chasse, retour au village), en suivant un chemin.
+  marchTo(u, x, y, near) {
+    if (Math.hypot(x - u.x, y - u.y) < near) { this.wander(u, this.dt); return; }
+    this.game.work.goTo(u, x, y, near);
+  }
+
+  // Libéré ou évadé : il rejoint son village (ou un lieu sûr), puis y reprend sa vie.
+  runHome(u) {
+    const r = u.runTo;
+    r.t -= this.dt;
+    const arrived = Math.hypot(r.x - u.x, r.y - u.y) < 1.5;
+    if (arrived || r.t <= 0) {
+      u.runTo = null;
+      if (r.camp && !r.camp.dead) { u.home = r.camp; r.camp.members.add(u); }
+      else this.game.assignHome(u, u.isCivilian);
+      return;
+    }
+    this.game.work.goTo(u, r.x, r.y, 1.2);
+    u.vx *= 1.15; u.vy *= 1.15; // il presse le pas
   }
 
   // Relevé après un K.O. : il s'éloigne en boitant des ennemis, puis disparaît (et reviendra).

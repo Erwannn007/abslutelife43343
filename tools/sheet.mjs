@@ -1,5 +1,6 @@
 // Planche de sprites en PNG, sans navigateur (le moteur raster.js est du JS pur).
 // usage : node tools/sheet.mjs <modèle> <sortie.png> [anims séparées par des virgules]
+//  CIVS=west|east : villageois (métiers, femme, enfant, ancien) ; SLAVES=1 : en esclaves
 //  - sans anims : les 8 niveaux, de face et de profil
 //  - avec anims : chaque anim image par image, au niveau 8, de profil
 import { writeFileSync } from 'node:fs';
@@ -23,8 +24,10 @@ if (process.env.CIVS) {
     ['gatherer', 'female', 'adult', 'idle'], ['none', 'male', 'child', 'play'], ['none', 'male', 'elder', 'walk'],
   ];
   rows.forEach(([job, sex, age, anim], row) => {
-    const L = M.civLook({ sex, age, job, seed: row * 13 + 5, culture });
-    for (const d of [2, 1, 0]) for (const t of [0.15, 0.5]) cells.push({ row, L, anim, t, d, fem: sex === 'female', load: anim === 'idle' && row === 6 ? 'food' : null });
+    let L = M.civLook({ sex, age, job, seed: row * 13 + 5, culture });
+    const chains = !!process.env.SLAVES; // SLAVES=1 : les mêmes en esclaves (haillons, fers)
+    if (chains && M.slaveLook) L = M.slaveLook({ ...L });
+    for (const d of [2, 1, 0]) for (const t of [0.15, 0.5]) cells.push({ row, L, anim, t, d, fem: sex === 'female', chains, load: anim === 'idle' && row === 6 ? 'food' : null });
   });
 } else if (!animList) {
   const only = process.env.LV ? process.env.LV.split(',').map(Number) : null;
@@ -45,7 +48,7 @@ for (const c of cells) {
   const col = (colIdx[c.row] = (colIdx[c.row] ?? -1) + 1);
   const P = M.pose(c.anim, c.t);
   if (process.env.V) { const [fem, ...scars] = process.env.V.split(','); P.V = { fem: fem === 'f', crown: scars.includes('crown'), scars: scars.filter((s) => s !== 'crown') }; }
-  if (c.fem !== undefined) P.V = { fem: c.fem, scars: [], load: c.load };
+  if (c.fem !== undefined) P.V = { fem: c.fem, scars: [], load: c.load, chains: c.chains };
   const buf = renderModel(M.parts(P, c.L), { w: W, h: H, ox: OX, oy: OY, facing: facing(c.d), scale: c.L.scale });
   for (let y = Y0; y < Y0 + CH; y++) for (let x = X0; x < X0 + CW; x++) {
     const o = (y * W + x) * 4;

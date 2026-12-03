@@ -32,9 +32,16 @@ export class Kingdom {
 
   get population() { return this.settlements.reduce((n, s) => n + s.population, 0); }
 
+  // les habitants libres (les esclaves sont comptés à part)
   members() {
     const out = [];
-    for (const s of this.settlements) for (const m of s.members) if (m.alive) out.push(m);
+    for (const s of this.settlements) for (const m of s.members) if (m.alive && !m.slave) out.push(m);
+    return out;
+  }
+
+  slaves() {
+    const out = [];
+    for (const s of this.settlements) for (const m of s.members) if (m.alive && m.slave) out.push(m);
     return out;
   }
 

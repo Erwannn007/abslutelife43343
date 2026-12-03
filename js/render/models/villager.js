@@ -26,6 +26,12 @@ const TOOLS = {
 const pick = (arr, seed, k) => arr[(hash(seed, k, 17) * arr.length) | 0];
 
 // Apparence d'un villageois. who = { sex, age: 'child'|'adult'|'elder', job, seed, culture }
+// Esclave : toile de sac, pieds nus, ni chapeau ni parure ; il garde l'outil du travail forcé.
+export function slaveLook(L) {
+  Object.assign(L, { top: C.RAGS, legs: C.RAGS_DARK, shoe: L.skin, dress: null, apron: null, scarf: null, hat: null, headband: false, obi: false, checks: false, bun: false });
+  return L;
+}
+
 export function civLook(who) {
   const { sex, age, job, seed, culture } = who;
   const east = culture === 'east', fem = sex === 'female';
@@ -188,4 +194,4 @@ function parts(P, L) {
   return parts;
 }
 
-export const villager = { anims: { ...HUMAN_ANIMS, ...WORK_ANIMS }, looks: [], civLook, headHeight: 30, pose, parts };
+export const villager = { anims: { ...HUMAN_ANIMS, ...WORK_ANIMS }, looks: [], civLook, slaveLook, headHeight: 30, pose, parts };

@@ -47,6 +47,9 @@ export class Unit {
     this.escaping = false; // se relève et fuit vers le bord du monde
     this.morale = 1;       // bonus de dégâts près d'une légende alliée
     this.ruler = null;     // royaume dont il est le souverain
+    this.slave = null;     // esclave : { master, by, since, submission, origin, from }
+    this.formerSlave = null; // ancien esclave : { kingdom, place, by }
+    this.raid = null;      // chasse aux esclaves en cours
     this.clan = null;      // nom de famille (hérité du père)
     this.refreshVariant();
     this.gz = 0;           // hauteur du sol sous ses pieds (px)
@@ -100,15 +103,15 @@ export class Unit {
   // Apparence propre à l'individu (sexe, cicatrices, charge) : clé de cache des sprites.
   refreshVariant() {
     const fem = this.persona.sex === 'female';
-    const crown = !!this.ruler;
-    this.variant = { fem, crown, scars: this.scars.slice(), load: this.load, key: `${fem ? 'f' : 'm'}${crown ? 'K' : ''}${this.scars.join('.')}${this.load ? '+' + this.load : ''}` };
+    const crown = !!this.ruler, chains = !!this.slave;
+    this.variant = { fem, crown, chains, scars: this.scars.slice(), load: this.load, key: `${fem ? 'f' : 'm'}${crown ? 'K' : ''}${chains ? 'C' : ''}${this.scars.join('.')}${this.load ? '+' + this.load : ''}` };
   }
 
   // Modèle et équipement : soldat de son niveau, ou villageois de son âge et de son métier.
   refreshLook() {
     this.gfx = this.role === 'soldier'
       ? soldierGfx(this.type, this.level, this.persona.size)
-      : civGfx(this.type, { sex: this.persona.sex, age: this.ageGroup, job: this.job, seed: this.civSeed }, this.persona.size);
+      : civGfx(this.type, { sex: this.persona.sex, age: this.ageGroup, job: this.job, seed: this.civSeed, slave: this.role === 'slave' }, this.persona.size);
   }
 
   setLoad(load) {
@@ -124,7 +127,9 @@ export class Unit {
   }
 
   get ageGroup() { return this.age < ADULT_AT ? 'child' : this.age >= ELDER_AT ? 'elder' : 'adult'; }
-  get isCivilian() { return this.role === 'civilian'; }
+  // villageois ou esclave : ils travaillent et fuient le danger, ils ne se battent pas
+  get isCivilian() { return this.role !== 'soldier'; }
+  get isSlave() { return this.role === 'slave'; }
 
   get sx() { return (this.x - this.y) * 16; }
   // y écran au niveau du sol (le relief soulève le personnage)
@@ -132,6 +137,7 @@ export class Unit {
   get title() {
     const f = this.persona.sex === 'female' ? 1 : 0;
     if (this.role === 'soldier') return this.type.levels[this.level - 1].title;
+    if (this.role === 'slave') return 'Esclave';
     if (this.ageGroup !== 'adult') return AGE_LABEL[this.ageGroup][f];
     return JOBS[this.job] ? JOBS[this.job].label[f] : 'Villageois';
   }
@@ -149,7 +155,7 @@ export class Unit {
     const ratio = this.maxHp ? this.hp / this.maxHp : 1;
     this.level = Math.max(1, Math.min(MAX_LEVEL, level));
     this.stats = applyPersonality(statsAt(this.type, this.role === 'soldier' ? this.level : 1), this.persona);
-    if (this.role === 'civilian') {
+    if (this.role !== 'soldier') {
       // un villageois n'est pas un guerrier (et un enfant encore moins)
       const k = this.ageGroup === 'child' ? 0.4 : this.ageGroup === 'elder' ? 0.55 : 0.7;
       const s = this.stats;
@@ -157,6 +163,7 @@ export class Unit {
       s.damage = [s.damage[0] * 0.35, s.damage[1] * 0.35];
       s.armor = 0; s.block = 0;
       s.speed *= this.ageGroup === 'adult' ? 0.9 : 0.75;
+      if (this.role === 'slave') s.speed *= 0.8; // les fers aux chevilles
     }
     this.maxHp = this.stats.hp;
     this.refreshLook();

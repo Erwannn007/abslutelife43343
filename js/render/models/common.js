@@ -5,6 +5,8 @@ export const C = {
   SKIN: ramp('#7a4632', '#b5714f', '#e0a27a', '#f6c9a0'),
   STEEL: ramp('#353b48', '#626b7c', '#9aa3b4', '#dfe5ee'),
   IRON: ramp('#2a2e36', '#474d58', '#6c7380', '#9aa1ae'),      // maille terne
+  RAGS: ramp('#3a3022', '#5c4c36', '#7c6a4c', '#9a8866'),      // toile de sac des esclaves
+  RAGS_DARK: ramp('#2a241c', '#433829', '#5c4e3a', '#76664c'),
   SILVER: ramp('#5a6478', '#9aa6bc', '#d4dcea', '#ffffff'),    // armure de paladin
   GOLD: ramp('#6b4a10', '#b0851e', '#e0b23a', '#ffe07a'),
   GOLDARM: ramp('#5a3a0a', '#9c7218', '#d8ac34', '#fff0a0'),   // laque dorée
@@ -324,6 +326,39 @@ export const SCARS = {
 
 export const SCAR_LABELS = { eyepatch: 'Œil crevé', slash: 'Balafre', bandage: 'Bandages', burn: 'Brûlures', ironarm: 'Bras de fer' };
 
+function chains(parts, head) {
+  const I = C.IRON, out = [];
+  const link = (a, b, sag) => {
+    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.min(a[2], b[2]) - sag];
+    out.push({ a, b: m, r1: 0.42, ramp: I, group: 21 }, { a: m, b, r1: 0.42, ramp: I, group: 21 });
+  };
+  const hands = parts.filter((p) => (p.group === 6 || p.group === 7) && !p.b);
+  if (hands.length >= 2) {
+    const a = hands[0].a, b = hands[hands.length - 1].a;
+    out.push({ a, r1: hands[0].r1 * 1.05 + 0.35, ramp: I, group: 21 }, { a: b, r1: hands[0].r1 * 1.05 + 0.35, ramp: I, group: 21 });
+    link(a, b, 2.2);
+  }
+  // chevilles : le point le plus bas de chaque jambe
+  const feet = [8, 9].map((g) => {
+    let best = null;
+    for (const p of parts) if (p.group === g) for (const q of [p.a, p.b]) if (q && (!best || q[2] < best[2])) best = q;
+    return best;
+  }).filter(Boolean);
+  if (feet.length === 2) {
+    const [a, b] = feet.map((q) => [q[0], q[1], q[2] + 0.9]);
+    out.push({ a, r1: 1.25, ramp: I, group: 21 }, { a: b, r1: 1.25, ramp: I, group: 21 });
+    link(a, b, 0.6);
+  }
+  if (head) { // collier de fer
+    const [x, f, z] = head.a, r = head.r1 * 0.72, zc = z - head.r1 * 1.02;
+    for (let k = 0; k < 6; k++) {
+      const a0 = (k / 6) * Math.PI * 2, a1 = ((k + 1) / 6) * Math.PI * 2;
+      out.push({ a: [x + Math.cos(a0) * r, f + Math.sin(a0) * r, zc], b: [x + Math.cos(a1) * r, f + Math.sin(a1) * r, zc], r1: 0.62, ramp: I, group: 21 });
+    }
+  }
+  parts.push(...out);
+}
+
 export function applyVariant(parts, P, hair) {
   const V = P.V;
   if (!V) return;
@@ -351,6 +386,8 @@ export function applyVariant(parts, P, hair) {
     }
     parts.push({ a: [x, f + r, top + 0.2], r1: 0.75, ramp: C.LACQ, group: 19 });
   }
+  // esclave : collier, fers aux poignets et aux chevilles, reliés par des chaînes qui pendent
+  if (V.chains) chains(parts, head);
   // charge portée à deux mains (bois, pierre, minerai, nourriture)
   if (V.load && LOAD_ART[V.load]) {
     const hands = parts.filter((p) => (p.group === 6 || p.group === 7) && !p.b);
