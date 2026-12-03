@@ -58,7 +58,7 @@ export class Slavery {
     if (t.ruler) { t.ruler.king = null; t.ruler = null; }
     const from = t.home;
     if (from) from.members.delete(t);
-    t.slave = { master, by: a, since: g.clock.year, submission: t.ageGroup === 'child' ? 0.4 : 0.05, origin: t.faction, from, wasSoldier: t.role === 'soldier' };
+    t.slave = { master, by: a, since: g.clock.year, at: g.time, submission: t.ageGroup === 'child' ? 0.4 : 0.05, origin: t.faction, from, wasSoldier: t.role === 'soldier' };
     t.faction = master.faction;
     t.role = 'slave';
     t.job = t.ageGroup === 'adult' ? pick(FORCED) : 'gatherer';
@@ -107,12 +107,13 @@ export class Slavery {
     // une rancune tenace envers celui qui l'a enchaîné
     if (why !== 'abandon' && s.by && s.by.alive && !s.by.remove && u.role === 'soldier') u.nemesis = s.by;
     g.nemesis.remember(u, why === 'liberated' ? 'freed_by' : 'escaped', by || s.by || u);
-    this.emit(why, { u, by, c: s.master });
+    if (why !== 'revolt') this.emit(why, { u, by, c: s.master }); // la révolte est annoncée une fois
   }
 
   // Soumis : il rejoint le royaume de ses maîtres (royaume mixte).
   submit(u) {
     const s = u.slave;
+    if (!s) return;
     u.slave = null;
     u.converted = s.origin;
     u.role = 'civilian';
@@ -175,6 +176,7 @@ export class Slavery {
     for (const u of g.units) {
       if (!u.slave || !u.alive) continue;
       const s = u.slave, T = u.persona.temper;
+      if (g.time - s.at < 45) continue; // capturé il y a peu : le temps de comprendre son sort
       s.submission += (SUBMIT[T] ?? 0.15) * rand(0.6, 1.4) + (u.ageGroup === 'child' ? 0.25 : 0);
       if (s.submission >= 1) { this.submit(u); continue; }
       if (u.ageGroup === 'adult' && Math.random() < (ESCAPE[T] ?? 0.1) + u.level * 0.015 + (u.renown > 40 ? 0.08 : 0)) {
