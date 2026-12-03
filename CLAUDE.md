@@ -153,6 +153,11 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
 - **Système** `systems/Kingdoms.js` : chantiers, bâtisseurs, village, territoire, succession,
   colonies. Villageois guidés par A* (`World.findPath`).
 - Interface : panneau des royaumes `ui/RealmPanel.js` (bouton couronne).
+- **Esclavage** `systems/Slavery.js` : capture (choix `capture` dans `Nemesis.decide`), chasses
+  aux esclaves (`u.raid`), destins annuels, libération, révolte (`u.rebel`), retour au village
+  (`u.runTo`). Un esclave a `role: 'slave'`, `u.slave = { master, origin… }` et prend la faction
+  de son maître. Apparence : `slaveLook(L)` dans chaque modèle civil + variante `chains`.
+  Planche : `CIVS=west SLAVES=1 node tools/sheet.mjs villager out.png`.
 
 ## 4. L'interface
 

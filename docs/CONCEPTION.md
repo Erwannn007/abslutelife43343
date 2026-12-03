@@ -221,7 +221,17 @@ Et pour le monde :
    couples quand le village est plein ; panneau des royaumes (bouton couronne) ; chronique.
    En attendant la diplomatie, **paix armée** : les soldats d'un village ne frappent que les
    intrus sur leur territoire (les soldats posés sans village se battent partout).
-5. **Esclavage** : capture, chaînes, travail forcé, destins.
+5. ✅ **Esclavage** (fait, `systems/Slavery.js`) : un vaincu K.O. peut être enchaîné (goût par
+   peuple : orcs et gobelins surtout, plus les cruels) ; chasses aux esclaves annuelles des
+   villages esclavagistes vers un voisin d'un autre peuple (les chasseurs assomment plutôt que
+   de tuer) ; l'esclave change de camp (faction du maître, personne ne le frappe), porte
+   haillons, collier et fers (`slaveLook` des modèles + variante `chains`), marche moins vite
+   et fait le travail forcé (mine, bois, chantiers). Destins chaque année : soumission (il
+   rejoint le royaume, qui devient mixte), évasion (il rentre chez les siens, avec une
+   rancune envers son geôlier), révolte collective, libération par des soldats de son peuple
+   qui passent tout près ; un ancien esclave qui tue 3 de ses anciens maîtres devient
+   « Briseur de chaînes ». Reste pour l'étape 6 : chair à canon en première ligne,
+   libération des esclaves d'un village conquis.
 6. **Guerres et politique** : diplomatie, raids, sièges, duels, trahisons, scissions,
    rébellions, tableau de hiérarchie.
 7. **Mode gestion** (plus tard) : prendre le contrôle d'un royaume.
