@@ -49,7 +49,7 @@ export class UnitCard {
       ]),
       this.chips,
       el('div', { class: 'card-bar' }, [el('label', { text: 'Vie' }), el('div', { class: 'bar' }, [this.hp]), this.hpText]),
-      el('div', { class: 'card-bar' }, [el('label', { text: 'XP' }), el('div', { class: 'bar' }, [this.xp]), this.xpText]),
+      (this.xpRow = el('div', { class: 'card-bar' }, [el('label', { text: 'XP' }), el('div', { class: 'bar' }, [this.xp]), this.xpText])),
       el('div', { class: 'card-bar' }, [el('label', { text: 'Ren.' }), el('div', { class: 'bar' }, [this.rn]), this.rnText]),
       el('div', { class: 'card-info' }, [this.info, this.state]),
       this.bonds,
@@ -73,7 +73,8 @@ export class UnitCard {
     this.faction.style.background = this.game.factionColor(u.faction);
     this.name.textContent = u.name;
     this.epithet.textContent = u.epithet ? `« ${u.epithet} »` : '';
-    this.title.textContent = `${u.title} · Niv ${u.level} · ${u.age} ans`;
+    this.title.textContent = u.isCivilian ? `${u.title} · ${u.age} ans` : `${u.title} · Niv ${u.level} · ${u.age} ans`;
+    this.xpRow.classList.toggle('hidden', u.isCivilian);
     const fem = u.persona.sex === 'female';
     const chips = [
       el('span', { class: 'chip size', text: fem ? 'Femme' : 'Homme' }),

@@ -37,6 +37,10 @@ export class Population {
     const g = this.game;
     c.stock.food -= BIRTH_FOOD;
     const child = new Unit(mother.type, c.x + rand(-1, 1), c.y + rand(-1, 1), 1, { role: 'civilian', age: 0, parents: [mother, father] });
+    // un prénom que personne ne porte déjà au campement (ni ses parents)
+    const taken = new Set([...c.members].map((m) => m.name));
+    const names = child.persona.sex === 'female' && child.type.namesF ? child.type.namesF : child.type.names;
+    for (let i = 0; i < 12 && taken.has(child.name); i++) child.name = pick(names);
     const spot = g.world.nearestWalkable(child.x, child.y, 3);
     if (!spot) return;
     child.x = spot.x;
