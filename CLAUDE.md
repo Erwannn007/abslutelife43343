@@ -134,7 +134,8 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
 - **Travail** (`systems/Work.js`) : chercher, travailler, rapporter au campement ; nature qui
   repousse (souches → pousses → arbres, baies, blé en 3 stades).
 - **Campements** (`entities/Camp.js`) : feu de camp, tas de ressources, stock, population.
-- **Population** (`systems/Population.js`), chaque année (60 s de jeu) : naissances, âge
+- **Population** (`systems/Population.js`) : naissances au fil de l'année (couples,
+  `FERTILITY` par peuple), enrôlement (`ARMY_SHARE`) ; chaque année (60 s de jeu) : âge
   adulte (métier ou les armes), anciens, mort de vieillesse.
 - Apparence d'un individu = `u.gfx` (`soldierGfx` / `civGfx` dans `SpriteCache.js`).
 - Planche des villageois : `CIVS=west node tools/sheet.mjs villager out.png` (ou `east`, ou un
@@ -161,7 +162,12 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
 - **Guerres et politique** `systems/Diplomacy.js` : `hostile(a, o)` est la seule règle
   d'hostilité (IA, coups, projectiles) ; relations par paire de royaumes (`rel(a, b)`),
   campagnes (`u.raid` avec `kind: 'war'`), conquête, duels (`u.duel`), sécessions,
-  capitaines (`k.captains`). Chronique : événements `war`.
+  capitaines (`k.captains`), trahisons (`defect`, portes ouvertes), assassinats
+  (`assassinate`), esclaves au front (`u.front`). Chronique : événements `war`.
+- **Remparts** (`Kingdoms.planWalls`, `c.walls = { R, ring, hp, sealed }`) : objets
+  `wall_<peuple>_<u|v|c0..c3>`, `gate_…` / `gatec_…` (porte fermée pendant `c.siege`),
+  sprites dans `buildingArt.js` (`WALLS`). Siège : `AISystem.siege` + coup `siege` →
+  `Kingdoms.hitWall`. Planche : `node tools/walls.mjs out.png [zoom] [rayon]`.
 
 ## 4. L'interface
 

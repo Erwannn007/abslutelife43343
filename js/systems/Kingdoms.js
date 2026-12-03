@@ -189,7 +189,20 @@ export class Kingdoms {
       c.walls = { R, ring, hp: new Map(), sealed: false, done: false };
     }
     if (c.site) return;
-    // le prochain pan à élever (ou une brèche à refermer)
+    const t = this.nextSegment(c);
+    if (!t) return;
+    const kind = t.gate ? 'gate' : 'wall';
+    if (!c.canAfford(kind)) return;
+    c.pay(kind);
+    w.setObj(t.tx, t.ty, OBJ.site);
+    c.site = { kind, tx: t.tx, ty: t.ty, work: 0, need: BUILDINGS[kind].work, seg: t };
+    this.ensureBuilder(c);
+  }
+
+  // Le prochain pan à élever (ou une brèche à refermer), le plus près de `near` si donné.
+  nextSegment(c, near = null) {
+    const g = this.game, w = g.world;
+    let best = null, bd = Infinity;
     for (const t of c.walls.ring) {
       const i = w.idx(t.tx, t.ty), o = OBJECTS[w.objs[i]];
       if (o && o.wall) continue;
@@ -197,24 +210,33 @@ export class Kingdoms {
       if (o && (o.solid || o.building || o.fire)) continue; // un arbre, un rocher : il bouche déjà
       if (Math.abs(w.levels[i] - w.level(c.tx, c.ty)) > 1) continue;
       if (g.units.some((u) => Math.floor(u.x) === t.tx && Math.floor(u.y) === t.ty)) continue;
-      const kind = t.gate ? 'gate' : 'wall';
-      if (!c.canAfford(kind)) return;
-      c.pay(kind);
-      w.setObj(t.tx, t.ty, OBJ.site);
-      c.site = { kind, tx: t.tx, ty: t.ty, work: 0, need: BUILDINGS[kind].work, seg: t };
-      this.ensureBuilder(c);
-      return;
+      if (!near) return t;
+      const d = Math.abs(t.tx - near.tx) + Math.abs(t.ty - near.ty);
+      if (d < bd) { bd = d; best = t; }
     }
+    return best;
+  }
+
+  placeSegment(c, t) {
+    const w = this.game.world, p = c.type.id;
+    const key = t.gate ? `${c.siege ? 'gatec' : 'gate'}_${p}_${t.o}` : `wall_${p}_${t.o}`;
+    w.setObj(t.tx, t.ty, OBJ[key] ?? OBJ[key.replace(p, 'knight')]);
+    c.walls.hp.set(w.idx(t.tx, t.ty), WALL_HP[p] || 120);
+    const sx = (t.tx - t.ty) * 16, sy = (t.tx + t.ty + 1) * 8 - w.level(t.tx, t.ty) * 8;
+    this.game.effects.dust(sx, sy, 8);
   }
 
   wallDone(c, s) {
-    const g = this.game, w = g.world, t = s.seg, p = c.type.id;
-    const key = t.gate ? `${c.siege ? 'gatec' : 'gate'}_${p}_${t.o}` : `wall_${p}_${t.o}`;
-    w.setObj(s.tx, s.ty, OBJ[key] ?? OBJ[key.replace(p, 'knight')]);
-    c.walls.hp.set(w.idx(s.tx, s.ty), WALL_HP[p] || 120);
+    const g = this.game, w = g.world;
+    this.placeSegment(c, s.seg);
     c.site = null;
-    const sx = (s.tx - s.ty) * 16, sy = (s.tx + s.ty + 1) * 8 - w.level(s.tx, s.ty) * 8;
-    g.effects.dust(sx, sy, 8);
+    // l'équipe élève tout un tronçon : jusqu'à deux pans voisins de plus, si le stock suit
+    for (let k = 0; k < 2; k++) {
+      const t = this.nextSegment(c, s.seg);
+      if (!t || t.gate || Math.abs(t.tx - s.tx) + Math.abs(t.ty - s.ty) > 3 || !c.canAfford('wall')) break;
+      c.pay('wall');
+      this.placeSegment(c, t);
+    }
     if (!c.walls.done && c.walls.ring.every((r) => OBJECTS[w.obj(r.tx, r.ty)]?.wall || !w.walkable(r.tx + 0.5, r.ty + 0.5))) {
       c.walls.done = true;
       g.bus.emit('realm', { kind: 'walls', c, k: c.kingdom });

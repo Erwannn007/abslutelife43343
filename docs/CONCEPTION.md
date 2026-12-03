@@ -241,6 +241,22 @@ Et pour le monde :
    conquête d'un village sans défenseurs (esclaves du peuple vainqueur libérés, vaincus
    enchaînés par les esclavagistes), royaume sans village absorbé ; duels pour le trône ;
    sécession d'un village lointain ; capitaines ; tableau de hiérarchie et relations dans le
-   panneau des royaumes. Restent pour plus tard : trahisons et assassinats, esclaves en
-   première ligne, sièges avec remparts.
+   panneau des royaumes. Complété ensuite :
+   - **Démographie façon WorldBox** (`systems/Population.js`) : naissances toute l'année
+     (chaque couple, une demi-année de repos pour la mère, fécondité par peuple : gobelins
+     > orcs > humains > ours), tant qu'il reste de la place et de la nourriture ; adulte à
+     7 ans ; **enrôlement** : chaque village veut une part de ses adultes sous les armes
+     (`ARMY_SHARE` par peuple, plus si le souverain est belliqueux ou en temps de guerre) et
+     des villageois prennent les armes quand il en manque.
+   - **Remparts et sièges** : un village d'au moins 3 maisons et 8 habitants trace un rempart
+     carré (losange à l'écran) avec une porte par côté, bâti par tronçons (pierre crénelée,
+     mur de plâtre à tuiles, pieux gobelins, palissade orque à os, rondins des ours ; tours
+     d'angle). À l'approche d'une armée, les portes se ferment : les assaillants cognent le
+     pan le plus proche ou la porte jusqu'à la brèche ; derrière ses murs on encaisse moins.
+   - **Trahisons** : en pleine bataille, un lâche ou un prudent débordé passe à l'ennemi ; un
+     traître ouvre les portes d'un village assiégé ; **assassinats** : un capitaine ou un chef
+     cruel ou lâche poignarde le souverain et prend le trône (ses enfants le traqueront), ou
+     est exécuté.
+   - **Esclaves en première ligne** : orcs et gobelins poussent leurs esclaves devant
+     l'armée (on les frappe, eux) ; ceux qui croisent les soldats de leur peuple sont libérés.
 7. **Mode gestion** (plus tard) : prendre le contrôle d'un royaume.
