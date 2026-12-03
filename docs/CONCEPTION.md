@@ -207,7 +207,7 @@ Et pour le monde :
 
 ## 12. Feuille de route
 
-1. **Individus Nemesis** : sexe, mémoire, relations, renommée, surnoms, KO, épargner /
+1. ✅ **Individus Nemesis** (fait) : sexe, mémoire, relations, renommée, surnoms, KO, épargner /
    achever, retours avec cicatrices (sprites de cicatrices), chronique enrichie.
 2. **Monde et ressources** : arbres, rochers, filons, baies, eau ; temps qui passe.
 3. **Villageois et métiers** : sprites civils par peuple (hommes, femmes, enfants, anciens),
