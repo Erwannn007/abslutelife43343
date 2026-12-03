@@ -23,9 +23,10 @@ export class WorkSystem {
   constructor(game) {
     this.game = game;
     this.growing = new Map(); // case -> { at: temps de jeu où elle change }
+    this.unreachable = new Map(); // case -> temps de jeu jusqu'auquel on ne la vise plus
   }
 
-  clear() { this.growing.clear(); }
+  clear() { this.growing.clear(); this.unreachable.clear(); }
 
   // ---------------------------------------------------------------- nature
   grow(i, kind) {
@@ -95,7 +96,9 @@ export class WorkSystem {
     const g = this.game, now = g.time;
     const key = `${x.toFixed(2)},${y.toFixed(2)}`;
     if (u.pathGoal !== key || now - u.pathT > 4) {
-      u.path = (d0 > 1.2 && g.world.findPath(u.x, u.y, x, y, 1500)) || [];
+      const p = d0 > 1.2 ? g.world.findPath(u.x, u.y, x, y, 1500) : [];
+      u.noPath = !p && d0 > 2.5; // but inaccessible (rocher sur une île, arbre emmuré…)
+      u.path = p || [];
       u.pathGoal = key;
       u.pathT = now;
     }
@@ -205,7 +208,12 @@ export class WorkSystem {
       const atSite = T.site && (T.walk || 0) > 5 && Math.hypot(u.x - T.tx - 0.5, u.y - T.ty - 0.5) < 1.9;
       if (!atSite && !this.goTo(u, T.x, T.y, T.near || 0.25)) {
         T.walk = (T.walk || 0) + dt;
-        if (T.walk > 25) this.release(u); // chemin bloqué : il abandonne
+        // chemin introuvable ou trop long : il abandonne, et personne ne vise plus cette case un moment
+        if (u.noPath || T.walk > 25) {
+          if (T.idx != null) this.unreachable.set(T.idx, g.time + 90);
+          u.noPath = false;
+          this.release(u);
+        }
         return;
       }
       u.state = 'work';
@@ -271,6 +279,7 @@ export class WorkSystem {
           if (tx < 0 || ty < 0 || tx >= w.w || ty >= w.h) continue;
           const i = ty * w.w + tx;
           if (!ids.has(w.objs[i]) || w.reserved.has(i)) continue;
+          if (this.unreachable.has(i) && this.unreachable.get(i) > this.game.time) continue;
           if (pref && !pref.has(w.objs[i])) { if (!fallback) fallback = { i, tx, ty }; continue; }
           return { i, tx, ty };
         }

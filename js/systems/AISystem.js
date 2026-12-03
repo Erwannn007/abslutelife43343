@@ -256,11 +256,21 @@ export class AISystem {
       // un soldat qui a un campement patrouille autour
       const c = u.home, cx = c ? c.x : u.x, cy = c ? c.y : u.y, r = c ? 5 : 3;
       if (Math.random() < 0.4) { u.wx = null; u.wanderT = rand(1, 3); }
-      else { u.wx = cx + rand(-r, r); u.wy = cy + rand(-r, r); u.wanderT = rand(2, 4); }
+      else {
+        // un point où l'on peut se tenir (pas dans une maison ni dans un arbre)
+        u.wx = null;
+        for (let k = 0; k < 6 && u.wx == null; k++) {
+          const x = cx + rand(-r, r), y = cy + rand(-r, r);
+          if (this.game.world.walkable(x, y)) { u.wx = x; u.wy = y; }
+        }
+        u.wanderT = rand(2, 4);
+      }
     }
     if (u.wx != null) {
       const dx = u.wx - u.x, dy = u.wy - u.y, d = Math.hypot(dx, dy);
-      if (d < 0.1) { u.wx = null; u.vx = u.vy = 0; u.setState('idle'); return; }
+      // arrivé, ou bloqué contre un obstacle (il n'avance plus) : il s'arrête là
+      if (u.wxD == null || d < u.wxD - 0.1) { u.wxD = d; u.wxT = 0; } else u.wxT = (u.wxT || 0) + dt;
+      if (d < 0.3 || u.wxT > 1) { u.wx = null; u.wxD = null; u.vx = u.vy = 0; u.setState('idle'); return; }
       const sp = u.stats.speed * 0.4;
       u.vx = (dx / d) * sp;
       u.vy = (dy / d) * sp;
