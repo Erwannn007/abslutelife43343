@@ -122,12 +122,21 @@ export class WorkSystem {
   stayHome(u, dt, night = false) {
     const c = u.home;
     const d = Math.hypot(u.x - c.x, u.y - c.y);
-    if (d > (night ? 2.2 : 3.5)) { this.goTo(u, c.x + rand(-1.5, 1.5), c.y + rand(-1.5, 1.5), 0.8); return; }
+    // trop loin du feu : il revient (seuil plus large que la balade, sinon il oscille à la limite)
+    if (d > (night ? 3.2 : 4.2) && !u.backHome) u.backHome = { x: c.x + rand(-1.2, 1.2), y: c.y + rand(-1.2, 1.2) };
+    if (u.backHome) {
+      if (!this.goTo(u, u.backHome.x, u.backHome.y, 0.8)) return;
+      u.backHome = null;
+    }
     if (u.ageGroup === 'child' && !night && Math.random() < dt * 0.4) { u.state = 'idle'; u.setAnim('play', true); u.vx = u.vy = 0; return; }
     if (u.anim === 'play' && u.animTime < 2.5) return;
     // flâne doucement autour du feu
     u.wanderT = (u.wanderT || 0) - dt;
-    if (u.wanderT <= 0) { u.wx = c.x + rand(-2.5, 2.5); u.wy = c.y + rand(-2.5, 2.5); u.wanderT = rand(2, 5); }
+    if (u.wanderT <= 0) {
+      const r = night ? 1.8 : 2.6, a = rand(0, Math.PI * 2), k = rand(0.8, r);
+      u.wx = c.x + Math.cos(a) * k; u.wy = c.y + Math.sin(a) * k; u.wanderT = rand(2, 5);
+      if (!this.game.world.walkable(u.wx, u.wy)) u.wx = null;
+    }
     if (u.wx != null && !this.goTo(u, u.wx, u.wy, 0.3)) { u.vx *= 0.45; u.vy *= 0.45; return; }
     u.wx = null;
     u.vx = u.vy = 0;
