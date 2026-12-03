@@ -135,7 +135,8 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   repousse (souches → pousses → arbres, baies, blé en 3 stades).
 - **Campements** (`entities/Camp.js`) : feu de camp, tas de ressources, stock, population.
 - **Population** (`systems/Population.js`) : naissances au fil de l'année (couples,
-  `FERTILITY` par peuple), enrôlement (`ARMY_SHARE`) ; chaque année (60 s de jeu) : âge
+  `FERTILITY` par peuple), enrôlement (`ARMY_SHARE`), métiers selon les besoins (`jobs` :
+  nourriture, bois, pierre), voyageurs du sexe qui manque (`wanderer`) ; chaque année (60 s de jeu) : âge
   adulte (métier ou les armes), anciens, mort de vieillesse.
 - Apparence d'un individu = `u.gfx` (`soldierGfx` / `civGfx` dans `SpriteCache.js`).
 - Planche des villageois : `CIVS=west node tools/sheet.mjs villager out.png` (ou `east`, ou un
@@ -198,5 +199,8 @@ Toute nouvelle interface réutilise ces matières (`.wood`, `.parch`, `.slot`, `
 - **À la fin de chaque tâche : commit + push direct sur `main`**, sans demander.
 - Le service worker revalide toujours les fichiers (`cache: 'no-cache'`) : l'iPhone reçoit
   les mises à jour au prochain lancement.
+- **Mémoire des canvas sur iPhone** : elle est comptée serré. Tout cache de canvas est borné
+  et rend la mémoire de ce qu'il oublie (`width = height = 0`) ; le terrain ne laisse jamais
+  de trou (sinon le fond noir clignote).
 - Code et textes du jeu en français. Tout est pensé **modulable** : registres (types,
   modèles, coups, tuiles, outils) pour que le jeu grandisse sans tout réécrire.
