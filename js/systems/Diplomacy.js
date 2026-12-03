@@ -105,7 +105,7 @@ export class Diplomacy {
       if (r.state === 'peace') {
         const att = Math.random() < 0.5 ? a : b, def = att === a ? b : a;
         const aggr = 0.12 + (PEOPLE_AGGR[att.type.id] || 0) + (att.king ? AGGR[att.king.persona.temper] || 0 : 0);
-        const strong = this.power(att) >= Math.max(2, this.power(def) * 0.8);
+        const strong = this.power(att) >= Math.max(1, this.power(def) * 0.8);
         if (Y >= r.truce && r.opinion < -25 && strong && Math.random() < aggr) this.declare(att, def, r);
         else if (r.opinion > 35 && Math.random() < 0.25 + (this.commonEnemy(a, b) ? 0.3 : 0)) { r.state = 'alliance'; r.since = Y; this.emit('alliance', { a, b }); }
       } else if (r.state === 'war') {
