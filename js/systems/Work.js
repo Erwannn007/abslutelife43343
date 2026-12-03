@@ -122,7 +122,7 @@ export class WorkSystem {
     if (job === 'builder') {
       // un chantier ? on s'y met, à côté des poteaux ; sinon on rafistole le campement
       if (c.site) {
-        const s = c.site, spots = [[0.95, 0.2], [0.2, 0.95], [-0.95, 0.2], [0.2, -0.95], [0.8, 0.8], [-0.8, 0.8]];
+        const s = c.site, spots = [[0.95, 0.2], [0.2, 0.95], [-0.95, 0.2], [0.2, -0.95], [0.8, 0.8], [-0.8, 0.8], [0.8, -0.8], [1.3, 0], [0, 1.3], [-1.3, 0], [0, -1.3]];
         const ok = spots.map(([dx, dy]) => ({ x: s.tx + 0.5 + dx, y: s.ty + 0.5 + dy })).filter((p) => w.walkable(p.x, p.y));
         if (ok.length) { const p = pick(ok); return { kind: 'build', site: true, tx: s.tx, ty: s.ty, x: p.x, y: p.y, anim: 'hammer' }; }
       }

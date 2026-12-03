@@ -66,11 +66,22 @@ export class Kingdoms {
   // Quel chantier lancer ? La grande salle dès que le campement compte 5 âmes, sinon une
   // maison quand on commence à être à l'étroit.
   plan(c) {
-    if (c.site) { this.ensureBuilder(c); return; }
-    const pop = c.population;
+    if (c.site) {
+      // chantier bloqué (personne n'arrive à y travailler) : abandonné et remboursé
+      c.site.age = (c.site.age || 0) + PLAN_EVERY;
+      if (c.site.age > 90 && c.site.work === 0) {
+        for (const [r, n] of Object.entries(BUILDINGS[c.site.kind].cost)) c.stock[r] += n;
+        this.game.world.setObj(c.site.tx, c.site.ty, 0);
+        c.site = null;
+      } else this.ensureBuilder(c);
+      return;
+    }
+    const pop = c.population, houses = c.count('house');
+    // on garde de quoi bâtir la grande salle avant de multiplier les maisons
+    const saving = !c.isVillage && pop >= 4 && c.stock.wood < BUILDINGS.hall.cost.wood + BUILDINGS.house.cost.wood;
     let kind = null;
-    if (!c.isVillage && pop >= 5 && c.canAfford('hall')) kind = 'hall';
-    else if (pop >= c.cap - 3 && c.count('house') < MAX_HOUSES && c.canAfford('house') && (c.isVillage || c.stock.wood >= BUILDINGS.hall.cost.wood + 4 || pop < 5 || c.count('house') < 2)) kind = 'house';
+    if (!c.isVillage && pop >= 4 && c.canAfford('hall')) kind = 'hall';
+    else if (houses < MAX_HOUSES && c.canAfford('house') && !saving && (houses < Math.ceil(pop / 3) + 1 || pop >= c.cap - 4)) kind = 'house';
     if (!kind) return;
     const spot = this.findSpot(c, kind);
     if (!spot) return;
@@ -94,7 +105,9 @@ export class Kingdoms {
         if (t.liquid || w.objs[i] || w.reserved.has(i) || Math.abs(w.levels[i] - lv) > 1) continue;
         const own = w.owner[i];
         if (own && own !== c.id && this.byId.get(own)?.kingdom !== c.kingdom) continue;
-        let ok = true;
+        let ok = true, stand = 0;
+        for (const [nx, ny] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (w.walkable(tx + nx + 0.5, ty + ny + 0.5)) stand++;
+        if (stand < 2) continue;
         for (let ny = -1; ny <= 1 && ok; ny++) for (let nx = -1; nx <= 1; nx++) {
           const j = w.idx(tx + nx, ty + ny), o = OBJECTS[w.objs[j]];
           if (o && (o.building || o.fire) && (nx || ny)) { ok = false; break; }
