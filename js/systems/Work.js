@@ -124,7 +124,10 @@ export class WorkSystem {
       if (c.site) {
         const s = c.site, spots = [[0.95, 0.2], [0.2, 0.95], [-0.95, 0.2], [0.2, -0.95], [0.8, 0.8], [-0.8, 0.8], [0.8, -0.8], [1.3, 0], [0, 1.3], [-1.3, 0], [0, -1.3]];
         const ok = spots.map(([dx, dy]) => ({ x: s.tx + 0.5 + dx, y: s.ty + 0.5 + dy })).filter((p) => w.walkable(p.x, p.y));
-        if (ok.length) { const p = pick(ok); return { kind: 'build', site: true, tx: s.tx, ty: s.ty, x: p.x, y: p.y, anim: 'hammer' }; }
+        // le côté le plus proche (passer derrière le chantier le bloquerait contre ses poteaux)
+        ok.sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y));
+        const p = ok[Math.random() < 0.7 ? 0 : Math.min(1, ok.length - 1)];
+        if (p) return { kind: 'build', site: true, tx: s.tx, ty: s.ty, x: p.x, y: p.y, anim: 'hammer', near: 0.55 };
       }
       return { kind: 'build', x: c.x + rand(-1.6, 1.6), y: c.y + rand(-1.6, 1.6), anim: 'hammer' };
     }
@@ -170,7 +173,9 @@ export class WorkSystem {
   doTask(u, dt) {
     const T = u.task, g = this.game, w = g.world;
     if (u.state !== 'work') {
-      if (!this.goTo(u, T.x, T.y, 0.25)) {
+      // au chantier, coincé contre un poteau mais à portée de marteau : ça suffit
+      const atSite = T.site && (T.walk || 0) > 5 && Math.hypot(u.x - T.tx - 0.5, u.y - T.ty - 0.5) < 1.9;
+      if (!atSite && !this.goTo(u, T.x, T.y, T.near || 0.25)) {
         T.walk = (T.walk || 0) + dt;
         if (T.walk > 25) this.release(u); // chemin bloqué : il abandonne
         return;
