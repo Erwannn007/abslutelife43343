@@ -159,6 +159,28 @@ export function weapon(parts, h, d, W, group = 12) {
       parts.push({ a: at(-6), b: at(len), r1: 0.45, ramp: C.WOOD, group });
       parts.push({ a: at(len + 0.9), r1: 1.2, ramp: W.orb || C.BONE, group });
       break;
+    // ---- outils des métiers
+    case 'pickaxe':
+      parts.push({ a: at(-1.5), b: at(len), r1: 0.42, ramp: C.WOOD, group });
+      parts.push({ a: side(at(len), -2.6), b: side(at(len), 2.6), r1: 0.55, r2: 0.25, ramp: B, group, tex: (p) => (p.t < 0.15 || p.t > 0.85 ? 3 : p.shade) });
+      break;
+    case 'hoe':
+      parts.push({ a: at(-2), b: at(len), r1: 0.4, ramp: C.WOOD, group });
+      parts.push({ a: at(len), b: add(side(at(len), 0.3), [0, 0, -1.6]), r1: 0.7, r2: 0.5, ramp: B, group });
+      break;
+    case 'hammer':
+      parts.push({ a: at(-0.8), b: at(len), r1: 0.4, ramp: C.WOOD, group });
+      parts.push({ a: side(at(len), -1), b: side(at(len), 1), r1: 0.85, ramp: B, group });
+      break;
+    case 'rod': {
+      parts.push({ a: at(-1), b: at(len), r1: 0.3, r2: 0.15, ramp: C.WOOD, group });
+      const tip = at(len);
+      parts.push({ a: tip, b: add(tip, [0, 1.2, -len * 0.9]), r1: 0.08, ramp: C.CREAM, group }); // ligne
+      break;
+    }
+    case 'cane':
+      parts.push({ a: h, b: add(h, [0.4, 0.8, -h[2] + 0.4]), r1: 0.45, ramp: C.WOOD, group });
+      break;
   }
 }
 
@@ -184,6 +206,77 @@ export const BEAST_ANIMS = {
   ...HUMAN_ANIMS,
   leap: { frames: 6, fps: 10, once: true },
   throw: { frames: 6, fps: 11, once: true },
+};
+
+// ---------------------------------------------------------------- travail (métiers)
+// Animations de travail, communes à tous les peuples (en boucle).
+export const WORK_ANIMS = {
+  chop: { frames: 6, fps: 8 },    // bûcheron : grand coup de hache en diagonale
+  mine: { frames: 6, fps: 8 },    // mineur : pioche levée puis abattue
+  gather: { frames: 4, fps: 6 },  // cueilleur : accroupi, il cueille à deux mains
+  hoe: { frames: 6, fps: 7 },     // paysan : houe qui retourne la terre
+  hammer: { frames: 4, fps: 10 }, // bâtisseur : petits coups de marteau
+  fish: { frames: 4, fps: 3 },    // pêcheur : canne tendue qui bouge un peu
+  carry: { frames: 6, fps: 8 },   // marche chargé, la charge à deux mains
+  play: { frames: 6, fps: 9 },    // enfant qui sautille
+};
+
+// Pose de travail selon la morphologie du modèle.
+// R = { x: écart des mains, sh: hauteur des épaules, hip: hauteur des hanches, reach: portée avant }
+// Renvoie les paramètres à fusionner dans la pose du modèle (mains, outil, buste, pieds).
+export function workPose(anim, t, R, base) {
+  const ph = t * TAU, s = Math.sin(ph), c = Math.cos(ph);
+  const both = (hR, d, extra = {}) => {
+    const dl = Math.hypot(...d), dir = d.map((v) => v / dl);
+    return { hR, hL: add(hR, dir.map((v) => v * -2.2)), wd: d, free: 1, ...extra };
+  };
+  const k = (keys) => keyed(base, keys, t);
+  switch (anim) {
+    case 'chop':
+      return k([
+        { t: 0, p: both([R.x * 0.9, 0, R.sh + 3], [0.4, -0.5, 0.77], { twist: -0.45, lean: 0 }) },
+        { t: 0.45, p: both([R.x * 0.1, R.reach, R.sh - 2], [-0.7, 0.7, 0.1], { twist: 0.4, lean: 1.4 }) },
+        { t: 0.65, p: both([R.x * 0.1, R.reach, R.sh - 2.5], [-0.7, 0.7, 0], { twist: 0.4, lean: 1.4 }) },
+        { t: 1, p: both([R.x * 0.9, 0, R.sh + 3], [0.4, -0.5, 0.77], { twist: -0.45, lean: 0 }) },
+      ]);
+    case 'mine':
+      return k([
+        { t: 0, p: both([R.x * 0.4, 0.5, R.sh + 6], [0, -0.5, 0.86], { lean: -0.5 }) },
+        { t: 0.45, p: both([R.x * 0.3, R.reach, R.hip], [0, 0.6, -0.8], { lean: 2, bob: -1 }) },
+        { t: 0.65, p: both([R.x * 0.3, R.reach, R.hip - 0.5], [0, 0.6, -0.8], { lean: 2, bob: -1 }) },
+        { t: 1, p: both([R.x * 0.4, 0.5, R.sh + 6], [0, -0.5, 0.86], { lean: -0.5 }) },
+      ]);
+    case 'hoe':
+      return k([
+        { t: 0, p: both([R.x * 0.5, 1, R.sh + 2], [0, 0.2, 0.98], { lean: 0.2 }) },
+        { t: 0.5, p: both([R.x * 0.4, R.reach, R.hip * 0.8], [0, 0.9, -0.4], { lean: 1.8, bob: -0.8 }) },
+        { t: 1, p: both([R.x * 0.5, 1, R.sh + 2], [0, 0.2, 0.98], { lean: 0.2 }) },
+      ]);
+    case 'gather':
+      return { lean: 2.4, bob: -2.2, free: 1, hR: [R.x * 0.5, R.reach * 0.8, R.hip * 0.55 + s * 1.2], hL: [-R.x * 0.5, R.reach * 0.8, R.hip * 0.55 - s * 1.2], wd: [0.3, 0.3, 0.9] };
+    case 'hammer':
+      return { lean: 1.2, bob: -0.6, free: 1, hR: [R.x * 0.8, R.reach * 0.7, R.sh - 2 + Math.max(0, s) * 4], hL: [-R.x * 0.4, R.reach * 0.7, R.hip + 1], wd: [0, 0.5 - s * 0.4, -0.3 + s * 0.9] };
+    case 'fish':
+      return both([R.x * 0.5, R.reach * 0.7, R.sh - 1.5 + s * 0.3], [0.1, 0.8, 0.55 + s * 0.05], { lean: 0.4 });
+    case 'carry':
+      return {
+        free: 1, lean: -0.3, bob: (1 - Math.abs(s)) * 0.6 - 0.3,
+        hR: [R.x * 0.55, R.reach * 0.55, R.sh - 1], hL: [-R.x * 0.55, R.reach * 0.55, R.sh - 1],
+        fL: [-R.x * 0.45, s * 2.6, Math.max(0, c) * 1.2], fR: [R.x * 0.45, -s * 2.6, Math.max(0, -c) * 1.2],
+      };
+    case 'play':
+      return { free: 1, lift: Math.abs(s) * 2.5, hR: [R.x, 0.5, R.sh + 3 + s], hL: [-R.x, 0.5, R.sh + 3 - s], lean: 0 };
+  }
+  return null;
+}
+
+const LOAD_ART = {
+  wood: (a) => [{ a: add(a, [-2.2, 0, 1]), b: add(a, [2.2, 0, 1.2]), r1: 0.9, ramp: C.WOOD, tex: (p) => (p.t < 0.06 || p.t > 0.94 ? 3 : p.shade) },
+    { a: add(a, [-2, 0.4, 2.4]), b: add(a, [2.1, 0.3, 2.5]), r1: 0.85, ramp: C.WOOD }],
+  stone: (a) => [{ a: add(a, [0, 0, 1.4]), r1: 1.6, ramp: ramp('#34373f', '#5a5f6b', '#838894', '#b1b6bf') }],
+  iron: (a) => [{ a: add(a, [0, 0, 1.3]), r1: 1.4, ramp: ramp('#2e1a10', '#6e3a1e', '#a55a2e', '#d88a5a') }],
+  gold: (a) => [{ a: add(a, [0, 0, 1.3]), r1: 1.3, ramp: C.GOLD }],
+  food: (a) => [{ a: add(a, [0, 0, 1.2]), r1: 1.6, ramp: C.STRAW, tex: (p) => (p.nz > 0.6 && hash(p.x, p.y, 5) < 0.5 ? [200, 30, 50] : p.shade) }],
 };
 
 // ---------------------------------------------------------------- variantes d'individu
@@ -245,4 +338,12 @@ export function applyVariant(parts, P, hair) {
     }
   }
   if (head) for (const s of V.scars || []) SCARS[s] && SCARS[s](parts, head);
+  // charge portée à deux mains (bois, pierre, minerai, nourriture)
+  if (V.load && LOAD_ART[V.load]) {
+    const hands = parts.filter((p) => (p.group === 6 || p.group === 7) && !p.b);
+    if (hands.length >= 2) {
+      const a = hands[0].a, b = hands[hands.length - 1].a, mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+      for (const part of LOAD_ART[V.load](mid)) parts.push({ ...part, group: 20 });
+    }
+  }
 }

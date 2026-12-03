@@ -1,8 +1,8 @@
 // Homme-ours : énorme, fourrure, bosse d'épaules, gros ventre clair, museau, oreilles
 // rondes, griffes. Il se bat à mains nues : coups de patte, morsure, rugissement qui
 // terrifie, frappe au sol, galop à quatre pattes.
-import { rotZ, add, ik, hash } from '../raster.js';
-import { C, TAU, up1, front, heightOn, keyed, applyBlood, applyFall, liftAll, BEAST_ANIMS, applyVariant } from './common.js';
+import { rotZ, add, ik, hash, ramp } from '../raster.js';
+import { C, TAU, up1, front, heightOn, keyed, applyBlood, applyFall, liftAll, BEAST_ANIMS, applyVariant, weapon, workPose, WORK_ANIMS } from './common.js';
 
 // Apparence par niveau (1 → 8).
 export const LOOKS = [
@@ -20,7 +20,7 @@ export const LOOKS = [
 function basePose() {
   return {
     fL: [-2.6, 0.4, 0], fR: [2.6, -0.4, 0], hL: [-5.4, 2.4, 11], hR: [5.4, 2.8, 11.5],
-    bob: 0, lean: 1, twist: 0, pitch: 0, jaw: 0, headUp: 0, handsAbs: 0, fall: 0, blood: 0, lift: 0,
+    bob: 0, lean: 1, twist: 0, pitch: 0, jaw: 0, headUp: 0, handsAbs: 0, fall: 0, blood: 0, lift: 0, wd: [0.35, 0.4, 0.85],
   };
 }
 
@@ -31,10 +31,14 @@ const LW = { hL: [-6.5, -1, 21], lean: -0.4, twist: 0.4, jaw: 0.4 };
 const LS = { hL: [1.5, 7, 9], lean: 2.6, twist: -0.5, jaw: 0.8, ...STEP };
 const ROAR = { headUp: 1.2, jaw: 1, lean: -1.4, bob: 1, hL: [-7, 1, 22], hR: [7, 1, 22.5] };
 
+const WORK_R = { x: 5.4, sh: 18, hip: 9, reach: 7 };
+
 function pose(anim, t) {
   const p = basePose();
   const ph = t * TAU, s = Math.sin(ph), c = Math.cos(ph);
   const g = basePose();
+  const w = WORK_ANIMS[anim] && workPose(anim, t, WORK_R, basePose);
+  if (w) return Object.assign(p, w);
   switch (anim) {
     case 'idle': // respiration, tête qui se balance
       p.bob = s * 0.5; p.twist = s * 0.08; p.hL[2] += s * 0.4; p.hR[2] += s * 0.4; p.jaw = Math.max(0, Math.sin(ph * 2)) * 0.15;
@@ -147,6 +151,7 @@ function parts(P, L) {
     parts.push({ a: sh, b: el, r1: 2.5, r2: 2.3, ramp: F, group: g, tex: furTex });
     parts.push({ a: el, b: h, r1: 2.3, r2: 2.1, ramp: F, group: g, tex: A ? (p) => (p.t > 0.5 ? A[Math.max(1, p.shade)] : furTex(p)) : furTex });
     parts.push({ a: h, r1: 2.1, ramp: F, group: g });
+    if (side > 0 && L.weapon) weapon(parts, h, P.wd, L.weapon);
     const fwd = P.handsAbs ? [0, 1, -0.2] : [0, 0.9, 0.3];
     for (let i = -1; i <= 1; i++) {
       const base = add(h, [i * 0.9, fwd[1] * 1.6, fwd[2] * 1.6]);
@@ -192,4 +197,23 @@ function parts(P, L) {
   return parts;
 }
 
-export const bear = { anims: BEAST_ANIMS, looks: LOOKS, headHeight: 36, pose, parts };
+
+// ---- villageois hommes-ours : fourrure, harnais de travail, collier, outil du métier
+const BEAR_FURS = [C.FUR, C.FUR_DARK, C.FUR_GRIZZLY];
+const BEAR_TOOLS = {
+  lumberjack: { kind: 'axe', len: 7, blade: C.IRON }, miner: { kind: 'pickaxe', len: 7, blade: C.IRON },
+  farmer: { kind: 'hoe', len: 8, blade: C.IRON }, builder: { kind: 'hammer', len: 4.5, blade: C.IRON }, fisher: { kind: 'rod', len: 12 },
+};
+export function civLook({ age, job, seed }) {
+  const r = (k) => hash(seed, k, 41);
+  return {
+    scale: age === 'child' ? 0.58 : age === 'elder' ? 0.9 : 0.95,
+    fur: age === 'elder' ? ramp('#4a4038', '#6e625a', '#948a80', '#bab0a6') : BEAR_FURS[(r(1) * 3) | 0],
+    claws: C.BONE,
+    harness: age === 'adult' && job !== 'gatherer',
+    necklace: job === 'gatherer' || r(2) < 0.3,
+    weapon: age === 'adult' ? BEAR_TOOLS[job] || null : null,
+  };
+}
+
+export const bear = { anims: { ...BEAST_ANIMS, ...WORK_ANIMS }, civLook, looks: LOOKS, headHeight: 36, pose, parts };

@@ -17,6 +17,16 @@ export class Chronicle {
       this.add('skull', [this.who(killer), executed ? ' a achevé ' : ' a abattu ', this.who(victim)]);
     });
     game.bus.on('levelup', (u) => this.add('up', [this.who(u), ` devient ${u.title}`]));
+    game.bus.on('life', (e) => {
+      const u = e.u, f = u.persona.sex === 'female';
+      switch (e.kind) {
+        case 'birth': this.add('baby', ['Naissance de ', this.who(u), `, ${f ? 'fille' : 'fils'} de `, this.who(e.mother), ' et ', this.who(e.father)]); break;
+        case 'arms': this.add('sword', [this.who(u), ` prend les armes à ${u.age} ans`]); break;
+        case 'adult': this.add('up', [this.who(u), ` devient ${u.title.toLowerCase()}`]); break;
+        case 'oldage': this.add('skull', [this.who(u), ` s'est éteint${f ? 'e' : ''} de vieillesse à ${u.age} ans`]); break;
+        case 'camp': this.add('home', [this.who(u), ' fonde un campement']); break;
+      }
+    });
     game.bus.on('legend', (e) => {
       switch (e.kind) {
         case 'spare': this.add('star', [this.who(e.a), ' a épargné ', this.who(e.t)]); break;

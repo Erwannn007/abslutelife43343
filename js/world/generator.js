@@ -56,7 +56,7 @@ const PASSES = [
         } else if (t === T.sand.id) {
           if (r < 0.04) o = OBJ.pebble;
         }
-        world.objs[i] = o;
+        if (o) world.setObj(x, y, o);
       }
     }
   },

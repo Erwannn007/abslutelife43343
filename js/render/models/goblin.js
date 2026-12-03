@@ -1,7 +1,7 @@
 // Gobelin : petit, bossu, grosse tête, longues oreilles et nez crochu, yeux jaunes,
 // bras longs. Vif et sournois : coups de dague, bonds, bombes, maléfices.
 import { rotZ, add, ik, hash } from '../raster.js';
-import { C, TAU, up1, front, heightOn, keyed, applyBlood, applyFall, liftAll, weapon, BEAST_ANIMS, applyVariant } from './common.js';
+import { C, TAU, up1, front, heightOn, keyed, applyBlood, applyFall, liftAll, weapon, BEAST_ANIMS, applyVariant, workPose, WORK_ANIMS } from './common.js';
 
 // Apparence par niveau (1 → 8).
 export const LOOKS = [
@@ -44,10 +44,14 @@ const STEP = { fL: [-1.5, 2.4, 0], fR: [1.5, -1.6, 0] };
 const STAB_R = { hR: [1.8, 6.5, 9], wd: [0, 1, 0.1], lean: 3.2, twist: 0.35, ...STEP };
 const BACK_R = { hR: [3, -1.5, 10], wd: [0.2, 0.6, 0.75], lean: 1, twist: -0.3 };
 
+const WORK_R = { x: 3.4, sh: 11.6, hip: 7.2, reach: 4.5 };
+
 function pose(anim, t) {
   const p = basePose();
   const ph = t * TAU, s = Math.sin(ph), c = Math.cos(ph);
   const g = basePose();
+  const w = WORK_ANIMS[anim] && workPose(anim, t, WORK_R, basePose);
+  if (w) return Object.assign(p, w);
   switch (anim) {
     case 'idle':
       p.bob = s * 0.3; p.ear = Math.sin(ph * 2) > 0.7 ? 1 : 0;
@@ -208,4 +212,23 @@ function parts(P, L) {
   return parts;
 }
 
-export const goblin = { anims: BEAST_ANIMS, looks: LOOKS, headHeight: 24, pose, parts };
+
+// ---- villageois gobelins : pagne, gilet, capuche, outil du métier
+const GOB_CLOTH = [C.LEATHER, C.RUST, C.BROWN || C.LEATHER];
+const GOB_TOOLS = {
+  lumberjack: { kind: 'axe', len: 4.5, blade: C.IRON }, miner: { kind: 'pickaxe', len: 4.5, blade: C.IRON },
+  farmer: { kind: 'hoe', len: 5, blade: C.IRON }, builder: { kind: 'hammer', len: 3, blade: C.IRON }, fisher: { kind: 'rod', len: 8 },
+};
+export function civLook({ sex, age, job, seed }) {
+  const r = (k) => hash(seed, k, 31);
+  return {
+    scale: age === 'child' ? 0.56 : age === 'elder' ? 0.74 : 0.78,
+    skin: age === 'elder' ? C.GOBLIN_PALE : C.GOBLIN,
+    cloth: GOB_CLOTH[(r(1) * 3) | 0],
+    vest: age === 'adult' && r(2) < 0.5 ? C.LEATHER : null,
+    hood: job === 'gatherer' || (sex === 'female' && r(3) < 0.4) ? C.RUST : null,
+    weapon: age === 'adult' ? GOB_TOOLS[job] || null : age === 'elder' ? { kind: 'cane' } : null,
+  };
+}
+
+export const goblin = { anims: { ...BEAST_ANIMS, ...WORK_ANIMS }, civLook, looks: LOOKS, headHeight: 24, pose, parts };

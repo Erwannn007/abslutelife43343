@@ -82,6 +82,18 @@ export class Renderer {
       ctx.globalCompositeOperation = 'source-over';
     }
     if (sky.night > 0.05) {
+      // lueur des feux de camp
+      ctx.globalCompositeOperation = 'lighter';
+      for (const c of game.camps) {
+        const w = this.world, sx = ((c.tx - c.ty) * 16 - left) * z, sy = ((c.tx + c.ty + 1) * 8 - w.level(c.tx, c.ty) * 8 - 8 - top) * z;
+        const r = (34 + Math.sin(t * 9) * 2) * z;
+        const grd = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
+        grd.addColorStop(0, `rgba(255,170,70,${0.55 * sky.night})`);
+        grd.addColorStop(1, 'rgba(255,120,40,0)');
+        ctx.fillStyle = grd;
+        ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
+      }
+      ctx.globalCompositeOperation = 'source-over';
       // lucioles au-dessus de l'herbe et des forêts (positions fixes dans le monde, qui dérivent)
       const w = this.world, W = this.canvas.width, H = this.canvas.height;
       ctx.globalCompositeOperation = 'lighter';
@@ -157,7 +169,8 @@ export class Renderer {
     const o = OBJECTS[this.world.obj(tx, ty)], frames = this.objArt[o.art][(hash(tx, ty, 77) * OBJ_VARIANTS) | 0];
     const sx = (tx - ty) * 16, sy = (tx + ty + 1) * 8 - this.world.level(tx, ty) * 8;
     let f = 0;
-    if (frames.length > 1) {
+    if (o.fire) f = Math.floor(t * 9) % frames.length; // flammes
+    else if (frames.length > 1) {
       this.wind.sample(sx, sy, t, hash(tx, ty, 78) * 6.28);
       f = Math.max(0, Math.min(SWAY - 1, Math.round(this.wind.sway * 0.8 + 1)));
     }
@@ -166,7 +179,7 @@ export class Renderer {
   }
 
   drawUnit(b, game, u) {
-    const spr = game.sprites.get(u.type, u.level, u.anim, u.dir, u.frame, u.flash > 0, u.persona.size, u.variant);
+    const spr = game.sprites.get(u.gfx, u.anim, u.dir, u.frame, u.flash > 0, u.variant);
     let alpha = 1;
     if (!u.alive) {
       const left = CONFIG.UNITS.corpseTime - u.deadTime;

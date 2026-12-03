@@ -24,7 +24,8 @@ export class AISystem {
       if (!this.isEnemy(u, o)) continue;
       const d = Math.hypot(o.x - u.x, o.y - u.y);
       // sanguinaire : préfère une proie blessée proche à un ennemi en pleine forme
-      const score = T.targetWeak && d < 7 ? d * 0.4 + (o.hp / o.maxHp) * 6 : d;
+      let score = T.targetWeak && d < 7 ? d * 0.4 + (o.hp / o.maxHp) * 6 : d;
+      if (o.isCivilian) score += T.targetWeak ? 1 : 4; // les soldats visent d'abord les soldats
       if (score < bestScore) { bestScore = score; best = o; }
     }
     return best;
@@ -88,6 +89,24 @@ export class AISystem {
       if (u.state === 'attack' || u.state === 'hurt' || u.state === 'cheer') { u.vx = u.vy = 0; continue; }
       // relevé après un K.O. : il fuit en boitant vers le bord du monde (et reviendra)
       if (u.escaping) { this.escape(u); continue; }
+      // ---- villageois : fuir le danger, sinon travailler
+      if (u.isCivilian) {
+        if (u.feared > 0 && u.fearFrom && u.fearFrom.alive) {
+          const dx = u.x - u.fearFrom.x, dy = u.y - u.fearFrom.y, d = Math.hypot(dx, dy) || 1;
+          u.vx = (dx / d) * u.stats.speed * 1.1;
+          u.vy = (dy / d) * u.stats.speed * 1.1;
+          u.face(dx, dy);
+          u.setState('walk');
+          continue;
+        }
+        if (u.feared <= 0 && u.retarget <= 0) {
+          u.retarget = rand(0.3, 0.6);
+          const e = this.findEnemy(u);
+          if (e && Math.hypot(e.x - u.x, e.y - u.y) < 5) { u.feared = 1.5; u.fearFrom = e; this.game.work.release(u); continue; }
+        }
+        this.game.work.think(u, dt);
+        continue;
+      }
       // un vaincu à ses pieds : l'achever ou l'épargner
       if (u.pendingKO) {
         const v = u.pendingKO;
@@ -229,8 +248,10 @@ export class AISystem {
   wander(u, dt) {
     u.wanderT -= dt;
     if (u.wanderT <= 0) {
+      // un soldat qui a un campement patrouille autour
+      const c = u.home, cx = c ? c.x : u.x, cy = c ? c.y : u.y, r = c ? 5 : 3;
       if (Math.random() < 0.4) { u.wx = null; u.wanderT = rand(1, 3); }
-      else { u.wx = u.x + rand(-3, 3); u.wy = u.y + rand(-3, 3); u.wanderT = rand(2, 4); }
+      else { u.wx = cx + rand(-r, r); u.wy = cy + rand(-r, r); u.wanderT = rand(2, 4); }
     }
     if (u.wx != null) {
       const dx = u.wx - u.x, dy = u.wy - u.y, d = Math.hypot(dx, dy);

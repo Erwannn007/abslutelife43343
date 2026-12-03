@@ -1,7 +1,7 @@
 // Orc : massif et voûté, épaules énormes, mâchoire prognathe à défenses, petite tête
 // enfoncée. Brutal : coups écrasants, cris de guerre, piétinement, haches lancées.
-import { rotZ, add, ik } from '../raster.js';
-import { C, TAU, up1, front, heightOn, keyed, applyBlood, applyFall, liftAll, weapon, BEAST_ANIMS, applyVariant } from './common.js';
+import { rotZ, add, ik, hash } from '../raster.js';
+import { C, TAU, up1, front, heightOn, keyed, applyBlood, applyFall, liftAll, weapon, BEAST_ANIMS, applyVariant, workPose, WORK_ANIMS } from './common.js';
 
 // Apparence par niveau (1 → 8).
 export const LOOKS = [
@@ -47,10 +47,14 @@ const STEP = { fL: [-2.4, 3, 0], fR: [2.4, -2.2, 0] };
 const WINDUP = { hR: [2.5, -1.5, 24], wd: [0, -0.5, 0.86], lean: -0.6, twist: -0.25, fR: [2.4, -1.6, 0], jaw: 0.5 };
 const SMASH = { hR: [1.8, 7.5, 8], wd: [0, 0.75, -0.65], lean: 3, twist: 0.3, bob: -1, jaw: 1, ...STEP };
 
+const WORK_R = { x: 4.8, sh: 17, hip: 10, reach: 6.5 };
+
 function pose(anim, t) {
   const p = basePose();
   const ph = t * TAU, s = Math.sin(ph), c = Math.cos(ph);
   const g = basePose();
+  const w = WORK_ANIMS[anim] && workPose(anim, t, WORK_R, basePose);
+  if (w) return Object.assign(p, w);
   switch (anim) {
     case 'idle': // respiration lourde
       p.bob = s * 0.4; p.hL[2] += s * 0.3; p.hR[2] += s * 0.3; p.wd = [-0.5 + s * 0.04, 0.3, 0.82];
@@ -220,4 +224,23 @@ function parts(P, L) {
   return parts;
 }
 
-export const orc = { anims: BEAST_ANIMS, looks: LOOKS, headHeight: 31, pose, parts };
+
+// ---- villageois orcs : torse nu ou gilet de cuir, chignon, outil du métier
+const ORC_TOOLS = {
+  lumberjack: { kind: 'axe', len: 7, blade: C.IRON }, miner: { kind: 'pickaxe', len: 7, blade: C.IRON },
+  farmer: { kind: 'hoe', len: 8, blade: C.IRON }, builder: { kind: 'hammer', len: 4.5, blade: C.IRON }, fisher: { kind: 'rod', len: 12 },
+};
+export function civLook({ sex, age, job, seed }) {
+  const r = (k) => hash(seed, k, 37);
+  return {
+    scale: age === 'child' ? 0.7 : age === 'elder' ? 1.02 : 1.08,
+    skin: age === 'elder' ? C.ORC_ASH : C.ORC,
+    cloth: r(1) < 0.5 ? C.LEATHER : C.RUST,
+    bracers: age === 'adult' && r(2) < 0.4 ? C.LEATHER : null,
+    topknot: sex === 'male' && age !== 'child',
+    twoHand: ['lumberjack', 'miner', 'farmer', 'fisher'].includes(job),
+    weapon: age === 'adult' ? ORC_TOOLS[job] || null : age === 'elder' ? { kind: 'cane' } : null,
+  };
+}
+
+export const orc = { anims: { ...BEAST_ANIMS, ...WORK_ANIMS }, civLook, looks: LOOKS, headHeight: 31, pose, parts };

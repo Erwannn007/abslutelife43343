@@ -7,19 +7,35 @@ import { SIZES } from '../../entities/personality.js';
 // Cadre de cuisson d'un humain (large pour les colosses de haut niveau ; rogné ensuite).
 export const SPRITE = { W: 112, H: 112, AX: 56, AY: 90 };
 export const HEAD_HEIGHT = 30;
-const MAX_CACHED = 6000; // au-delà, les images les plus anciennes sont oubliées (recuites si besoin)
+const MAX_CACHED = 7000; // au-delà, les images les plus anciennes sont oubliées (recuites si besoin)
 
-// Échelle d'affichage d'un soldat (équipement du niveau x taille).
-export function scaleOf(type, level, size = 'normal') {
-  return MODELS[type.model].looks[level - 1].scale * SIZES[size].scale;
+// ---- « apparence » d'un individu : quel modèle, quel équipement, quelle échelle.
+// gfx = { model, look, key, scale }
+
+export function soldierGfx(type, level, size = 'normal') {
+  const look = MODELS[type.model].looks[level - 1];
+  return { model: type.model, look, key: `${type.id}|L${level}|${size}`, scale: look.scale * SIZES[size].scale };
+}
+
+const CIV_LOOKS = new Map();
+// who = { sex, age, job, seed (0..3 : quelques variantes de couleurs), culture }
+export function civGfx(type, who, size = 'normal') {
+  const civ = type.civ, key = `${type.id}|C|${who.job}|${who.sex}|${who.age}|${who.seed}|${size}`;
+  let look = CIV_LOOKS.get(key);
+  if (!look) { look = MODELS[civ.model].civLook({ ...who, culture: civ.culture }); CIV_LOOKS.set(key, look); }
+  return { model: civ.model, look, key, scale: look.scale * SIZES[size].scale };
 }
 
 // Hauteur du haut de la tête au-dessus des pieds, en pixels (barres de vie, toucher).
 export function headHeightOf(u) {
-  return Math.round((MODELS[u.type.model].headHeight || HEAD_HEIGHT) * scaleOf(u.type, u.level, u.persona.size));
+  return Math.round((MODELS[u.gfx.model].headHeight || HEAD_HEIGHT) * u.gfx.scale);
 }
+export function scaleOf(u) { return u.gfx.scale; }
 
-export function animMeta(type, anim) { return MODELS[type.model].anims[anim]; }
+export function animMeta(model, anim) {
+  const A = MODELS[model].anims;
+  return A[anim] || A.idle;
+}
 
 // Image à afficher pour un temps d'animation donné.
 export function frameAt(meta, time) {
@@ -49,31 +65,31 @@ function cropped(buf) {
   return { img: c, ox: SPRITE.AX - x0, oy: SPRITE.AY - y0 };
 }
 
-// Cuit les sprites à la demande (niveau x animation x 8 directions x images) et les garde en mémoire.
+// Cuit les sprites à la demande (apparence x animation x 8 directions x images) et les garde en mémoire.
 export class SpriteCache {
   constructor() {
     this.map = new Map();
     this.icons = new Map();
   }
 
-  // variant = { fem, scars[], key } : apparence propre à l'individu (sexe, cicatrices).
-  get(type, level, anim, dir, frame, flash = false, size = 'normal', variant = null) {
+  // variant = { fem, scars[], load, key } : ce qui est propre à l'individu (sexe, cicatrices, charge).
+  get(gfx, anim, dir, frame, flash = false, variant = null) {
     const vk = variant ? variant.key : '';
-    const key = `${type.id}|${level}|${size}|${vk}|${anim}|${dir}|${frame}|${flash ? 1 : 0}`;
+    const key = `${gfx.key}|${vk}|${anim}|${dir}|${frame}|${flash ? 1 : 0}`;
     let s = this.map.get(key);
     if (s) return s;
     if (flash) {
-      const base = this.get(type, level, anim, dir, frame, false, size, variant);
+      const base = this.get(gfx, anim, dir, frame, false, variant);
       s = { img: silhouette(base.img, '#ffffff'), ox: base.ox, oy: base.oy };
     } else {
-      const M = MODELS[type.model], meta = M.anims[anim], L = M.looks[level - 1];
+      const M = MODELS[gfx.model], meta = animMeta(gfx.model, anim);
       const t = meta.once ? frame / Math.max(1, meta.frames - 1) : frame / meta.frames;
       // « ko » = la pose de mort, sans le sang
       const P = M.pose(anim === 'ko' ? 'die' : anim, t);
       if (anim === 'ko') P.blood = 0;
       P.V = variant;
-      s = cropped(renderModel(M.parts(P, L), {
-        w: SPRITE.W, h: SPRITE.H, ox: SPRITE.AX, oy: SPRITE.AY, facing: dirFacing(dir), scale: L.scale * SIZES[size].scale,
+      s = cropped(renderModel(M.parts(P, gfx.look), {
+        w: SPRITE.W, h: SPRITE.H, ox: SPRITE.AX, oy: SPRITE.AY, facing: dirFacing(dir), scale: gfx.scale,
       }));
     }
     this.map.set(key, s);
@@ -86,9 +102,10 @@ export class SpriteCache {
     const jobs = [];
     for (const type of types) {
       for (const level of levels) {
+        const gfx = soldierGfx(type, level);
         for (const anim of anims) {
-          const meta = MODELS[type.model].anims[anim];
-          for (let d = 0; d < 8; d++) for (let f = 0; f < meta.frames; f++) jobs.push([type, level, anim, d, f]);
+          const meta = animMeta(gfx.model, anim);
+          for (let d = 0; d < 8; d++) for (let f = 0; f < meta.frames; f++) jobs.push([gfx, anim, d, f]);
         }
       }
     }
@@ -101,13 +118,22 @@ export class SpriteCache {
     step();
   }
 
+  // Portrait : soldat d'un niveau, ou villageois (level = 0).
   icon(type, level = 1) {
     const key = `${type.id}|${level}`;
     let url = this.icons.get(key);
     if (!url) {
-      url = cropToContent(this.get(type, level, 'idle', 2, 0).img).toDataURL();
+      const gfx = level ? soldierGfx(type, level) : civGfx(type, { sex: 'male', age: 'adult', job: 'farmer', seed: 0 });
+      url = cropToContent(this.get(gfx, 'idle', 2, 0).img).toDataURL();
       this.icons.set(key, url);
     }
+    return url;
+  }
+
+  iconOf(u) {
+    const key = `u|${u.gfx.key}`;
+    let url = this.icons.get(key);
+    if (!url) { url = cropToContent(this.get(u.gfx, 'idle', 2, 0, false, u.variant).img).toDataURL(); this.icons.set(key, url); }
     return url;
   }
 }

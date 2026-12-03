@@ -13,12 +13,15 @@ if ('serviceWorker' in navigator) {
 
 // #demo : monde prêt avec une bataille (pour tester l'affichage rapidement).
 if (location.hash === '#demo') {
+  // un campement de chaque peuple, quelques villageois, et des soldats pour animer la carte
   game.newWorld('small');
-  const c = 24, types = ['knight', 'samurai', 'goblin', 'orc', 'bear'];
+  const w = game.world, types = ['knight', 'samurai', 'goblin', 'orc', 'bear'];
   types.forEach((t, k) => {
-    const a = (k / types.length) * Math.PI * 2;
-    for (let i = 0; i < 3; i++) game.spawnUnit(t, c + Math.cos(a) * 4 + i * 0.6, c + Math.sin(a) * 4 + i * 0.4, 2 + ((i * 3 + k) % 7));
+    const a = (k / types.length) * Math.PI * 2, cx = w.w / 2 + Math.cos(a) * 9, cy = w.h / 2 + Math.sin(a) * 9;
+    for (let i = 0; i < 5; i++) game.spawnUnit(t, cx + (i % 3) * 0.8, cy + Math.floor(i / 3) * 0.8, 0);
+    game.spawnUnit(t, cx + 1, cy - 1, 2);
   });
-  game.camera.centerOn(0, c * 16);
-  setTimeout(() => game.select(game.units.find((u) => u.alive && u.type.id === 'bear')), 3000);
+  const c = game.camps[0];
+  if (c) game.camera.centerOn((c.x - c.y) * 16, (c.x + c.y) * 8 - 20);
+  setTimeout(() => game.select(game.units.find((u) => u.isCivilian && u.job === 'lumberjack') || game.units[0]), 3000);
 }

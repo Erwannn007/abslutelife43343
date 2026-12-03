@@ -1,0 +1,287 @@
+import { OBJECTS, OBJ, HARVEST } from '../world/objects.js';
+import { TILES } from '../world/tiles.js';
+import { JOBS } from '../entities/jobs.js';
+import { rand, pick } from '../core/rng.js';
+
+// Le travail des villageois et le cycle de la nature.
+//  bûcheron → arbres (bois) ; mineur → rochers et filons (pierre, fer, or) ;
+//  cueilleur → baies ; paysan → sème, fait pousser et récolte le blé ;
+//  pêcheur → bord de l'eau ; bâtisseur → travaille au campement.
+// Chacun va au travail, travaille (animation de son métier), rapporte sa récolte au
+// campement, puis recommence. La nuit, tout le monde se rassemble autour du feu.
+const WORK_TIME = { chop: 3.2, mine: 3.6, gather: 2.4, hoe: 3, fish: 7, hammer: 5 };
+const SEARCH = 16;          // rayon de recherche autour du campement (cases)
+const GROW = {              // durées de pousse (secondes de jeu)
+  stump: [60, 120], sapling: [90, 150], bush: [70, 110], wheat1: [22, 30], wheat2: [22, 30],
+};
+const BITS = {
+  wood: ['#86593a', '#a87a52', '#4a923d', '#7dc257'], stone: ['#838894', '#b1b6bf', '#5a5f6b'],
+  iron: ['#a55a2e', '#838894'], gold: ['#e0b23a', '#ffe07a', '#838894'], food: ['#d02c36', '#4a923d', '#ffe07a'],
+};
+
+export class WorkSystem {
+  constructor(game) {
+    this.game = game;
+    this.growing = new Map(); // case -> { at: temps de jeu où elle change }
+  }
+
+  clear() { this.growing.clear(); }
+
+  // ---------------------------------------------------------------- nature
+  grow(i, kind) {
+    const [a, b] = GROW[kind];
+    this.growing.set(i, this.game.time + rand(a, b));
+  }
+
+  updateNature() {
+    const g = this.game, w = g.world;
+    for (const [i, at] of this.growing) {
+      if (g.time < at) continue;
+      this.growing.delete(i);
+      const tx = i % w.w, ty = Math.floor(i / w.w), o = OBJECTS[w.objs[i]];
+      if (!o) continue;
+      if (o.key === 'stump') { w.setObj(tx, ty, OBJ.sapling); this.grow(i, 'sapling'); }
+      else if (o.key === 'sapling') w.setObj(tx, ty, w.level(tx, ty) >= 3 || Math.random() < 0.3 ? OBJ.pine : OBJ.oak);
+      else if (o.key === 'bush') w.setObj(tx, ty, OBJ.berries);
+      else if (o.key === 'wheat1') { w.setObj(tx, ty, OBJ.wheat2); this.grow(i, 'wheat2'); }
+      else if (o.key === 'wheat2') w.setObj(tx, ty, OBJ.wheat3);
+    }
+  }
+
+  // ---------------------------------------------------------------- villageois
+  think(u, dt) {
+    const g = this.game;
+    if (!u.home || !g.camps.includes(u.home)) g.assignHome(u);
+    if (!u.home) { g.ai.wander(u, dt); return; }
+    const night = g.clock.isNight;
+    // enfants et anciens : ils restent près du feu (les enfants jouent)
+    if (u.ageGroup !== 'adult' || night) {
+      if (u.task) this.release(u);
+      if (u.load && u.ageGroup === 'adult') { this.deposit(u, dt); return; }
+      this.stayHome(u, dt, night);
+      return;
+    }
+    if (u.load) { this.deposit(u, dt); return; }
+    if (!u.task) {
+      u.taskWait = (u.taskWait || 0) - dt;
+      if (u.taskWait > 0) { this.stayHome(u, dt); return; }
+      u.task = this.findTask(u);
+      if (!u.task) { u.taskWait = rand(2, 4); this.stayHome(u, dt); return; }
+    }
+    this.doTask(u, dt);
+  }
+
+  release(u) {
+    if (u.task && u.task.idx != null) this.game.world.reserved.delete(u.task.idx);
+    u.task = null;
+    if (u.state === 'work') { u.state = 'idle'; u.setAnim('idle'); }
+  }
+
+  // Avance vers un point ; true quand il y est.
+  goTo(u, x, y, near = 0.3) {
+    const dx = x - u.x, dy = y - u.y, d = Math.hypot(dx, dy);
+    if (d <= near) { u.vx = u.vy = 0; return true; }
+    const sp = u.stats.speed * (u.load ? 0.8 : 1);
+    u.vx = (dx / d) * sp;
+    u.vy = (dy / d) * sp;
+    u.face(dx, dy);
+    u.setState('walk');
+    return false;
+  }
+
+  stayHome(u, dt, night = false) {
+    const c = u.home;
+    const d = Math.hypot(u.x - c.x, u.y - c.y);
+    if (d > (night ? 2.2 : 3.5)) { this.goTo(u, c.x + rand(-1.5, 1.5), c.y + rand(-1.5, 1.5), 0.8); return; }
+    if (u.ageGroup === 'child' && !night && Math.random() < dt * 0.4) { u.state = 'idle'; u.setAnim('play', true); u.vx = u.vy = 0; return; }
+    if (u.anim === 'play' && u.animTime < 2.5) return;
+    // flâne doucement autour du feu
+    u.wanderT = (u.wanderT || 0) - dt;
+    if (u.wanderT <= 0) { u.wx = c.x + rand(-2.5, 2.5); u.wy = c.y + rand(-2.5, 2.5); u.wanderT = rand(2, 5); }
+    if (u.wx != null && !this.goTo(u, u.wx, u.wy, 0.3)) { u.vx *= 0.45; u.vy *= 0.45; return; }
+    u.wx = null;
+    u.vx = u.vy = 0;
+    if (u.state !== 'idle') u.setState('idle');
+    if (night) u.face(c.x - u.x, c.y - u.y);
+  }
+
+  deposit(u, dt) {
+    const c = u.home, p = c.dropPoint();
+    if (!this.goTo(u, p.x, p.y, 0.7)) return;
+    c.deposit(this.game.world, u.load, u.loadN || 1);
+    this.game.effects.bits(u.sx, u.sy - 6, BITS[u.load] || BITS.food, 5);
+    u.setLoad(null);
+    u.loadN = 0;
+    u.state = 'idle';
+    u.setAnim('idle');
+  }
+
+  // ---- trouver du travail
+  findTask(u) {
+    const job = u.job, c = u.home, w = this.game.world;
+    if (job === 'builder') return { kind: 'build', x: c.x + rand(-1.6, 1.6), y: c.y + rand(-1.6, 1.6), anim: 'hammer' };
+    if (job === 'fisher') {
+      const spot = this.shoreNear(c);
+      return spot ? { kind: 'fish', x: spot.x, y: spot.y, face: spot.face, anim: 'fish' } : null;
+    }
+    if (job === 'farmer') {
+      const ripe = this.nearestObj(c.tx, c.ty, ['wheat3'], 4);
+      if (ripe) return this.harvestTask(u, ripe, 'hoe');
+      const fields = this.countObj(c.tx, c.ty, ['wheat1', 'wheat2', 'wheat3'], 4);
+      if (fields < 6 + Math.floor(c.population / 2)) {
+        const spot = this.freeField(c);
+        if (spot) return { kind: 'plant', idx: spot.i, tx: spot.tx, ty: spot.ty, x: spot.tx + 0.5, y: spot.ty + 0.85, anim: 'hoe' };
+      }
+      return null;
+    }
+    const keys = HARVEST[job];
+    if (!keys) return null;
+    const t = this.nearestObj(c.tx, c.ty, keys, SEARCH, job === 'miner' && Math.random() < 0.4 ? ['iron', 'gold'] : null);
+    return t ? this.harvestTask(u, t, JOBS[job].anim) : null;
+  }
+
+  harvestTask(u, t, anim) {
+    const w = this.game.world, o = OBJECTS[w.objs[t.i]];
+    let x = t.tx + 0.5, y = t.ty + 0.5;
+    if (o.solid) {
+      // on se place à côté de l'arbre ou du rocher, du côté praticable le plus proche
+      let best = null;
+      for (const [dx, dy] of [[0.85, 0], [-0.85, 0], [0, 0.85], [0, -0.85], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) {
+        const px = x + dx, py = y + dy;
+        if (!w.walkable(px, py)) continue;
+        const d = Math.hypot(px - u.x, py - u.y);
+        if (!best || d < best.d) best = { x: px, y: py, d };
+      }
+      if (!best) return null;
+      x = best.x; y = best.y;
+    } else y += 0.35;
+    w.reserved.set(t.i, u.id);
+    return { kind: 'harvest', idx: t.i, tx: t.tx, ty: t.ty, x, y, anim };
+  }
+
+  doTask(u, dt) {
+    const T = u.task, g = this.game, w = g.world;
+    if (u.state !== 'work') {
+      if (!this.goTo(u, T.x, T.y, 0.25)) {
+        T.walk = (T.walk || 0) + dt;
+        if (T.walk > 25) this.release(u); // chemin bloqué : il abandonne
+        return;
+      }
+      u.state = 'work';
+      u.setAnim(T.anim, true);
+      T.work = 0;
+    }
+    u.vx = u.vy = 0;
+    if (T.tx != null) u.face(T.tx + 0.5 - u.x, T.ty + 0.5 - u.y);
+    else if (T.face) u.face(T.face[0], T.face[1]);
+    T.work += dt;
+    if (T.work < WORK_TIME[T.anim]) return;
+
+    // un cycle de travail terminé
+    const sx = u.sx, sy = u.sy;
+    if (T.kind === 'harvest') {
+      const o = OBJECTS[w.objs[T.idx]];
+      if (!o || !Object.keys(o.res).length) { this.release(u); return; }
+      const res = Object.keys(o.res)[0], n = Math.min(2, w.objHp[T.idx]);
+      w.objHp[T.idx] -= n;
+      g.effects.bits((T.tx - T.ty) * 16, (T.tx + T.ty + 1) * 8 - w.level(T.tx, T.ty) * 8 - 10, BITS[res], 8);
+      if (w.objHp[T.idx] <= 0) this.deplete(T.tx, T.ty, o);
+      this.release(u);
+      u.loadN = n;
+      u.setLoad(res);
+    } else if (T.kind === 'plant') {
+      if (!w.obj(T.tx, T.ty)) { w.setObj(T.tx, T.ty, OBJ.wheat1); this.grow(T.idx, 'wheat1'); }
+      g.effects.bits(sx, sy, ['#664330', '#7d5638', '#5fa843'], 6);
+      this.release(u);
+    } else if (T.kind === 'fish') {
+      if (Math.random() < 0.65) { u.loadN = 2; this.release(u); u.setLoad('food'); g.effects.bits(sx, sy - 10, ['#8cc6ee', '#ffffff', '#b8c4d0'], 6); }
+      else this.release(u);
+    } else if (T.kind === 'build') {
+      u.home.built++;
+      g.effects.bits(sx, sy - 6, ['#a87a52', '#ffe07a'], 4);
+      this.release(u);
+    }
+  }
+
+  // Ressource épuisée : l'arbre devient souche (qui repoussera), le buisson perd ses baies…
+  deplete(tx, ty, o) {
+    const w = this.game.world, i = w.idx(tx, ty), sx = (tx - ty) * 16, sy = (tx + ty + 1) * 8 - w.level(tx, ty) * 8;
+    if (o.key === 'oak' || o.key === 'pine') {
+      w.setObj(tx, ty, OBJ.stump);
+      this.grow(i, 'stump');
+      this.game.effects.bits(sx, sy - 30, ['#2d6a33', '#4a923d', '#7dc257', '#86593a'], 22);
+      this.game.effects.dust(sx, sy, 10);
+    } else if (o.key === 'berries') { w.setObj(tx, ty, OBJ.bush); this.grow(i, 'bush'); }
+    else if (o.key === 'wheat3') { w.setObj(tx, ty, OBJ.wheat1); this.grow(i, 'wheat1'); }
+    else { w.setObj(tx, ty, 0); this.game.effects.dust(sx, sy, 10); }
+  }
+
+  // ---- recherches autour du campement
+  nearestObj(cx, cy, keys, R, prefer = null) {
+    const w = this.game.world, ids = new Set(keys.map((k) => OBJ[k])), pref = prefer ? new Set(prefer.map((k) => OBJ[k])) : null;
+    let fallback = null;
+    for (let r = 1; r <= R; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const tx = cx + dx, ty = cy + dy;
+          if (tx < 0 || ty < 0 || tx >= w.w || ty >= w.h) continue;
+          const i = ty * w.w + tx;
+          if (!ids.has(w.objs[i]) || w.reserved.has(i)) continue;
+          if (pref && !pref.has(w.objs[i])) { if (!fallback) fallback = { i, tx, ty }; continue; }
+          return { i, tx, ty };
+        }
+      }
+    }
+    return fallback;
+  }
+
+  countObj(cx, cy, keys, R) {
+    const w = this.game.world, ids = new Set(keys.map((k) => OBJ[k]));
+    let n = 0;
+    for (let ty = Math.max(0, cy - R); ty <= Math.min(w.h - 1, cy + R); ty++) {
+      for (let tx = Math.max(0, cx - R); tx <= Math.min(w.w - 1, cx + R); tx++) if (ids.has(w.objs[ty * w.w + tx])) n++;
+    }
+    return n;
+  }
+
+  freeField(c) {
+    const w = this.game.world;
+    for (let r = 2; r <= 4; r++) {
+      const cands = [];
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const tx = c.tx + dx, ty = c.ty + dy;
+        if (tx < 1 || ty < 1 || tx >= w.w - 1 || ty >= w.h - 1) continue;
+        const i = ty * w.w + tx, t = TILES[w.tiles[i]];
+        if (!t.grassy || w.objs[i] || w.reserved.has(i)) continue;
+        cands.push({ i, tx, ty });
+      }
+      if (cands.length) return pick(cands);
+    }
+    return null;
+  }
+
+  // Un bout de rive praticable près du campement (pour pêcher), mis en cache.
+  shoreNear(c) {
+    const w = this.game.world;
+    if (!c.shores) {
+      c.shores = [];
+      for (let ty = Math.max(1, c.ty - 12); ty <= Math.min(w.h - 2, c.ty + 12); ty++) {
+        for (let tx = Math.max(1, c.tx - 12); tx <= Math.min(w.w - 2, c.tx + 12); tx++) {
+          if (!w.walkable(tx + 0.5, ty + 0.5)) continue;
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            if (TILES[w.tile(tx + dx, ty + dy)].liquid) { c.shores.push({ x: tx + 0.5 + dx * 0.3, y: ty + 0.5 + dy * 0.3, face: [dx, dy], d: Math.hypot(tx - c.tx, ty - c.ty) }); break; }
+          }
+        }
+      }
+      c.shores.sort((a, b) => a.d - b.d);
+    }
+    return c.shores.length ? c.shores[Math.floor(Math.random() * Math.min(8, c.shores.length))] : null;
+  }
+
+  update(dt) {
+    this.tick = (this.tick || 0) + dt;
+    if (this.tick > 1) { this.tick = 0; this.updateNature(); }
+  }
+}

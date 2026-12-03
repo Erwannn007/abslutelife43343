@@ -4,5 +4,6 @@ import { samurai } from './samurai.js';
 import { goblin } from './goblin.js';
 import { orc } from './orc.js';
 import { bear } from './bear.js';
+import { villager } from './villager.js';
 
-export const MODELS = { knight, samurai, goblin, orc, bear };
+export const MODELS = { knight, samurai, goblin, orc, bear, villager };

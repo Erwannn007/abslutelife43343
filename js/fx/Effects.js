@@ -28,6 +28,16 @@ export class Effects {
     }
   }
 
+  // Éclats qui sautent (copeaux de bois, éclats de pierre, baies…).
+  bits(x, y, colors, n = 6) {
+    for (let i = 0; i < n; i++) {
+      this.parts.push({
+        x: x + rand(-4, 4), y: y + rand(-2, 2), z: rand(4, 12), vx: rand(-22, 22), vy: rand(-8, 8), vz: rand(20, 60),
+        life: rand(0.4, 0.8), max: 0.8, color: pick(colors), size: 1, stain: false, g: 220,
+      });
+    }
+  }
+
   // Nuage de fumée (pas de l'ombre).
   smoke(x, y) {
     for (let i = 0; i < 16; i++) {

@@ -18,6 +18,10 @@ import { PhysicsSystem } from '../systems/PhysicsSystem.js';
 import { Projectiles } from '../systems/Projectiles.js';
 import { Nemesis } from '../systems/Nemesis.js';
 import { Time } from '../systems/Time.js';
+import { WorkSystem } from '../systems/Work.js';
+import { Population } from '../systems/Population.js';
+import { Camp } from '../entities/Camp.js';
+import { rollJob } from '../entities/jobs.js';
 import { MAX_LEVEL as MAX_HEIGHT } from '../world/tiles.js';
 import { buildTools } from '../tools/tools.js';
 import { fromIso } from '../render/iso.js';
@@ -46,13 +50,16 @@ export class Game {
     this.projectiles = new Projectiles(this);
     this.nemesis = new Nemesis(this);
     this.clock = new Time(this); // jours, nuits, années
+    this.work = new WorkSystem(this);
+    this.population = new Population(this);
+    this.camps = [];
     this.world = null;
     this.units = [];
     this.mode = 'menu'; // 'menu' (aperçu en fond) | 'play'
     this.paused = false;
     this.speed = 1;
     this.time = 0;
-    this.spawnLevel = 1;   // niveau des soldats posés
+    this.spawnLevel = 0;   // 0 = villageois, 1 à 8 = soldats de ce niveau
     this.selected = null;  // soldat suivi (fiche)
     this.shakeAmt = 0;
     this.tools = buildTools();
@@ -90,6 +97,8 @@ export class Game {
     this.units = [];
     this.selected = null;
     this.effects.clear();
+    this.camps = [];
+    this.work.clear();
     this.projectiles.clear();
     this.nemesis.clear();
     this.renderer.setWorld(world);
@@ -128,6 +137,7 @@ export class Game {
 
   factionColor(id) { return (FACTIONS[id] && FACTIONS[id].color) || '#ffffff'; }
 
+  // level 0 = un villageois (métier tiré au sort), 1 à 8 = un soldat de ce niveau.
   spawnUnit(typeId, x, y, level = this.spawnLevel) {
     if (!this.world || !this.world.contains(x, y)) return null;
     // on ne pose personne dans l'eau ni dans un arbre : la case praticable la plus proche
@@ -135,11 +145,53 @@ export class Game {
     if (!spot) return null;
     x = spot.x;
     y = spot.y;
-    const u = new Unit(UNIT_TYPES[typeId], x, y, level);
+    const type = UNIT_TYPES[typeId];
+    let u;
+    if (level === 0) {
+      const camp = this.campNear(type.faction, x, y, 12);
+      const counts = {};
+      if (camp) for (const m of camp.members) if (m.alive && m.job) counts[m.job] = (counts[m.job] || 0) + 1;
+      u = new Unit(type, x, y, 1, { role: 'civilian', job: rollJob(counts) });
+    } else u = new Unit(type, x, y, level);
     u.gz = this.world.groundZ(x, y);
     this.units.push(u);
+    this.assignHome(u, level === 0);
     this.bus.emit('spawn', u);
     return u;
+  }
+
+  campNear(faction, x, y, r) {
+    let best = null, bd = r;
+    for (const c of this.camps) {
+      if (c.faction !== faction) continue;
+      const d = Math.hypot(c.x - x, c.y - y);
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best;
+  }
+
+  // Rattache un individu au campement de son peuple le plus proche ; un villageois isolé
+  // en fonde un nouveau (feu de camp) là où il se trouve.
+  assignHome(u, found = u.isCivilian) {
+    let c = this.campNear(u.faction, u.x, u.y, 12);
+    if (!c && found && u.isCivilian && u.ageGroup === 'adult') c = this.foundCamp(u);
+    if (c) { u.home = c; c.members.add(u); }
+  }
+
+  foundCamp(u) {
+    const w = this.world;
+    for (let r = 0; r <= 4; r++) {
+      for (let k = 0; k < Math.max(1, r * 8); k++) {
+        const a = (k / Math.max(1, r * 8)) * Math.PI * 2, tx = Math.floor(u.x + Math.cos(a) * r), ty = Math.floor(u.y + Math.sin(a) * r);
+        if (tx < 2 || ty < 2 || tx >= w.w - 2 || ty >= w.h - 2 || w.obj(tx, ty) || !w.walkable(tx + 0.5, ty + 0.5)) continue;
+        const c = new Camp(u.type, tx, ty, u);
+        c.place(w);
+        this.camps.push(c);
+        this.bus.emit('life', { kind: 'camp', u, camp: c });
+        return c;
+      }
+    }
+    return null;
   }
 
   eraseAt(x, y, r) {
@@ -161,7 +213,7 @@ export class Game {
     let best = null;
     for (const u of this.units) {
       if (!u.alive) continue;
-      const k = scaleOf(u.type, u.level, u.persona.size);
+      const k = scaleOf(u);
       const dx = px - u.sx, top = u.sy - u.z - headHeightOf(u) - 2;
       if (Math.abs(dx) <= 9 * k && py >= top && py <= u.sy + 4 && (!best || u.x + u.y > best.x + best.y)) best = u;
     }
@@ -175,6 +227,7 @@ export class Game {
 
   // Expérience : chaque dégât rapporte, tuer rapporte beaucoup. Montée de niveau automatique.
   giveXp(u, amount) {
+    if (u.role !== 'soldier') return;
     if (!u.alive || u.level >= MAX_LEVEL) return;
     u.xp += amount;
     while (u.level < MAX_LEVEL && u.xp >= LEVEL_XP[u.level]) {
@@ -203,6 +256,7 @@ export class Game {
     this.nemesis.update(dt);
     this.effects.update(dt);
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 30);
+    this.work.update(dt);
     this.units = this.units.filter((u) => !u.remove && !(!u.alive && u.deadTime > CONFIG.UNITS.corpseTime));
   }
 
@@ -215,8 +269,8 @@ export class Game {
       this.previewT -= dt;
       if (this.previewT <= 0) {
         for (let i = 0; i < 3; i++) {
-          this.spawnUnit('knight', cx - 3 + rand(-0.5, 0.5), cy + i * 1.2);
-          this.spawnUnit('samurai', cx + 1 + i * 1.2, cy - 3 + rand(-0.5, 0.5));
+          this.spawnUnit('knight', cx - 3 + rand(-0.5, 0.5), cy + i * 1.2, 3);
+          this.spawnUnit('samurai', cx + 1 + i * 1.2, cy - 3 + rand(-0.5, 0.5), 3);
         }
         this.previewT = 3;
       }

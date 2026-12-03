@@ -1,4 +1,5 @@
-import { animMeta, frameAt } from '../render/sprites/SpriteCache.js';
+import { animMeta, frameAt, soldierGfx, civGfx } from '../render/sprites/SpriteCache.js';
+import { JOBS, AGE_LABEL, ADULT_AT, ELDER_AT } from './jobs.js';
 import { dir8 } from '../render/iso.js';
 import { CONFIG } from '../config.js';
 import { statsAt, LEVEL_XP, MAX_LEVEL } from './unitTypes.js';
@@ -8,17 +9,29 @@ import { pick } from '../core/rng.js';
 
 let NEXT_ID = 1;
 
-// Un soldat : un individu avec son nom, sa personnalité (tempérament, taille, traits),
-// son niveau, son expérience et ses victimes.
-// Position en tuiles, z = hauteur en pixels. Le "cerveau" est dans AISystem,
-// les coups dans CombatSystem.
+// Un individu : soldat ou villageois, avec son nom, sa personnalité (tempérament, taille,
+// traits), son âge, sa famille, son métier ou son niveau, son expérience et son histoire.
+// Position en tuiles, z = hauteur en pixels. Le "cerveau" est dans AISystem (combat) et
+// WorkSystem (travail), les coups dans CombatSystem.
 export class Unit {
-  constructor(type, x, y, level = 1) {
+  // opts = { role: 'soldier'|'civilian', job, age, sex, parents }
+  constructor(type, x, y, level = 1, opts = {}) {
     this.id = NEXT_ID++;
     this.type = type;
     this.faction = type.faction;
     this.persona = rollPersonality();
+    if (opts.sex) this.persona.sex = opts.sex;
     this.name = pick(this.persona.sex === 'female' && type.namesF ? type.namesF : type.names);
+    this.role = opts.role || 'soldier';
+    this.job = opts.job || null;
+    this.age = opts.age ?? (this.role === 'soldier' ? 17 + Math.floor(Math.random() * 14) : 18 + Math.floor(Math.random() * 22));
+    this.lifespan = 58 + Math.floor(Math.random() * 24);
+    this.parents = opts.parents || [];
+    this.children = [];
+    this.home = null;      // campement (puis village)
+    this.load = null;      // ce qu'il porte : wood, stone, iron, gold, food
+    this.task = null;      // travail en cours
+    this.civSeed = Math.floor(Math.random() * 4);
     // ---- Nemesis : histoire de l'individu
     this.renown = 0;
     this.epithet = null;
@@ -35,7 +48,6 @@ export class Unit {
     this.morale = 1;       // bonus de dégâts près d'une légende alliée
     this.refreshVariant();
     this.gz = 0;           // hauteur du sol sous ses pieds (px)
-    this.age = 17 + Math.floor(Math.random() * 14);
     this.x = x;
     this.y = y;
     this.z = CONFIG.UNITS.spawnHeight; // tombe du ciel à l'apparition
@@ -83,24 +95,44 @@ export class Unit {
 
   get displayName() { return this.epithet ? `${this.name} ${this.epithet}` : this.name; }
 
-  // Apparence propre à l'individu (sexe, cicatrices) : clé de cache des sprites.
+  // Apparence propre à l'individu (sexe, cicatrices, charge) : clé de cache des sprites.
   refreshVariant() {
     const fem = this.persona.sex === 'female';
-    this.variant = { fem, scars: this.scars.slice(), key: `${fem ? 'f' : 'm'}${this.scars.join('.')}` };
+    this.variant = { fem, scars: this.scars.slice(), load: this.load, key: `${fem ? 'f' : 'm'}${this.scars.join('.')}${this.load ? '+' + this.load : ''}` };
+  }
+
+  // Modèle et équipement : soldat de son niveau, ou villageois de son âge et de son métier.
+  refreshLook() {
+    this.gfx = this.role === 'soldier'
+      ? soldierGfx(this.type, this.level, this.persona.size)
+      : civGfx(this.type, { sex: this.persona.sex, age: this.ageGroup, job: this.job, seed: this.civSeed }, this.persona.size);
+  }
+
+  setLoad(load) {
+    if (this.load === load) return;
+    this.load = load;
+    this.refreshVariant();
+    if (this.state === 'walk') this.setAnim(load ? 'carry' : 'walk');
   }
 
   addScar(s) {
     if (!this.scars.includes(s)) this.scars.push(s);
     this.refreshVariant();
-    this.gz = 0;           // hauteur du sol sous ses pieds (px)
-    this.age = 17 + Math.floor(Math.random() * 14);
   }
+
+  get ageGroup() { return this.age < ADULT_AT ? 'child' : this.age >= ELDER_AT ? 'elder' : 'adult'; }
+  get isCivilian() { return this.role === 'civilian'; }
 
   get sx() { return (this.x - this.y) * 16; }
   // y écran au niveau du sol (le relief soulève le personnage)
   get sy() { return (this.x + this.y) * 8 - this.gz; }
-  get title() { return this.type.levels[this.level - 1].title; }
-  get moves() { return this.type.levels[this.level - 1].moves; }
+  get title() {
+    const f = this.persona.sex === 'female' ? 1 : 0;
+    if (this.role === 'soldier') return this.type.levels[this.level - 1].title;
+    if (this.ageGroup !== 'adult') return AGE_LABEL[this.ageGroup][f];
+    return JOBS[this.job] ? JOBS[this.job].label[f] : 'Villageois';
+  }
+  get moves() { return this.role === 'soldier' ? this.type.levels[this.level - 1].moves : ['brawl']; }
   get nextXp() { return this.level < MAX_LEVEL ? LEVEL_XP[this.level] : null; }
   get temper() { return TEMPERAMENTS[this.persona.temper]; }
   get size() { return SIZES[this.persona.size]; }
@@ -113,8 +145,18 @@ export class Unit {
   setLevel(level) {
     const ratio = this.maxHp ? this.hp / this.maxHp : 1;
     this.level = Math.max(1, Math.min(MAX_LEVEL, level));
-    this.stats = applyPersonality(statsAt(this.type, this.level), this.persona);
+    this.stats = applyPersonality(statsAt(this.type, this.role === 'soldier' ? this.level : 1), this.persona);
+    if (this.role === 'civilian') {
+      // un villageois n'est pas un guerrier (et un enfant encore moins)
+      const k = this.ageGroup === 'child' ? 0.4 : this.ageGroup === 'elder' ? 0.55 : 0.7;
+      const s = this.stats;
+      s.hp = Math.round(s.hp * k * 0.7);
+      s.damage = [s.damage[0] * 0.35, s.damage[1] * 0.35];
+      s.armor = 0; s.block = 0;
+      s.speed *= this.ageGroup === 'adult' ? 0.9 : 0.75;
+    }
     this.maxHp = this.stats.hp;
+    this.refreshLook();
     this.hp = Math.min(this.maxHp, Math.round(this.maxHp * Math.min(1, ratio + 0.35)));
   }
 
@@ -129,7 +171,8 @@ export class Unit {
   setState(s) {
     if (this.state === s) return;
     this.state = s;
-    if (s === 'walk' || s === 'idle') this.setAnim(s);
+    if (s === 'walk') this.setAnim(this.load ? 'carry' : 'walk');
+    else if (s === 'idle') this.setAnim('idle');
   }
 
   face(dx, dy) { if (dx || dy) this.dir = dir8(dx, dy); }
@@ -238,7 +281,7 @@ export class Unit {
         const nx = this.x + this.dashDir.x * step, ny = this.y + this.dashDir.y * step;
         if (game.world.walkable(nx, ny)) { this.x = nx; this.y = ny; this.dashDir.left -= step; }
         else this.dashDir.left = 0; // un obstacle arrête la ruée
-        if (Math.random() < 0.6) game.effects.ghost(game.sprites.get(this.type, this.level, this.anim, this.dir, this.frame, false, this.persona.size, this.variant), this.sx, this.sy - this.z);
+        if (Math.random() < 0.6) game.effects.ghost(game.sprites.get(this.gfx, this.anim, this.dir, this.frame, false, this.variant), this.sx, this.sy - this.z);
       }
     }
 
@@ -264,7 +307,7 @@ export class Unit {
     if (!this.alive && !this.ko) this.deadTime += dt;
     if (this.backoff > 0) this.backoff -= dt;
 
-    const meta = animMeta(this.type, this.anim);
+    const meta = animMeta(this.gfx.model, this.anim);
     this.animTime += dt * this.animSpeed;
     const f = frameAt(meta, this.animTime);
     this.frame = f.index;

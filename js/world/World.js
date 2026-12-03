@@ -11,6 +11,16 @@ export class World {
     this.tiles = new Uint8Array(w * h);
     this.levels = new Uint8Array(w * h);
     this.objs = new Uint8Array(w * h);
+    this.objHp = new Uint8Array(w * h);  // ressources restantes dans l'objet
+    this.reserved = new Map();           // case -> id de l'ouvrier qui s'en occupe
+  }
+
+  // Pose (ou retire, id = 0) un objet, avec sa réserve de ressources.
+  setObj(tx, ty, id) {
+    const i = ty * this.w + tx, o = OBJECTS[id];
+    this.objs[i] = id;
+    this.objHp[i] = o ? Object.values(o.res || {}).reduce((a, b) => a + b, 0) || 1 : 0;
+    this.reserved.delete(i);
   }
 
   idx(tx, ty) { return ty * this.w + tx; }

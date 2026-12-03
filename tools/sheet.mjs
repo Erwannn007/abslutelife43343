@@ -14,7 +14,19 @@ const W = 112, H = 112, OX = 56, OY = 90, S = +(process.env.S || 4);
 const CW = +(process.env.CW || 60), CH = +(process.env.CH || 70), X0 = OX - CW / 2, Y0 = OY - CH + 8;
 const facing = (k) => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)];
 const cells = [];
-if (!animList) {
+if (process.env.CIVS) {
+  // villageois : chaque métier au travail, puis une femme, un enfant, un ancien
+  const culture = process.env.CIVS === 'east' ? 'east' : 'west';
+  const rows = [
+    ['lumberjack', 'male', 'adult', 'chop'], ['miner', 'male', 'adult', 'mine'], ['farmer', 'female', 'adult', 'hoe'],
+    ['fisher', 'male', 'adult', 'fish'], ['builder', 'male', 'adult', 'hammer'], ['gatherer', 'female', 'adult', 'gather'],
+    ['gatherer', 'female', 'adult', 'idle'], ['none', 'male', 'child', 'play'], ['none', 'male', 'elder', 'walk'],
+  ];
+  rows.forEach(([job, sex, age, anim], row) => {
+    const L = M.civLook({ sex, age, job, seed: row * 13 + 5, culture });
+    for (const d of [2, 1, 0]) for (const t of [0.15, 0.5]) cells.push({ row, L, anim, t, d, fem: sex === 'female', load: anim === 'idle' && row === 6 ? 'food' : null });
+  });
+} else if (!animList) {
   const only = process.env.LV ? process.env.LV.split(',').map(Number) : null;
   let row = 0;
   M.looks.forEach((L, i) => { if (only && !only.includes(i + 1)) return; for (const d of [2, 1, 0, 6]) cells.push({ row, L, anim: 'idle', t: 0, d }); row++; });
@@ -33,6 +45,7 @@ for (const c of cells) {
   const col = (colIdx[c.row] = (colIdx[c.row] ?? -1) + 1);
   const P = M.pose(c.anim, c.t);
   if (process.env.V) { const [fem, ...scars] = process.env.V.split(','); P.V = { fem: fem === 'f', scars }; }
+  if (c.fem !== undefined) P.V = { fem: c.fem, scars: [], load: c.load };
   const buf = renderModel(M.parts(P, c.L), { w: W, h: H, ox: OX, oy: OY, facing: facing(c.d), scale: c.L.scale });
   for (let y = Y0; y < Y0 + CH; y++) for (let x = X0; x < X0 + CW; x++) {
     const o = (y * W + x) * 4;

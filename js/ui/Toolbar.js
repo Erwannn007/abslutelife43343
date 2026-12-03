@@ -29,7 +29,7 @@ export class Toolbar {
   }
 
   cycleLevel() {
-    this.game.spawnLevel = (this.game.spawnLevel % MAX_LEVEL) + 1;
+    this.game.spawnLevel = (this.game.spawnLevel + 1) % (MAX_LEVEL + 1); // 0 = villageois
     this.renderLevel();
     // les icônes des soldats montrent l'équipement du niveau choisi
     for (const [tool, img] of this.imgs) if (tool.type) img.src = tool.icon(this.game);
@@ -38,13 +38,14 @@ export class Toolbar {
 
   renderLevel() {
     const n = this.game.spawnLevel;
-    this.stars.replaceChildren(...Array.from({ length: n }, (_, i) => el('img', { src: ICON_URL.star, alt: '', class: i >= 5 ? 'legend' : '' })));
-    this.levelTxt.textContent = `Niv ${n}`;
+    this.stars.replaceChildren(...(n ? Array.from({ length: n }, (_, i) => el('img', { src: ICON_URL.star, alt: '', class: i >= 5 ? 'legend' : '' })) : [el('img', { src: ICON_URL.home, alt: '' })]));
+    this.levelTxt.textContent = n ? `Niv ${n}` : 'Villag.';
   }
 
   renderTag() {
     const t = this.game.tool;
-    const lvl = t.type ? ` · ${t.type.levels[this.game.spawnLevel - 1].title}` : '';
+    const n = this.game.spawnLevel;
+    const lvl = t.type ? ` · ${n ? t.type.levels[n - 1].title : 'Villageois'}` : '';
     this.tag.textContent = `${t.label}${lvl}`;
   }
 

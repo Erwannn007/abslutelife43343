@@ -1,7 +1,7 @@
 // Le temps qui passe : jours (cycle jour / nuit) et années (âge des habitants).
 // Le temps suit la vitesse du jeu (x1, x2, x3) et s'arrête en pause.
-export const DAY = 120;          // secondes de jeu pour un jour complet
-export const DAYS_PER_YEAR = 4;  // un an = 4 jours (8 min à x1)
+export const DAY = 120;          // secondes de jeu pour un jour complet (jour / nuit)
+export const YEAR = 60;          // secondes de jeu pour une année (âge, naissances)
 
 // Teinte du ciel au fil de la journée (0 = minuit, 0.5 = midi), multipliée sur la scène.
 const SKY = [
@@ -42,22 +42,15 @@ export class Time {
   get isNight() { const f = this.dayFrac; return f < 0.25 || f > 0.8; }
 
   update(dt) {
-    const before = Math.floor(this.t / DAY);
+    const d0 = Math.floor(this.t / DAY), y0 = Math.floor(this.t / YEAR);
     this.t += dt;
-    const now = Math.floor(this.t / DAY);
-    if (now > before) {
-      this.day++;
-      this.game.bus.emit('newDay', this.day);
-      if ((this.day - 1) % DAYS_PER_YEAR === 0) {
-        this.year++;
-        for (const u of this.game.units) if (u.alive || u.ko) u.age++;
-        this.game.bus.emit('newYear', this.year);
-      }
+    if (Math.floor(this.t / DAY) > d0) { this.day++; this.game.bus.emit('newDay', this.day); }
+    if (Math.floor(this.t / YEAR) > y0) {
+      this.year++;
+      for (const u of this.game.units) if (u.alive || u.ko) u.age++;
+      this.game.bus.emit('newYear', this.year);
     }
   }
 
-  label() {
-    const d = ((this.day - 1) % DAYS_PER_YEAR) + 1;
-    return `An ${this.year} · Jour ${d}`;
-  }
+  label() { return `An ${this.year}`; }
 }

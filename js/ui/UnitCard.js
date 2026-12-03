@@ -69,7 +69,7 @@ export class UnitCard {
   }
 
   renderStatic(u) {
-    this.img.src = this.game.sprites.icon(u.type, u.level);
+    this.img.src = this.game.sprites.iconOf(u);
     this.faction.style.background = this.game.factionColor(u.faction);
     this.name.textContent = u.name;
     this.epithet.textContent = u.epithet ? `« ${u.epithet} »` : '';
@@ -88,13 +88,22 @@ export class UnitCard {
     if (u.sparedBy && !u.nemesis) bonds.push(`Doit la vie à ${u.sparedBy.displayName}`);
     this.bonds.textContent = bonds.join(' · ');
     this.memory.replaceChildren(...u.memory.slice(0, 3).map((m) => el('div', { text: `· ${MEMORY[m.kind] ? MEMORY[m.kind](m.name) : m.kind}` })));
-    this.moves.textContent = u.moves.map((m) => MOVES[m].name).join(' · ');
+    if (u.isCivilian) {
+      // villageois : famille et campement plutôt que des coups
+      const fam = [];
+      if (u.parents.length) fam.push(`Parents : ${u.parents.map((p) => p.name).join(' et ')}`);
+      if (u.children.length) fam.push(`Enfants : ${u.children.map((c) => c.name).join(', ')}`);
+      const c = u.home;
+      if (c) fam.push(`${c.name} · ${c.population} hab. · bois ${c.stock.wood} · pierre ${c.stock.stone} · fer ${c.stock.iron} · or ${c.stock.gold} · nourriture ${c.stock.food}`);
+      this.moves.textContent = fam.join(' — ');
+    } else this.moves.textContent = u.moves.map((m) => MOVES[m].name).join(' · ');
   }
 
   refresh() {
     const u = this.unit;
     if (!u) return;
-    const sig = `${u.level}|${u.age}|${u.epithet}|${u.scars.length}|${u.memory.length}|${u.memory[0] && u.memory[0].t}|${u.nemesis && u.nemesis.id}`;
+    const c = u.home;
+    const sig = `${u.role}|${u.job}|${u.children.length}|${c ? Object.values(c.stock).join(',') + c.population : ''}|${u.level}|${u.age}|${u.epithet}|${u.scars.length}|${u.memory.length}|${u.memory[0] && u.memory[0].t}|${u.nemesis && u.nemesis.id}`;
     if (sig !== this.sig) { this.sig = sig; this.renderStatic(u); }
     if (u.remove || (!u.alive && !u.ko)) {
       this.state.textContent = u.remove ? ' · Disparu' : ' · Tombé au combat';

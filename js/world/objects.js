@@ -11,6 +11,25 @@ export const OBJECTS = [
   { id: 6, key: 'pebble', name: 'Cailloux', art: 'pebble', solid: false, res: { stone: 1 } },
   { id: 7, key: 'iron', name: 'Filon de fer', art: 'iron', solid: true, res: { iron: 5, stone: 2 } },
   { id: 8, key: 'gold', name: "Filon d'or", art: 'gold', solid: true, res: { gold: 3, stone: 2 } },
+  // ---- cycle de la nature et des champs
+  { id: 9, key: 'stump', name: 'Souche', art: 'stump', solid: false, res: {} },
+  { id: 10, key: 'sapling', name: 'Jeune pousse', art: 'sapling', solid: false, sway: true, res: {} },
+  { id: 11, key: 'wheat1', name: 'Blé semé', art: 'wheat1', solid: false, res: {} },
+  { id: 12, key: 'wheat2', name: 'Blé en herbe', art: 'wheat2', solid: false, sway: true, res: {} },
+  { id: 13, key: 'wheat3', name: 'Blé mûr', art: 'wheat3', solid: false, sway: true, res: { food: 3 } },
+  // ---- campement
+  { id: 14, key: 'campfire', name: 'Feu de camp', art: 'campfire', solid: true, fire: true, res: {} },
+  { id: 15, key: 'woodpile', name: 'Tas de bois', art: 'woodpile', solid: true, res: {} },
+  { id: 16, key: 'stonepile', name: 'Tas de pierres', art: 'stonepile', solid: true, res: {} },
+  { id: 17, key: 'foodpile', name: 'Réserve de nourriture', art: 'foodpile', solid: true, res: {} },
 ];
+
+// Ce que chaque métier récolte (clés d'objets), et ce que ça rapporte.
+export const HARVEST = {
+  lumberjack: ['oak', 'pine'],
+  miner: ['rock', 'iron', 'gold'],
+  gatherer: ['berries'],
+  farmer: ['wheat3'],
+};
 
 export const OBJ = Object.fromEntries(OBJECTS.filter(Boolean).map((o) => [o.key, o.id]));

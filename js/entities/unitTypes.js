@@ -1,5 +1,6 @@
 // Registre des types d'unités. Ajouter une unité = ajouter une entrée :
-//  - model  : modèle 3D (render/models/*) avec ses 5 apparences (looks)
+//  - model  : modèle 3D des soldats (render/models/*) avec ses apparences par niveau (looks)
+//  - civ    : modèle (et culture) des villageois de ce peuple
 //  - stats  : stats de base au niveau 1 (distances en tuiles)
 //  - levels : titre et coups disponibles pour chaque niveau (systems/moves.js)
 //  - names / namesF : prénoms tirés au hasard (hommes / femmes)
@@ -25,6 +26,7 @@ export const UNIT_TYPES = {
     plural: 'Chevaliers',
     faction: 'kingdom',
     model: 'knight',
+    civ: { model: 'villager', culture: 'west' }, // villageois de ce peuple
     stats: { hp: 110, armor: 2, damage: [11, 16], range: 0.75, cooldown: 1.15, speed: 1.35, block: 0.2, dodge: 0, mass: 1.3 },
     levels: [
       { title: 'Écuyer', moves: ['slash'] },
@@ -47,6 +49,7 @@ export const UNIT_TYPES = {
     plural: 'Samouraïs',
     faction: 'shogunate',
     model: 'samurai',
+    civ: { model: 'villager', culture: 'east' }, // villageois de ce peuple
     stats: { hp: 90, armor: 1, damage: [14, 20], range: 0.85, cooldown: 0.9, speed: 1.75, block: 0, dodge: 0.16, mass: 1 },
     levels: [
       { title: 'Ashigaru', moves: ['slash'] },
@@ -69,6 +72,7 @@ export const UNIT_TYPES = {
     plural: 'Gobelins',
     faction: 'goblins',
     model: 'goblin',
+    civ: { model: 'goblin' }, // villageois de ce peuple
     stats: { hp: 55, armor: 0, damage: [7, 11], range: 0.65, cooldown: 0.7, speed: 2.1, block: 0, dodge: 0.25, mass: 0.6 },
     levels: [
       { title: 'Gobelin des cavernes', moves: ['stab'] },
@@ -91,6 +95,7 @@ export const UNIT_TYPES = {
     plural: 'Orcs',
     faction: 'orcs',
     model: 'orc',
+    civ: { model: 'orc' }, // villageois de ce peuple
     stats: { hp: 150, armor: 2, damage: [15, 22], range: 0.9, cooldown: 1.3, speed: 1.2, block: 0, dodge: 0, mass: 1.7 },
     levels: [
       { title: 'Grunt', moves: ['smash'] },
@@ -113,6 +118,7 @@ export const UNIT_TYPES = {
     plural: 'Hommes-ours',
     faction: 'bears',
     model: 'bear',
+    civ: { model: 'bear' }, // villageois de ce peuple
     stats: { hp: 190, armor: 1, damage: [17, 25], range: 0.95, cooldown: 1.35, speed: 1.25, block: 0, dodge: 0, mass: 2.2 },
     levels: [
       { title: 'Ourson', moves: ['swipe'] },
