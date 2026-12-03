@@ -57,6 +57,44 @@ export class World {
   }
 
   // Direction praticable la plus proche de celle voulue (contourne l'eau et les obstacles).
+  // Chemin de case en case (A*, 8 directions sans couper les coins), du point (x0, y0) à la
+  // case de (x1, y1). Renvoie les centres des cases à traverser, ou null si introuvable.
+  findPath(x0, y0, x1, y1, maxNodes = 2500) {
+    const W = this.w, sx = Math.floor(x0), sy = Math.floor(y0), gx = Math.floor(x1), gy = Math.floor(y1);
+    if (sx === gx && sy === gy) return [];
+    const ok = (tx, ty) => tx >= 0 && ty >= 0 && tx < W && ty < this.h && this.walkable(tx + 0.5, ty + 0.5);
+    const start = sy * W + sx, goal = gy * W + gx;
+    const g = new Map([[start, 0]]), from = new Map(), open = [[Math.hypot(gx - sx, gy - sy), start]];
+    let n = 0;
+    while (open.length && n++ < maxNodes) {
+      // petite file de priorité : on prend le plus petit (listes courtes)
+      let bi = 0;
+      for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i;
+      const [, cur] = open[bi];
+      open[bi] = open[open.length - 1];
+      open.pop();
+      if (cur === goal) {
+        const out = [];
+        for (let c = goal; c !== start; c = from.get(c)) out.push({ x: (c % W) + 0.5, y: Math.floor(c / W) + 0.5 });
+        return out.reverse();
+      }
+      const cx = cur % W, cy = (cur - cx) / W, gc = g.get(cur);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const nx = cx + dx, ny = cy + dy, ni = ny * W + nx;
+        // la case d'arrivée peut être pleine (arbre, chantier) : on s'arrête à côté
+        if (ni !== goal && !ok(nx, ny)) continue;
+        if (dx && dy && (!ok(cx + dx, cy) || !ok(cx, cy + dy))) continue;
+        const ng = gc + (dx && dy ? 1.414 : 1) + Math.abs(this.levels[ni] - this.levels[cur]) * 0.5;
+        if (g.has(ni) && g.get(ni) <= ng) continue;
+        g.set(ni, ng);
+        from.set(ni, cur);
+        open.push([ng + Math.hypot(gx - nx, gy - ny), ni]);
+      }
+    }
+    return null;
+  }
+
   steer(x, y, vx, vy) {
     const sp = Math.hypot(vx, vy);
     if (!sp) return null;

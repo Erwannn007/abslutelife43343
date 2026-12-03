@@ -79,8 +79,26 @@ export class WorkSystem {
 
   // Avance vers un point ; true quand il y est.
   goTo(u, x, y, near = 0.3) {
-    const dx = x - u.x, dy = y - u.y, d = Math.hypot(dx, dy);
-    if (d <= near) { u.vx = u.vy = 0; return true; }
+    const d0 = Math.hypot(x - u.x, y - u.y);
+    if (d0 <= near) { u.vx = u.vy = 0; u.pathGoal = null; return true; }
+    // chemin de case en case (contourne maisons, arbres, rochers), recalculé si le but change
+    // ou toutes les 4 secondes ; à défaut, tout droit
+    const g = this.game, now = g.time;
+    const key = `${x.toFixed(2)},${y.toFixed(2)}`;
+    if (u.pathGoal !== key || now - u.pathT > 4) {
+      u.path = (d0 > 1.2 && g.world.findPath(u.x, u.y, x, y, 1500)) || [];
+      u.pathGoal = key;
+      u.pathT = now;
+    }
+    let tx = x, ty = y;
+    while (u.path.length) {
+      const p = u.path[0];
+      if (u.path.length > 1 && Math.hypot(p.x - u.x, p.y - u.y) < 0.4) { u.path.shift(); continue; }
+      if (u.path.length === 1) { u.path.length = 0; break; } // dernière case : on vise le point exact
+      tx = p.x; ty = p.y;
+      break;
+    }
+    const dx = tx - u.x, dy = ty - u.y, d = Math.hypot(dx, dy) || 1;
     const sp = u.stats.speed * (u.load ? 0.8 : 1);
     u.vx = (dx / d) * sp;
     u.vy = (dy / d) * sp;
