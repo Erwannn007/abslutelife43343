@@ -7,7 +7,7 @@ import { SIZES } from '../../entities/personality.js';
 // Cadre de cuisson d'un humain (large pour les colosses de haut niveau ; rogné ensuite).
 export const SPRITE = { W: 112, H: 112, AX: 56, AY: 90 };
 export const HEAD_HEIGHT = 30;
-const MAX_CACHED = 7000; // au-delà, les images les plus anciennes sont oubliées (recuites si besoin)
+const MAX_CACHED = 3000; // au-delà, les images les plus anciennes sont oubliées (recuites si besoin)
 
 // ---- « apparence » d'un individu : quel modèle, quel équipement, quelle échelle.
 // gfx = { model, look, key, scale }
@@ -82,7 +82,7 @@ export class SpriteCache {
     const vk = variant ? variant.key : '';
     const key = `${gfx.key}|${vk}|${anim}|${dir}|${frame}|${flash ? 1 : 0}`;
     let s = this.map.get(key);
-    if (s) return s;
+    if (s) { this.map.delete(key); this.map.set(key, s); return s; } // les plus récentes restent
     if (flash) {
       const base = this.get(gfx, anim, dir, frame, false, variant);
       s = { img: silhouette(base.img, '#ffffff'), ox: base.ox, oy: base.oy };
@@ -98,7 +98,11 @@ export class SpriteCache {
       }));
     }
     this.map.set(key, s);
-    if (this.map.size > MAX_CACHED) this.map.delete(this.map.keys().next().value);
+    if (this.map.size > MAX_CACHED) {
+      const k = this.map.keys().next().value, old = this.map.get(k);
+      this.map.delete(k);
+      if (old && old.img && old.img !== s.img) { old.img.width = 0; old.img.height = 0; } // mémoire rendue (iPhone)
+    }
     return s;
   }
 

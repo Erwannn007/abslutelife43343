@@ -1,5 +1,5 @@
 // Service worker : réseau d'abord (pour recevoir les mises à jour), cache en secours (hors-ligne).
-const CACHE = 'absolute-life-v8';
+const CACHE = 'absolute-life-v9';
 
 self.addEventListener('install', () => self.skipWaiting());
 

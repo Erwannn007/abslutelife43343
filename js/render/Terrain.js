@@ -57,14 +57,20 @@ export class Terrain {
     return { x: (i0 - j0 - N) * 16, y: (i0 + j0) * 8 - TOP };
   }
 
-  cached(map, key, make) {
+  // force : on cuit même si le budget de l'image est épuisé (sinon un trou noir apparaîtrait)
+  cached(map, key, make, force = false) {
     let c = map.get(key);
     if (c) { map.delete(key); map.set(key, c); return c; }
-    if (this.builds >= CONFIG.TERRAIN.buildsPerFrame) return null;
+    if (!force && this.builds >= CONFIG.TERRAIN.buildsPerFrame) return null;
     this.builds++;
     c = make();
     map.set(key, c);
-    if (map.size > CONFIG.TERRAIN.cacheSize) map.delete(map.keys().next().value);
+    if (map.size > CONFIG.TERRAIN.cacheSize) {
+      const k = map.keys().next().value, old = map.get(k);
+      map.delete(k);
+      // sur iPhone, la mémoire des canvas est comptée serré : on la rend tout de suite
+      if (old) { old.width = 0; old.height = 0; }
+    }
     return c;
   }
 
@@ -83,12 +89,16 @@ export class Terrain {
     // 1) l'eau, 2) la terre par-dessus (dans l'ordre des diagonales)
     for (const [cx, cy, o] of vis) {
       if (!this.hasWater[cy * this.ncx + cx]) continue;
-      const c = this.cached(this.water, (cy * 4096 + cx) * 4 + frame, () => this.build(cx, cy, frame));
-      if (c) b.drawImage(c, o.x, o.y);
+      const base = (cy * 4096 + cx) * 4;
+      // l'image d'eau pas encore cuite : on garde une autre image de la même eau (jamais de trou)
+      let c = this.cached(this.water, base + frame, () => this.build(cx, cy, frame));
+      for (let f = 1; !c && f < WATER_FRAMES; f++) c = this.water.get(base + (frame + f) % WATER_FRAMES);
+      if (!c) c = this.cached(this.water, base + frame, () => this.build(cx, cy, frame), true);
+      b.drawImage(c, o.x, o.y);
     }
     for (const [cx, cy, o] of vis) {
-      const c = this.cached(this.land, cy * 4096 + cx, () => this.build(cx, cy, -1));
-      if (c) b.drawImage(c, o.x, o.y);
+      const c = this.cached(this.land, cy * 4096 + cx, () => this.build(cx, cy, -1), true);
+      b.drawImage(c, o.x, o.y);
     }
   }
 
