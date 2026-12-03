@@ -4,6 +4,7 @@
 import { UNIT_TYPES, MAX_LEVEL, LEVEL_XP } from '../entities/unitTypes.js';
 import { SCARS } from '../render/models/common.js';
 import { rand, pick } from '../core/rng.js';
+import { SLAVER } from './Slavery.js';
 
 export const RENOWN_TIERS = [
   { at: 0, label: 'Inconnu' },
@@ -81,7 +82,13 @@ export class Nemesis {
   }
 
   // ---- combats
-  canKnockOut(t) { return Math.random() < KO_CHANCE; }
+  // un chasseur d'esclaves frappe pour assommer, pas pour tuer (surtout un villageois)
+  canKnockOut(t, a) {
+    let p = KO_CHANCE;
+    if (a && a.raid) p = t.isCivilian ? 0.85 : 0.6;
+    else if (a && this.game.slavery) p += (SLAVER[a.type.id] || 0) * 0.3;
+    return Math.random() < p;
+  }
 
   onKill(a, t) {
     const d = a.deeds;

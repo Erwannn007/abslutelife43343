@@ -92,7 +92,7 @@ export class CombatSystem {
   kill(t, a, opts = {}) {
     const g = this.game;
     t.hp = 0;
-    if (!opts.noKO && a && g.nemesis.canKnockOut(t)) {
+    if (!opts.noKO && a && g.nemesis.canKnockOut(t, a)) {
       g.nemesis.knockOut(t, a);
       g.giveXp(a, (20 + 8 * t.level) * (a.stats.xp || 1));
       return;
