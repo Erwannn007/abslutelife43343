@@ -19,12 +19,12 @@ export class Projectiles {
       let tx = target.x, ty = target.y;
       if (spec.spread && i > 0) { tx += rand(-spec.spread, spec.spread); ty += rand(-spec.spread, spec.spread); }
       const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy) || 1;
-      const T = d / spec.speed, z0 = 16;
+      const w = this.game.world, T = d / spec.speed, z0 = 16 + w.groundZ(a.x, a.y), zt = w.groundZ(tx, ty);
       this.list.push({
         kind: spec.kind, owner: a, faction: a.faction, spec,
         x: a.x + (dx / d) * 0.3, y: a.y + (dy / d) * 0.3, z: z0,
         vx: (dx / d) * spec.speed, vy: (dy / d) * spec.speed,
-        vz: spec.arc ? (G * T) / 2 - z0 / T : 0,
+        vz: spec.arc ? (zt - z0 + (G * T * T) / 2) / T : 0,
         life: spec.arc ? T + 0.5 : 6.5 / spec.speed + 0.3, t: 0, delay: i * 0.12,
       });
     }
@@ -45,7 +45,7 @@ export class Projectiles {
       if (p.kind === 'bomb' && Math.random() < 0.5) g.effects.ember(sx, sy - p.z + 12, '#ffd34a');
       let done = false;
       if (p.spec.arc) {
-        if (p.z <= 0) { this.explode(p); done = true; }
+        if (p.vz < 0 && p.z <= g.world.groundZ(p.x, p.y)) { this.explode(p); done = true; }
       } else {
         // tir droit : touche le premier ennemi frôlé
         for (const o of g.grid.query(p.x, p.y, 0.6)) {
@@ -62,7 +62,7 @@ export class Projectiles {
   }
 
   explode(p) {
-    const g = this.game, fx = g.effects, sx = (p.x - p.y) * 16, sy = (p.x + p.y) * 8;
+    const g = this.game, fx = g.effects, sx = (p.x - p.y) * 16, sy = (p.x + p.y) * 8 - g.world.groundZ(p.x, p.y);
     fx.ring(sx, sy, p.spec.aoe * 20, '#ffb347', 0.4);
     fx.ring(sx, sy, p.spec.aoe * 12, '#fff3b0', 0.25);
     fx.sparks(sx, sy - 4, 14);
@@ -100,7 +100,8 @@ export class Projectiles {
         b.fillStyle = '#e0a0ff'; b.fillRect(x - 1, y - 1, 2, 2);
       }
       // ombre au sol
-      if (p.z > 2) { b.fillStyle = 'rgba(10,30,12,0.35)'; b.fillRect(x - 2, Math.round((p.x + p.y) * 8) - 1, 5, 2); }
+      const gz = this.game.world.groundZ(p.x, p.y);
+      if (p.z > gz + 2) { b.fillStyle = 'rgba(10,30,12,0.35)'; b.fillRect(x - 2, Math.round((p.x + p.y) * 8 - gz) - 1, 5, 2); }
     }
   }
 }

@@ -53,7 +53,8 @@ export class Grass {
       for (let tx = 0; tx < world.w; tx++) {
         const o = (ty * world.w + tx) * 4;
         const t = TILES[world.tile(tx, ty)];
-        this.data[o] = hash(tx, ty, 91) < (t.tufts || 0) ? 1 : 0;
+        // pas de touffe sous un objet (arbre, rocher…)
+        this.data[o] = !world.obj(tx, ty) && hash(tx, ty, 91) < (t.tufts || 0) ? 1 : 0;
         this.data[o + 1] = 0.2 + hash(tx, ty, 92) * 0.6;
         this.data[o + 2] = 0.2 + hash(tx, ty, 93) * 0.6;
         this.data[o + 3] = ((hash(tx, ty, 94) * SHAPES.length) | 0) + hash(tx, ty, 95) * 0.99;
@@ -66,7 +67,7 @@ export class Grass {
     const o = (ty * this.world.w + tx) * 4, D = this.data;
     if (!D[o]) return;
     const x = tx + D[o + 1], y = ty + D[o + 2];
-    const sx = (x - y) * 16, sy = (x + y) * 8;
+    const sx = (x - y) * 16, sy = (x + y) * 8 - this.world.level(tx, ty) * 8;
     const v = D[o + 3] | 0;
     this.wind.sample(sx, sy, t, (D[o + 3] - v) * 6.28);
     let s = Math.round(this.wind.sway);

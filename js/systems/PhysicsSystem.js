@@ -19,10 +19,10 @@ export class PhysicsSystem {
         if (d < 0.001) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d = Math.hypot(dx, dy); }
         const push = (R - d) * 0.5, nx = dx / d, ny = dy / d;
         const mu = u.stats.mass || 1, mo = o.stats.mass || 1, s = mu + mo;
-        u.x -= nx * push * (mo / s) * 2;
-        u.y -= ny * push * (mo / s) * 2;
-        o.x += nx * push * (mu / s) * 2;
-        o.y += ny * push * (mu / s) * 2;
+        const w = this.game.world, ku = push * (mo / s) * 2, ko = push * (mu / s) * 2;
+        // on ne pousse personne dans l'eau ou dans un arbre
+        if (w.walkable(u.x - nx * ku, u.y - ny * ku)) { u.x -= nx * ku; u.y -= ny * ku; }
+        if (w.walkable(o.x + nx * ko, o.y + ny * ko)) { o.x += nx * ko; o.y += ny * ko; }
       }
     }
   }

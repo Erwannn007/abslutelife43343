@@ -80,6 +80,7 @@ export class AISystem {
   }
 
   update(dt) {
+    this.dt = dt;
     for (const u of this.game.units) {
       if (!u.alive || u.z > 0) continue;
       u.cooldown -= dt;
@@ -212,12 +213,13 @@ export class AISystem {
     }
   }
 
+  // Relevé après un K.O. : il s'éloigne en boitant des ennemis, puis disparaît (et reviendra).
   escape(u) {
-    const w = this.game.world;
-    const opts = [[u.x, 0, u.x], [w.w - u.x, 1, u.y], [u.y, 2, u.y], [w.h - u.y, 3, u.x]];
-    opts.sort((a, b) => a[0] - b[0]);
-    if (opts[0][0] < 0.6) { this.game.nemesis.vanish(u); return; }
-    const side = opts[0][1], dx = side === 0 ? -1 : side === 1 ? 1 : 0, dy = side === 2 ? -1 : side === 3 ? 1 : 0;
+    u.escapeT -= this.game.ai.dt || 1 / 60;
+    if (u.escapeT <= 0) { this.game.nemesis.vanish(u); return; }
+    const e = this.findEnemy(u) || u.koBy;
+    let dx = 1, dy = 0;
+    if (e) { dx = u.x - e.x; dy = u.y - e.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d; }
     u.vx = dx * u.stats.speed * 0.7;
     u.vy = dy * u.stats.speed * 0.7;
     u.face(dx, dy);

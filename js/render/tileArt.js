@@ -1,5 +1,6 @@
 // Tuiles du sol (port de blockBuffer de BRAINLESS) : losange 32x16, grain par hash,
-// et pour les bords du monde un bloc avec ses flancs de terre et la lèvre d'herbe.
+// avec ses flancs (falaise de terre, sable ou roche) quand la case est en hauteur,
+// et la lèvre d'herbe qui coule sur le flanc.
 import { makeBuffer, hash, ramp } from './raster.js';
 import { TILE_W, TILE_H, rowSpan } from './iso.js';
 
@@ -9,7 +10,7 @@ export function tileBuffer(tile, v, sideH = 0) {
   const b = makeBuffer(TILE_W, TILE_H + sideH);
   const top = tile.top, seed = tile.id * 31 + v * 7;
 
-  // flancs (seulement au bord du monde)
+  // flancs : hauteur de la case (+ bord du monde)
   for (let x = 0; x < TILE_W && sideH > 0; x++) {
     const edge = x < 16 ? 8 + (x >> 1) : 8 + ((31 - x) >> 1);
     const left = x < 16;
@@ -36,6 +37,21 @@ export function tileBuffer(tile, v, sideH = 0) {
       if (h < 0.13) s = 0; else if (h > 0.88) s = 2;
       if (tile.grassy && h > 0.972) { s = 3; b.set(x, r + 1, top[0]); }
       b.set(x, r, top[s]);
+    }
+  }
+  return Object.assign(b, { ox: 16, oy: 0 });
+}
+
+// Eau animée (4 images) : vaguelettes en sinus, comme BRAINLESS.
+export function waterBuffer(tile, frame, v) {
+  const C = tile.top, b = makeBuffer(TILE_W, TILE_H);
+  for (let r = 0; r < 16; r++) {
+    const [x0, x1] = rowSpan(r);
+    for (let x = x0; x <= x1; x++) {
+      const w = Math.sin(x * 0.45 + r * 1.3 + (frame * Math.PI) / 2 + v * 1.7) + Math.sin(x * 0.2 - r * 0.7 - (frame * Math.PI) / 2);
+      let s = 1;
+      if (w > 1.55) s = 3; else if (w > 1.05) s = 2; else if (w < -1.4) s = 0;
+      b.set(x, r, C[s]);
     }
   }
   return Object.assign(b, { ox: 16, oy: 0 });

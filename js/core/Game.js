@@ -17,6 +17,8 @@ import { CombatSystem } from '../systems/CombatSystem.js';
 import { PhysicsSystem } from '../systems/PhysicsSystem.js';
 import { Projectiles } from '../systems/Projectiles.js';
 import { Nemesis } from '../systems/Nemesis.js';
+import { Time } from '../systems/Time.js';
+import { MAX_LEVEL as MAX_HEIGHT } from '../world/tiles.js';
 import { buildTools } from '../tools/tools.js';
 import { fromIso } from '../render/iso.js';
 import { MainMenu } from '../ui/MainMenu.js';
@@ -43,6 +45,7 @@ export class Game {
     this.physics = new PhysicsSystem(this);
     this.projectiles = new Projectiles(this);
     this.nemesis = new Nemesis(this);
+    this.clock = new Time(this); // jours, nuits, années
     this.world = null;
     this.units = [];
     this.mode = 'menu'; // 'menu' (aperçu en fond) | 'play'
@@ -91,7 +94,8 @@ export class Game {
     this.nemesis.clear();
     this.renderer.setWorld(world);
     // limites de la caméra = boîte du losange du monde (en pixels iso)
-    this.camera.setBounds({ x0: -world.h * 16, x1: world.w * 16, y0: 0, y1: (world.w + world.h) * 8 + 16 });
+    this.camera.setBounds({ x0: -world.h * 16, x1: world.w * 16, y0: -MAX_HEIGHT * 8, y1: (world.w + world.h) * 8 + 16 });
+    this.clock.reset();
     this.camera.centerOn((world.w - world.h) * 8, (world.w + world.h) * 4);
   }
 
@@ -126,7 +130,13 @@ export class Game {
 
   spawnUnit(typeId, x, y, level = this.spawnLevel) {
     if (!this.world || !this.world.contains(x, y)) return null;
+    // on ne pose personne dans l'eau ni dans un arbre : la case praticable la plus proche
+    const spot = this.world.nearestWalkable(x, y, 2);
+    if (!spot) return null;
+    x = spot.x;
+    y = spot.y;
     const u = new Unit(UNIT_TYPES[typeId], x, y, level);
+    u.gz = this.world.groundZ(x, y);
     this.units.push(u);
     this.bus.emit('spawn', u);
     return u;
@@ -140,7 +150,10 @@ export class Game {
     const fn = this.tool && this.tool[phase];
     if (!fn) return;
     const p = this.camera.screenToWorld(sx, sy);
-    fn.call(this.tool, this, fromIso(p.x, p.y), p);
+    // le point touché est sur le relief : on corrige par la hauteur du sol (quelques itérations)
+    let w = fromIso(p.x, p.y);
+    for (let i = 0; i < 3 && this.world; i++) w = fromIso(p.x, p.y + this.world.groundZ(w.x, w.y));
+    fn.call(this.tool, this, w, p);
   }
 
   // Soldat vivant sous un point écran (pixels iso), le plus en avant d'abord.
@@ -181,6 +194,7 @@ export class Game {
     if (this.paused) return;
     dt *= this.speed;
     this.time += dt;
+    this.clock.update(dt);
     this.grid.rebuild(this.units);
     this.ai.update(dt);
     for (const u of this.units) u.update(dt, this);
@@ -201,8 +215,8 @@ export class Game {
       this.previewT -= dt;
       if (this.previewT <= 0) {
         for (let i = 0; i < 3; i++) {
-          this.spawnUnit('knight', cx - 4 + rand(-0.5, 0.5), cy - 3 + i * 1.5 + 3);
-          this.spawnUnit('samurai', cx + 1 + i * 1.5, cy - 4 + rand(-0.5, 0.5));
+          this.spawnUnit('knight', cx - 3 + rand(-0.5, 0.5), cy + i * 1.2);
+          this.spawnUnit('samurai', cx + 1 + i * 1.2, cy - 3 + rand(-0.5, 0.5));
         }
         this.previewT = 3;
       }

@@ -34,6 +34,8 @@ export class Unit {
     this.escaping = false; // se relève et fuit vers le bord du monde
     this.morale = 1;       // bonus de dégâts près d'une légende alliée
     this.refreshVariant();
+    this.gz = 0;           // hauteur du sol sous ses pieds (px)
+    this.age = 17 + Math.floor(Math.random() * 14);
     this.x = x;
     this.y = y;
     this.z = CONFIG.UNITS.spawnHeight; // tombe du ciel à l'apparition
@@ -90,10 +92,13 @@ export class Unit {
   addScar(s) {
     if (!this.scars.includes(s)) this.scars.push(s);
     this.refreshVariant();
+    this.gz = 0;           // hauteur du sol sous ses pieds (px)
+    this.age = 17 + Math.floor(Math.random() * 14);
   }
 
   get sx() { return (this.x - this.y) * 16; }
-  get sy() { return (this.x + this.y) * 8; }
+  // y écran au niveau du sol (le relief soulève le personnage)
+  get sy() { return (this.x + this.y) * 8 - this.gz; }
   get title() { return this.type.levels[this.level - 1].title; }
   get moves() { return this.type.levels[this.level - 1].moves; }
   get nextXp() { return this.level < MAX_LEVEL ? LEVEL_XP[this.level] : null; }
@@ -230,15 +235,27 @@ export class Unit {
       const m = this.move.dash;
       if (this.frame >= m.from && this.frame < m.to && this.dashDir.left > 0) {
         const step = Math.min(this.dashDir.left, m.speed * dt);
-        this.x += this.dashDir.x * step;
-        this.y += this.dashDir.y * step;
-        this.dashDir.left -= step;
+        const nx = this.x + this.dashDir.x * step, ny = this.y + this.dashDir.y * step;
+        if (game.world.walkable(nx, ny)) { this.x = nx; this.y = ny; this.dashDir.left -= step; }
+        else this.dashDir.left = 0; // un obstacle arrête la ruée
         if (Math.random() < 0.6) game.effects.ghost(game.sprites.get(this.type, this.level, this.anim, this.dir, this.frame, false, this.persona.size, this.variant), this.sx, this.sy - this.z);
       }
     }
 
-    this.x += (this.vx + this.kx) * dt;
-    this.y += (this.vy + this.ky) * dt;
+    // contourne l'eau, les arbres et les rochers ; ne traverse jamais un obstacle
+    const w = game.world;
+    if (this.vx || this.vy) {
+      const st = w.steer(this.x, this.y, this.vx, this.vy);
+      if (st) { this.vx = st[0]; this.vy = st[1]; }
+    }
+    const nx = this.x + (this.vx + this.kx) * dt, ny = this.y + (this.vy + this.ky) * dt;
+    if (w.walkable(nx, ny)) { this.x = nx; this.y = ny; }
+    else if (w.walkable(nx, this.y)) this.x = nx;
+    else if (w.walkable(this.x, ny)) this.y = ny;
+    else { this.kx = this.ky = 0; }
+    // le personnage suit le relief en douceur
+    const gz = w.groundZ(this.x, this.y);
+    this.gz += (gz - this.gz) * Math.min(1, dt * 14);
     const damp = Math.exp(-9 * dt);
     this.kx *= damp;
     this.ky *= damp;

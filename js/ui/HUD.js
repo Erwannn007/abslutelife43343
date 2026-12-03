@@ -25,7 +25,14 @@ export class HUD {
     this.speedBtn = el('button', { class: 'wbtn', onclick: () => this.cycleSpeed() }, [el('img', { src: ICON_URL.fast, alt: 'Vitesse' }), this.speedTxt]);
     const menuBtn = el('button', { class: 'wbtn', onclick: () => game.openMenu() }, [el('img', { src: ICON_URL.menu, alt: 'Menu' })]);
 
-    this.root = el('div', { class: 'hud-top hidden' }, [banners, el('div', { class: 'hud-btns' }, [this.pauseBtn, this.speedBtn, menuBtn])]);
+    // horloge : soleil ou lune, année et jour
+    this.clockImg = el('img', { src: ICON_URL.sun, alt: '' });
+    this.clockTxt = el('span');
+    this.clockTag = el('div', { class: 'parch clock' }, [this.clockImg, this.clockTxt]);
+    this.root = el('div', { class: 'hud-top hidden' }, [
+      banners,
+      el('div', { class: 'hud-right' }, [el('div', { class: 'hud-btns' }, [this.pauseBtn, this.speedBtn, menuBtn]), this.clockTag]),
+    ]);
     game.ui.append(this.root);
     setInterval(() => this.refresh(), 250);
   }
@@ -45,6 +52,10 @@ export class HUD {
 
   refresh() {
     if (this.root.classList.contains('hidden')) return;
+    const clk = this.game.clock;
+    this.clockTxt.textContent = clk.label();
+    const night = clk.isNight;
+    if (night !== this.night) { this.night = night; this.clockImg.src = night ? ICON_URL.moon : ICON_URL.sun; }
     const n = {};
     for (const u of this.game.units) if (u.alive) n[u.type.id] = (n[u.type.id] || 0) + 1;
     for (const [id, c] of Object.entries(this.counters)) {

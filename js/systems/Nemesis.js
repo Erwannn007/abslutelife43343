@@ -162,19 +162,21 @@ export class Nemesis {
     }
   }
 
-  // Il se relève et s'enfuit en boitant vers le bord du monde.
+  // Il se relève et s'enfuit en boitant loin des combats, puis disparaît.
   wake(u) {
     u.ko = false;
     u.alive = true;
     u.escaping = true;
+    u.escapeT = 5;
     u.hp = Math.max(1, u.maxHp * 0.2);
     u.state = 'idle';
     u.setAnim('walk');
     this.game.effects.text(u.sx, u.sy - 34, '…', '#cfd6e4');
   }
 
-  // Arrivé au bord : il disparaît du monde (et reviendra).
+  // Hors de vue : il disparaît du monde (et reviendra).
   vanish(u) {
+    this.game.effects.dust(u.sx, u.sy, 8);
     u.remove = true;
     u.escaping = false;
     this.returning.push({ u, at: this.game.time + rand(35, 90) });
@@ -201,10 +203,19 @@ export class Nemesis {
     u.target = null;
     u.taunted = false;
     u.z = 0;
-    // il revient par un bord du monde
-    const w = g.world, side = Math.floor(Math.random() * 4);
-    u.x = side === 0 ? 0.5 : side === 1 ? w.w - 0.5 : rand(1, w.w - 1);
-    u.y = side === 2 ? 0.5 : side === 3 ? w.h - 0.5 : rand(1, w.h - 1);
+    // il revient d'un endroit praticable, plutôt près de son ennemi juré
+    const w = g.world, near = u.nemesis || u;
+    let spot = null;
+    for (let i = 0; i < 200 && !spot; i++) {
+      const r = i < 120 ? rand(6, 12) : rand(2, w.w);
+      const a = rand(0, Math.PI * 2);
+      const x = near.x + Math.cos(a) * r, y = near.y + Math.sin(a) * r;
+      if (w.walkable(x, y)) spot = { x, y };
+    }
+    if (!spot) return;
+    u.x = spot.x;
+    u.y = spot.y;
+    u.gz = w.groundZ(u.x, u.y);
     this.remember(u, 'returned', u);
     this.addRenown(u, 15);
     this.checkEpithet(u);

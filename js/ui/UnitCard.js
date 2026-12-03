@@ -73,7 +73,7 @@ export class UnitCard {
     this.faction.style.background = this.game.factionColor(u.faction);
     this.name.textContent = u.name;
     this.epithet.textContent = u.epithet ? `« ${u.epithet} »` : '';
-    this.title.textContent = `${u.title} · Niv ${u.level}`;
+    this.title.textContent = `${u.title} · Niv ${u.level} · ${u.age} ans`;
     const fem = u.persona.sex === 'female';
     const chips = [
       el('span', { class: 'chip size', text: fem ? 'Femme' : 'Homme' }),
@@ -94,7 +94,7 @@ export class UnitCard {
   refresh() {
     const u = this.unit;
     if (!u) return;
-    const sig = `${u.level}|${u.epithet}|${u.scars.length}|${u.memory.length}|${u.memory[0] && u.memory[0].t}|${u.nemesis && u.nemesis.id}`;
+    const sig = `${u.level}|${u.age}|${u.epithet}|${u.scars.length}|${u.memory.length}|${u.memory[0] && u.memory[0].t}|${u.nemesis && u.nemesis.id}`;
     if (sig !== this.sig) { this.sig = sig; this.renderStatic(u); }
     if (u.remove || (!u.alive && !u.ko)) {
       this.state.textContent = u.remove ? ' · Disparu' : ' · Tombé au combat';

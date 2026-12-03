@@ -4,6 +4,10 @@ import { Grass } from './Grass.js';
 import { Wind } from './Wind.js';
 import { makeBuffer } from './raster.js';
 import { headHeightOf } from './sprites/SpriteCache.js';
+import { buildObjectArt, VARIANTS as OBJ_VARIANTS, SWAY } from './objectArt.js';
+import { OBJECTS } from '../world/objects.js';
+import { hash } from './raster.js';
+import { skyAt } from '../systems/Time.js';
 
 // Rendu pixel art : la scène est dessinée en pixels de jeu dans un petit tampon
 // (projection iso), puis agrandie d'un bloc à l'écran sans lissage.
@@ -22,6 +26,7 @@ export class Renderer {
     this.live = [];
     this.dead = [];
     this.shadow = makeShadow();
+    this.objArt = buildObjectArt();
   }
 
   resize() {
@@ -54,7 +59,7 @@ export class Renderer {
     b.fillRect(0, 0, bw, bh);
     if (this.world) {
       b.setTransform(1, 0, 0, 1, -ix, -iy);
-      this.terrain.draw(b, ix, iy, bw, bh);
+      this.terrain.draw(b, ix, iy, bw, bh, bw * bh > CONFIG.GRASS.maxPixels ? 0 : t);
       this.drawScene(b, game, ix, iy, bw, bh, t);
       game.projectiles.draw(b, t);
       game.effects.drawWorld(b);
@@ -63,7 +68,42 @@ export class Renderer {
     }
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.buf, 0, 0, bw, bh, -(left - ix) * z, -(top - iy) * z, bw * z, bh * z);
+    if (this.world && game.clock) this.drawSky(ctx, game, left, top, z, t);
     game.effects.drawScreen(ctx, (x, y) => [(x - left) * z, (y - top) * z], z, this.dpr);
+  }
+
+  // Jour et nuit : teinte multipliée sur toute la scène, puis lucioles la nuit.
+  drawSky(ctx, game, left, top, z, t) {
+    const sky = skyAt(game.clock.dayFrac);
+    if (sky.tint) {
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = sky.tint;
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    if (sky.night > 0.05) {
+      // lucioles au-dessus de l'herbe et des forêts (positions fixes dans le monde, qui dérivent)
+      const w = this.world, W = this.canvas.width, H = this.canvas.height;
+      ctx.globalCompositeOperation = 'lighter';
+      const tx0 = Math.max(0, Math.floor((left / 16 + top / 8) / 2) - 2), ty0 = Math.max(0, Math.floor((top / 8 - left / 16) / 2) - 30);
+      let n = 0;
+      for (let ty = ty0; ty < Math.min(w.h, ty0 + 70) && n < 60; ty++) {
+        for (let tx = tx0; tx < Math.min(w.w, tx0 + 70) && n < 60; tx++) {
+          if (hash(tx, ty, 501) > 0.05 || !w.walkable(tx + 0.5, ty + 0.5)) continue;
+          const ph = hash(tx, ty, 502) * 6.28;
+          const fx = tx + 0.5 + Math.sin(t * 0.7 + ph) * 0.6, fy = ty + 0.5 + Math.cos(t * 0.5 + ph) * 0.6;
+          const sx = ((fx - fy) * 16 - left) * z, sy = ((fx + fy) * 8 - w.level(tx, ty) * 8 - 10 - Math.sin(t * 1.3 + ph) * 4 - top) * z;
+          if (sx < 0 || sy < 0 || sx > W || sy > H) continue;
+          const a = sky.night * (0.5 + 0.5 * Math.sin(t * 3 + ph));
+          ctx.fillStyle = `rgba(200,255,120,${a * 0.35})`;
+          ctx.fillRect(sx - z * 1.5, sy - z * 1.5, z * 3, z * 3);
+          ctx.fillStyle = `rgba(240,255,170,${a})`;
+          ctx.fillRect(sx - z * 0.5, sy - z * 0.5, z, z);
+          n++;
+        }
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
   }
 
   // Ordre de dessin : diagonale par diagonale (x + y), touffes puis unités.
@@ -72,7 +112,7 @@ export class Renderer {
     live.length = 0;
     dead.length = 0;
     for (const u of game.units) {
-      const sx = (u.x - u.y) * 16, sy = (u.x + u.y) * 8;
+      const sx = u.sx, sy = u.sy;
       if (sx < ix - 40 || sx > ix + bw + 40 || sy < iy - 20 || sy > iy + bh + 60) continue;
       (u.alive ? live : dead).push(u);
     }
@@ -91,20 +131,36 @@ export class Renderer {
     }
     const sel = game.selected;
     if (sel && sel.alive) this.drawSelection(b, sel, t);
-    for (const u of live) b.drawImage(this.shadow, Math.round((u.x - u.y) * 16) - 8, Math.round((u.x + u.y) * 8) - 3);
+    for (const u of live) b.drawImage(this.shadow, Math.round(u.sx) - 8, Math.round(u.sy) - 3);
 
     const tufts = bw * bh < CONFIG.GRASS.maxPixels;
-    const d0 = Math.max(0, Math.floor(iy / 8) - 1), d1 = Math.min(w.w + w.h - 2, Math.ceil((iy + bh) / 8) + 3);
+    // les objets hauts (arbres) dépassent vers le haut : on commence quelques diagonales plus tôt
+    const d0 = Math.max(0, Math.floor(iy / 8) - 2), d1 = Math.min(w.w + w.h - 2, Math.ceil((iy + bh) / 8) + 20);
     let k = 0;
     for (let d = d0; d <= d1; d++) {
-      if (tufts) {
-        const a = Math.max(0, d - (w.h - 1), Math.floor(((ix - 24) / 16 + d) / 2));
-        const z = Math.min(w.w - 1, d, Math.ceil(((ix + bw + 24) / 16 + d) / 2));
-        for (let tx = a; tx <= z; tx++) this.grass.draw(b, tx, d - tx, t);
+      const a = Math.max(0, d - (w.h - 1), Math.floor(((ix - 60) / 16 + d) / 2));
+      const z = Math.min(w.w - 1, d, Math.ceil(((ix + bw + 60) / 16 + d) / 2));
+      for (let tx = a; tx <= z; tx++) {
+        const ty = d - tx;
+        if (tufts) this.grass.draw(b, tx, ty, t);
+        if (w.obj(tx, ty)) this.drawObject(b, tx, ty, t);
       }
       while (k < live.length && live[k].x + live[k].y < d + 1) this.drawUnit(b, game, live[k++]);
     }
     while (k < live.length) this.drawUnit(b, game, live[k++]);
+  }
+
+  // Objet du monde (arbre, rocher…) au centre de sa case, balancé par le vent.
+  drawObject(b, tx, ty, t) {
+    const o = OBJECTS[this.world.obj(tx, ty)], frames = this.objArt[o.art][(hash(tx, ty, 77) * OBJ_VARIANTS) | 0];
+    const sx = (tx - ty) * 16, sy = (tx + ty + 1) * 8 - this.world.level(tx, ty) * 8;
+    let f = 0;
+    if (frames.length > 1) {
+      this.wind.sample(sx, sy, t, hash(tx, ty, 78) * 6.28);
+      f = Math.max(0, Math.min(SWAY - 1, Math.round(this.wind.sway * 0.8 + 1)));
+    }
+    const s = frames[f];
+    b.drawImage(s.img, sx - s.ox, sy - s.oy);
   }
 
   drawUnit(b, game, u) {
@@ -115,7 +171,7 @@ export class Renderer {
       if (left < 3) alpha = Math.max(0, left / 3);
     }
     b.globalAlpha = alpha;
-    b.drawImage(spr.img, Math.round((u.x - u.y) * 16) - spr.ox, Math.round((u.x + u.y) * 8 - u.z) - spr.oy);
+    b.drawImage(spr.img, Math.round(u.sx) - spr.ox, Math.round(u.sy - u.z) - spr.oy);
     b.globalAlpha = 1;
   }
 
@@ -133,12 +189,12 @@ export class Renderer {
     const zoomedOut = this.camera.zoom < Math.min(this.camera.vw, this.camera.vh) / 420;
     for (const u of this.live) {
       const headH = headHeightOf(u);
-      const x = Math.round((u.x - u.y) * 16) - 7, y = Math.round((u.x + u.y) * 8 - u.z) - headH - 6;
+      const x = Math.round(u.sx) - 7, y = Math.round(u.sy - u.z) - headH - 6;
       // étoiles de niveau (1 à 5), toujours visibles
       if (!zoomedOut || u === game.selected) {
         // niveaux 1-5 : pastilles dorées ; 6-8 : pastilles rouges (rangs de légende)
         const legend = u.level > 5, n = legend ? u.level - 5 : u.level;
-        const x0 = Math.round((u.x - u.y) * 16) - Math.round(n * 2.5) + 1;
+        const x0 = Math.round(u.sx) - Math.round(n * 2.5) + 1;
         for (let i = 0; i < n; i++) {
           b.fillStyle = '#2a1c08';
           b.fillRect(x0 + i * 5 - 1, y - 6, 4, 4);
