@@ -232,6 +232,15 @@ Et pour le monde :
    qui passent tout près ; un ancien esclave qui tue 3 de ses anciens maîtres devient
    « Briseur de chaînes ». Reste pour l'étape 6 : chair à canon en première ligne,
    libération des esclaves d'un village conquis.
-6. **Guerres et politique** : diplomatie, raids, sièges, duels, trahisons, scissions,
-   rébellions, tableau de hiérarchie.
+6. ✅ **Guerres et politique** (fait, `systems/Diplomacy.js`) : l'hostilité se juge par
+   royaume (deux royaumes orcs peuvent se battre, un royaume orc et un gobelin s'allier) ;
+   relations paix / méfiance / guerre / alliance avec une opinion qui bouge (morts, captures,
+   chasses aux esclaves, frontières proches, temps) ; déclarations selon le goût de la guerre
+   du peuple et le tempérament du souverain, alliés qui entrent en guerre, paix et trêve ;
+   campagnes menées par un capitaine (ou le souverain) vers le village ennemi le plus proche ;
+   conquête d'un village sans défenseurs (esclaves du peuple vainqueur libérés, vaincus
+   enchaînés par les esclavagistes), royaume sans village absorbé ; duels pour le trône ;
+   sécession d'un village lointain ; capitaines ; tableau de hiérarchie et relations dans le
+   panneau des royaumes. Restent pour plus tard : trahisons et assassinats, esclaves en
+   première ligne, sièges avec remparts.
 7. **Mode gestion** (plus tard) : prendre le contrôle d'un royaume.

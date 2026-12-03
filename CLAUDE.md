@@ -158,6 +158,10 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   (`u.runTo`). Un esclave a `role: 'slave'`, `u.slave = { master, origin… }` et prend la faction
   de son maître. Apparence : `slaveLook(L)` dans chaque modèle civil + variante `chains`.
   Planche : `CIVS=west SLAVES=1 node tools/sheet.mjs villager out.png`.
+- **Guerres et politique** `systems/Diplomacy.js` : `hostile(a, o)` est la seule règle
+  d'hostilité (IA, coups, projectiles) ; relations par paire de royaumes (`rel(a, b)`),
+  campagnes (`u.raid` avec `kind: 'war'`), conquête, duels (`u.duel`), sécessions,
+  capitaines (`k.captains`). Chronique : événements `war`.
 
 ## 4. L'interface
 
