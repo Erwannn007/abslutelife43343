@@ -340,15 +340,16 @@ export function applyVariant(parts, P, hair) {
   if (head) for (const s of V.scars || []) SCARS[s] && SCARS[s](parts, head);
   // souverain : couronne d'or (5 fleurons sur un bandeau) posée sur la tête ou le casque
   if (V.crown && head) {
-    const top = parts.filter((p) => p.group === 4).reduce((m, p) => Math.max(m, (p.b ? Math.max(p.a[2], p.b[2]) : p.a[2]) + (p.r1 || 0) * 0.55), head.a[2] + head.r1 * 0.6);
-    const [x, f] = head.a, r = head.r1 * 0.78;
+    // posée haut sur la tête (par-dessus un éventuel casque), bandeau épais et 5 grandes pointes
+    const r = head.r1 * 0.95, top = head.a[2] + head.r1 * 0.95;
+    const [x, f] = head.a;
     for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * Math.PI * 2;
+      const a = (k / 5) * Math.PI * 2 + 0.3, a2 = a + (Math.PI * 2) / 5;
       const px = x + Math.cos(a) * r, pf = f + Math.sin(a) * r;
-      parts.push({ a: [px, pf, top - 0.4], b: [x + Math.cos(a + 1.26) * r, f + Math.sin(a + 1.26) * r, top - 0.4], r1: 0.75, ramp: C.GOLD, group: 19 });
-      parts.push({ a: [px, pf, top + 0.9], r1: 0.7, ramp: C.GOLD, group: 19 });
+      parts.push({ a: [px, pf, top], b: [x + Math.cos(a2) * r, f + Math.sin(a2) * r, top], r1: 1, ramp: C.GOLD, group: 19 });
+      parts.push({ a: [px, pf, top], b: [x + Math.cos(a) * r * 1.08, f + Math.sin(a) * r * 1.08, top + 2.4], r1: 0.85, r2: 0.55, ramp: C.GOLD, group: 19 });
     }
-    parts.push({ a: [x, f + r, top + 0.6], r1: 0.55, ramp: C.LACQ, group: 19 });
+    parts.push({ a: [x, f + r, top + 0.2], r1: 0.75, ramp: C.LACQ, group: 19 });
   }
   // charge portée à deux mains (bois, pierre, minerai, nourriture)
   if (V.load && LOAD_ART[V.load]) {

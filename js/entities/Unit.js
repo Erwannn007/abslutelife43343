@@ -290,6 +290,15 @@ export class Unit {
 
     // contourne l'eau, les arbres et les rochers ; ne traverse jamais un obstacle
     const w = game.world;
+    // pris dans un obstacle (une maison bâtie sur sa case, un arbre qui a poussé) : il en sort
+    if (this.z <= 0.5 && !w.walkable(this.x, this.y)) {
+      const out = w.nearestWalkable(this.x, this.y, 3);
+      if (out) {
+        const dx = out.x - this.x, dy = out.y - this.y, d = Math.hypot(dx, dy) || 1, st = Math.min(d, 3 * dt);
+        this.x += (dx / d) * st;
+        this.y += (dy / d) * st;
+      }
+    }
     if (this.vx || this.vy) {
       const st = w.steer(this.x, this.y, this.vx, this.vy);
       if (st) { this.vx = st[0]; this.vy = st[1]; }

@@ -44,7 +44,7 @@ const colIdx = {};
 for (const c of cells) {
   const col = (colIdx[c.row] = (colIdx[c.row] ?? -1) + 1);
   const P = M.pose(c.anim, c.t);
-  if (process.env.V) { const [fem, ...scars] = process.env.V.split(','); P.V = { fem: fem === 'f', scars }; }
+  if (process.env.V) { const [fem, ...scars] = process.env.V.split(','); P.V = { fem: fem === 'f', crown: scars.includes('crown'), scars: scars.filter((s) => s !== 'crown') }; }
   if (c.fem !== undefined) P.V = { fem: c.fem, scars: [], load: c.load };
   const buf = renderModel(M.parts(P, c.L), { w: W, h: H, ox: OX, oy: OY, facing: facing(c.d), scale: c.L.scale });
   for (let y = Y0; y < Y0 + CH; y++) for (let x = X0; x < X0 + CW; x++) {

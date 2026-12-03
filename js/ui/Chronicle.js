@@ -45,8 +45,8 @@ export class Chronicle {
         case 'vanish': this.add('skull', [this.who(e.u), ', laissé pour mort, a disparu…']); break;
         case 'return':
           this.add('sword', e.foe
-            ? [this.who(e.u), ' est revenu ! Il veut la peau de ', this.who(e.foe)]
-            : [this.who(e.u), " est revenu d'entre les morts"]);
+            ? [this.who(e.u), e.u.persona.sex === 'female' ? ' est revenue ! Elle veut la peau de ' : ' est revenu ! Il veut la peau de ', this.who(e.foe)]
+            : [this.who(e.u), ` est revenu${e.u.persona.sex === 'female' ? 'e' : ''} d'entre les morts`]);
           break;
         case 'vengeance': this.add('sword', [this.who(e.u), ' s\'est vengé de ', this.who(e.t)]); break;
         case 'epithet': this.add('star', [this.who(e.u, true), ` est désormais appelé « ${e.u.epithet} »`]); break;
