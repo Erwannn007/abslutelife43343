@@ -235,7 +235,7 @@ export class Diplomacy {
       if (T.walls.sealed) this.emit('siege', { k: c.k, c: T, u: c.captain });
     }
     // le village tombe quand plus aucun de ses guerriers ne le défend et que nous y sommes
-    const defs = [...T.members].filter((m) => m.alive && m.role === 'soldier' && Math.hypot(m.x - T.x, m.y - T.y) < T.radius + 3);
+    const defs = [...T.members].filter((m) => m.alive && !m.ko && !m.escaping && !m.runTo && m.role === 'soldier' && Math.hypot(m.x - T.x, m.y - T.y) < T.radius + 3);
     const defenders = defs.length;
     // trahisons : quand tout semble perdu, un lâche passe à l'ennemi ; un traître ouvre les portes
     if (near || alive.some((u) => Math.hypot(u.x - T.x, u.y - T.y) < T.radius + 4)) {
