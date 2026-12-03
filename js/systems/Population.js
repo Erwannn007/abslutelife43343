@@ -30,14 +30,47 @@ export class Population {
     this.t += dt;
     if (this.t < CHECK) return;
     this.t = 0;
-    for (const c of this.game.camps) if (!c.dead) { this.births(c); this.enlist(c); }
+    this.n = (this.n || 0) + 1;
+    for (const c of this.game.camps) if (!c.dead) {
+      this.births(c);
+      this.enlist(c);
+      if (this.n % 5 === 0) this.jobs(c);
+    }
+  }
+
+  // ---------------------------------------------------------------- métiers selon les besoins
+  // Comme dans WorldBox, les villageois vont où le village en a besoin : à manger d'abord,
+  // puis du bois et de la pierre pour bâtir.
+  jobs(c) {
+    const g = this.game, civ = [...c.members].filter((m) => m.alive && m.role === 'civilian' && m.ageGroup === 'adult' && !m.load);
+    if (civ.length < 2) return;
+    const count = (...js) => civ.filter((m) => js.includes(m.job)).length;
+    const pop = c.population, S = c.stock;
+    const food = count('farmer', 'gatherer', 'fisher');
+    let want = null;
+    if (S.food < 4 + pop && food < Math.max(1, Math.ceil(civ.length / 3))) want = count('farmer') ? 'gatherer' : 'farmer';
+    else if (S.wood < 12 && !count('lumberjack')) want = 'lumberjack';
+    else if (S.stone < 6 && !count('miner')) want = 'miner';
+    if (!want) return;
+    // on prend quelqu'un d'un métier où l'on est nombreux (jamais le dernier bâtisseur)
+    const by = {};
+    for (const m of civ) by[m.job] = (by[m.job] || 0) + 1;
+    const FOOD = ['farmer', 'gatherer', 'fisher'], forFood = FOOD.includes(want);
+    const u = civ.filter((m) => m.job !== want && !(m.job === 'builder' && by.builder <= 1) && !(FOOD.includes(m.job) && (forFood || food <= 1)))
+      .sort((a, b) => (by[b.job] || 0) - (by[a.job] || 0))[0];
+    // pour le bois ou la pierre, on ne vide pas un autre métier
+    if (!u || (!forFood && (by[u.job] || 0) < 2)) return;
+    g.work.release(u);
+    u.job = want;
+    u.setLevel(u.level);
   }
 
   // ---------------------------------------------------------------- naissances
   births(c) {
     const now = this.game.time, members = [...c.members].filter((m) => m.alive);
     // un petit campement trouve toujours de quoi nourrir un nouveau-né ; ensuite il faut des réserves
-    if (members.length >= c.cap || (c.stock.food < BIRTH_FOOD && members.length >= 6)) return;
+    if (members.length >= c.cap) return;
+    const hungry = c.stock.food < BIRTH_FOOD && members.length >= 6; // la faim ralentit les naissances
     const adults = members.filter((m) => m.ageGroup === 'adult' && !m.slave && !m.raid);
     let men = adults.filter((m) => m.persona.sex === 'male');
     // pas d'homme au village : un homme d'un autre village du royaume (les familles voyagent)
@@ -45,7 +78,7 @@ export class Population {
     const women = adults.filter((m) => m.persona.sex === 'female' && m.age < 46 && (m.lastBirth == null || now - m.lastBirth > MOTHER_REST));
     const couples = Math.min(men.length, women.length);
     if (!couples) return;
-    const p = Math.min(0.5, BIRTH_RATE * (FERTILITY[c.type.id] || 1) * couples);
+    const p = Math.min(0.5, BIRTH_RATE * (FERTILITY[c.type.id] || 1) * couples) * (hungry ? 0.3 : 1);
     if (Math.random() < p) {
       // le père : de préférence celui qui a déjà des enfants avec elle
       const mother = pick(women);
@@ -128,11 +161,38 @@ export class Population {
       if (u.age === ADULT_AT) this.comeOfAge(u);
       else if (u.age === ELDER_AT && u.isCivilian) u.setLevel(u.level);
     }
+    // un voyageur de son peuple s'installe au village où il manque des hommes ou des femmes
+    for (const c of g.camps) if (!c.dead) this.wanderer(c);
     // chacun mange
     for (const c of g.camps) {
       const n = [...c.members].filter((m) => m.alive).length;
       c.stock.food = Math.max(0, c.stock.food - Math.floor(n / 3));
     }
+  }
+
+  wanderer(c) {
+    const g = this.game, w = g.world;
+    if (c.population >= c.cap) return;
+    const ad = [...c.members].filter((m) => m.alive && !m.slave && m.ageGroup === 'adult');
+    const men = ad.filter((m) => m.persona.sex === 'male').length, women = ad.length - men;
+    if ((men && women) || Math.random() > 0.6) return;
+    const sex = men ? 'female' : 'male';
+    let spot = null;
+    for (let k = 0; k < 20 && !spot; k++) {
+      const a = rand(0, Math.PI * 2), d = rand(7, 11), x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d;
+      if (x > 1 && y > 1 && x < w.w - 1 && y < w.h - 1 && w.walkable(x, y)) spot = { x, y };
+    }
+    if (!spot) return;
+    const counts = {};
+    for (const m of c.members) if (m.alive && m.job) counts[m.job] = (counts[m.job] || 0) + 1;
+    const u = new Unit(c.type, spot.x, spot.y, 1, { role: 'civilian', sex, job: rollJob(counts), age: 18 + Math.floor(Math.random() * 12) });
+    u.z = 0;
+    u.gz = w.groundZ(u.x, u.y);
+    u.home = c;
+    c.members.add(u);
+    g.kingdoms.giveClan(u);
+    g.units.push(u);
+    g.bus.emit('life', { kind: 'wanderer', u, c });
   }
 
   comeOfAge(u) {

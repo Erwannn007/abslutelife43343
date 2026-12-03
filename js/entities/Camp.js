@@ -5,8 +5,8 @@ let NEXT_CAMP = 1;
 
 // Ce que coûte chaque bâtiment (pris dans le stock) et le travail des bâtisseurs.
 export const BUILDINGS = {
-  house: { name: 'Maison', cost: { wood: 8, stone: 2 }, work: 8, cap: 4 },
-  hall: { name: 'Grande salle', cost: { wood: 14, stone: 8 }, work: 16, cap: 6 },
+  house: { name: 'Maison', cost: { wood: 8, stone: 2 }, work: 5, cap: 4 },
+  hall: { name: 'Grande salle', cost: { wood: 14, stone: 8 }, work: 10, cap: 6 },
   wall: { name: 'Rempart', cost: { wood: 2, stone: 1 }, work: 2, cap: 0 },
   gate: { name: 'Porte', cost: { wood: 4 }, work: 3, cap: 0 },
 };

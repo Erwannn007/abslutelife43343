@@ -98,7 +98,7 @@ export class Kingdoms {
   // Une case libre et plate autour du feu, sans coller un autre bâtiment (on garde des rues).
   findSpot(c, kind) {
     const w = this.game.world, lv = w.level(c.tx, c.ty);
-    const rMax = Math.min(7, 3 + Math.floor(c.buildings.length / 3));
+    const rMax = Math.min(8, 5 + Math.floor(c.buildings.length / 3));
     for (let r = 2; r <= rMax; r++) {
       if (c.walls && r >= c.walls.R - 1) break; // on bâtit à l'abri des remparts
       const cands = [];
@@ -107,7 +107,10 @@ export class Kingdoms {
         const tx = c.tx + dx, ty = c.ty + dy;
         if (tx < 2 || ty < 2 || tx >= w.w - 2 || ty >= w.h - 2) continue;
         const i = w.idx(tx, ty), t = TILES[w.tiles[i]];
-        if (t.liquid || w.objs[i] || w.reserved.has(i) || Math.abs(w.levels[i] - lv) > 1) continue;
+        // un buisson, une souche, des cailloux : on les dégage ; un arbre, un champ, un rocher : non
+        const ob = OBJECTS[w.objs[i]];
+        if (ob && (ob.solid || ob.building || ob.fire || ob.res.food || ob.key.startsWith('wheat'))) continue;
+        if (t.liquid || w.reserved.has(i) || Math.abs(w.levels[i] - lv) > 1) continue;
         const own = w.owner[i];
         if (own && own !== c.id && this.byId.get(own)?.kingdom !== c.kingdom) continue;
         let ok = true, stand = 0;
@@ -126,10 +129,11 @@ export class Kingdoms {
     return null;
   }
 
-  // Un chantier sans bâtisseur : un adulte change de métier.
+  // Un chantier sans assez de bâtisseurs : un adulte change de métier (un par tranche de 5 adultes).
   ensureBuilder(c) {
     const adults = [...c.members].filter((m) => m.alive && m.isCivilian && m.ageGroup === 'adult');
-    if (adults.some((m) => m.job === 'builder')) return;
+    const want = Math.min(3, 1 + Math.floor(adults.length / 5));
+    if (adults.filter((m) => m.job === 'builder').length >= want) return;
     const counts = {};
     for (const m of adults) counts[m.job] = (counts[m.job] || 0) + 1;
     const pickable = adults.filter((m) => m.job !== 'farmer' || counts.farmer > 1).filter((m) => !m.load);

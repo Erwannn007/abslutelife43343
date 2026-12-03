@@ -25,6 +25,7 @@ export class Chronicle {
           this.add('baby', ['Naissance de ', this.who(u), `, ${f ? 'fille' : 'fils'} de `, this.who(e.mother), ' et ', this.who(e.father)]); break;
         case 'arms': if (!u.parents || !u.parents.some((p) => p.ruler)) break;
           this.add('sword', [this.who(u), ` prend les armes à ${u.age} ans`]); break;
+        case 'wanderer': this.add('home', [this.who(u), `, ${f ? 'une voyageuse' : 'un voyageur'}, s'installe à ${e.c.name}`]); break;
         case 'adult': this.add('up', [this.who(u), ` devient ${u.title.toLowerCase()}`]); break;
         case 'oldage': this.add('skull', [this.who(u), ` s'est éteint${f ? 'e' : ''} de vieillesse à ${u.age} ans`]); break;
         case 'camp': break; // annoncé par le royaume
