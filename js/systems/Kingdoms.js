@@ -23,7 +23,7 @@ export class Kingdoms {
     this.byId = new Map();   // id de campement -> campement (pour le territoire)
     this.t = 0;
     game.bus.on('newYear', () => this.year());
-    game.bus.on('death', ({ victim }) => this.onDeath(victim));
+    game.bus.on('death', ({ victim, killer }) => this.onDeath(victim, killer));
     game.bus.on('life', (e) => { if (e.kind === 'oldage') this.onDeath(e.u); });
   }
 
@@ -229,10 +229,18 @@ export class Kingdoms {
     if (k.capital) k.capital.chief = u;
   }
 
-  onDeath(u) {
+  onDeath(u, killer = null) {
     const k = u.ruler;
     if (!k || k.king !== u) return;
     u.ruler = null;
+    // tué en duel pour le trône : le vainqueur se couronne
+    if (killer && killer.duel === u && killer.alive) {
+      killer.duel = null;
+      k.king = null;
+      this.setRuler(k, killer);
+      this.game.bus.emit('war', { kind: 'usurp', k, u: killer, old: u });
+      return;
+    }
     // l'aîné de ses enfants (adulte, toujours du royaume) hérite ; sinon le plus renommé
     const heirs = (u.children || []).filter((ch) => ch.alive && ch.ageGroup !== 'child' && ch.home && ch.home.kingdom === k);
     heirs.sort((a, b) => b.age - a.age);

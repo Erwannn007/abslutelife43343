@@ -40,7 +40,7 @@ export class Slavery {
     const c = a.home;
     if (!c || c.dead || !c.kingdom || t.ruler || t.type.id === a.type.id && t.home && t.home.kingdom === c.kingdom) return false;
     let p = (SLAVER[a.type.id] ?? 0.1) + (TEMPER_CAPTURE[a.persona.temper] || 0);
-    if (a.raid) p += 0.35;                  // c'est pour ça qu'il est venu
+    if (a.raid && a.raid.kind !== 'war') p += 0.35; // c'est pour ça qu'il est venu
     if (t.isCivilian) p += 0.1;            // un villageois se capture mieux qu'un guerrier
     if (a.nemesis === t) p = 0;
     return Math.random() < p;
@@ -204,7 +204,7 @@ export class Slavery {
     if (soldiers.length < 2) return;
     let target = null, bd = 34;
     for (const o of g.camps) {
-      if (o.dead || o.faction === c.faction) continue;
+      if (o.dead || o.faction === c.faction || !o.kingdom || g.diplomacy.rel(c.kingdom, o.kingdom).state === 'alliance') continue;
       const d = Math.hypot(o.x - c.x, o.y - c.y);
       if (d < bd) { bd = d; target = o; }
     }
@@ -218,6 +218,7 @@ export class Slavery {
 
   updateRaid(u) {
     const r = u.raid;
+    if (r.kind === 'war') return; // campagnes de guerre : systems/Diplomacy.js
     // fin de la chasse : temps écoulé, prises suffisantes, cible disparue, ou trop blessé
     if (r.t <= 0 || r.taken >= 3 || r.target.dead || !u.alive || u.hp < u.maxHp * 0.35) {
       if (!r.over) { r.over = true; if (r.taken) this.emit('raidback', { c: r.from, target: r.target, n: r.taken, u }); }

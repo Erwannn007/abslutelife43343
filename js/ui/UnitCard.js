@@ -8,6 +8,7 @@ import { SCAR_LABELS } from '../render/models/common.js';
 // Traits négatifs (pastille rouge), les autres sont positifs (verte).
 const BAD = new Set(['frail', 'clumsy', 'slow']);
 const UNIT_TYPES_PLURAL = (u) => u.type.plural.toLowerCase();
+const k0 = (u) => { const k = u.home && u.home.kingdom; return k ? `${k.id}${k.captains.includes(u) ? 'c' : ''}` : '-'; };
 
 // Souvenirs, racontés en une ligne.
 const MEMORY = {
@@ -80,7 +81,7 @@ export class UnitCard {
     this.faction.style.background = (k && k.color) || this.game.factionColor(u.faction);
     this.name.textContent = u.clan ? `${u.name} ${u.clan}` : u.name;
     this.epithet.textContent = u.epithet ? `« ${u.epithet} »` : '';
-    const rank = u.ruler ? `${u.ruler.kingTitle} · ` : u.home && u.home.chief === u ? 'Chef du village · ' : '';
+    const rank = u.ruler ? `${u.ruler.kingTitle} · ` : k && k.captains.includes(u) ? 'Capitaine · ' : u.home && u.home.chief === u ? 'Chef du village · ' : '';
     this.title.textContent = rank + (u.isCivilian ? `${u.title} · ${u.age} ans` : `${u.title} · Niv ${u.level} · ${u.age} ans`);
     this.xpRow.classList.toggle('hidden', u.isCivilian);
     const fem = u.persona.sex === 'female';
@@ -96,7 +97,8 @@ export class UnitCard {
     if (u.slave) bonds.push(`Esclave à ${u.slave.master.name} depuis l'an ${u.slave.since} · soumission ${Math.round(u.slave.submission * 100)} %`);
     if (u.formerSlave) bonds.push(`Ancien esclave de ${u.formerSlave.place}`);
     if (u.converted) bonds.push(`Né chez les ${UNIT_TYPES_PLURAL(u)}`);
-    if (u.raid) bonds.push(`En chasse aux esclaves vers ${u.raid.target.name}`);
+    if (u.raid) bonds.push(u.raid.kind === 'war' ? `En campagne contre ${u.raid.target.name}` : `En chasse aux esclaves vers ${u.raid.target.name}`);
+    if (u.duel) bonds.push(`En duel contre ${u.duel.displayName}`);
     if (k) bonds.push(`${k.name}${k.king && k.king !== u ? ` (${k.kingTitle.toLowerCase()} ${k.king.name})` : ''}`);
     if (u.nemesis) bonds.push(`Ennemi juré : ${u.nemesis.displayName}`);
     if (u.sparedBy && !u.nemesis) bonds.push(`Doit la vie à ${u.sparedBy.displayName}`);
@@ -117,7 +119,7 @@ export class UnitCard {
     const u = this.unit;
     if (!u) return;
     const c = u.home;
-    const sig = `${u.slave ? Math.round(u.slave.submission * 20) : '-'}|${!!u.raid}|${u.role}|${u.job}|${!!u.ruler}|${c && c.chief === u}|${c && c.name}|${u.children.length}|${c ? Object.values(c.stock).join(',') + c.population : ''}|${u.level}|${u.age}|${u.epithet}|${u.scars.length}|${u.memory.length}|${u.memory[0] && u.memory[0].t}|${u.nemesis && u.nemesis.id}`;
+    const sig = `${!!u.duel}|${k0(u)}|${u.slave ? Math.round(u.slave.submission * 20) : '-'}|${!!u.raid}|${u.role}|${u.job}|${!!u.ruler}|${c && c.chief === u}|${c && c.name}|${u.children.length}|${c ? Object.values(c.stock).join(',') + c.population : ''}|${u.level}|${u.age}|${u.epithet}|${u.scars.length}|${u.memory.length}|${u.memory[0] && u.memory[0].t}|${u.nemesis && u.nemesis.id}`;
     if (sig !== this.sig) { this.sig = sig; this.renderStatic(u); }
     if (u.remove || (!u.alive && !u.ko)) {
       this.state.textContent = u.remove ? ' · Disparu' : ' · Tombé au combat';

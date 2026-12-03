@@ -365,3 +365,16 @@ button { -webkit-appearance: none; appearance: none; }
 .realm-towns { padding: 4px 6px; margin-top: -2px; display: flex; flex-direction: column; gap: 3px; }
 .realm-town { cursor: pointer; color: #3b2a1a; }
 .realm-empty { padding: 6px; }
+/* tableau de hiérarchie et relations */
+.realm.at-war { box-shadow: inset 0 0 0 2px #c42838; }
+.realm-board { display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; }
+.realm-caps { display: flex; flex-direction: column; gap: 3px; padding-left: 14px; border-left: 2px solid #b0851e; }
+.realm-face { display: flex; gap: 5px; align-items: center; cursor: pointer; }
+.realm-face .slot { width: 26px; height: 26px; display: grid; place-items: center; flex: none; }
+.realm-face img { max-width: 22px; max-height: 22px; image-rendering: pixelated; }
+.realm-face.big .slot { width: 34px; height: 34px; }
+.realm-face.big img { max-width: 30px; max-height: 30px; }
+.realm-sub { color: #6b4a10; font-size: 8px; }
+.realm-title { color: #6b4a10; margin-top: 3px; border-bottom: 1px solid #c2a874; }
+.realm-rel.war b { color: #a01828; }
+.realm-rel.alliance b { color: #227a4e; }

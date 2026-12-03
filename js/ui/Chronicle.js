@@ -39,6 +39,23 @@ export class Chronicle {
         case 'fall': this.add('skull', [K, ' a disparu']); break;
       }
     });
+    game.bus.on('war', (e) => {
+      const R = (k) => this.realm(k);
+      switch (e.kind) {
+        case 'declare': this.add('sword', [R(e.a), ' déclare la guerre à ', R(e.b)]); break;
+        case 'join': this.add('sword', [R(e.a), ' entre en guerre aux côtés de ', R(e.ally)]); break;
+        case 'peace': this.add('star', ['Paix entre ', R(e.a), ' et ', R(e.b)]); break;
+        case 'alliance': this.add('star', [R(e.a), ' et ', R(e.b), ' s\'allient']); break;
+        case 'breakup': this.add('skull', ["Fin de l'alliance entre ", R(e.a), ' et ', R(e.b)]); break;
+        case 'march': this.add('sword', [this.who(e.u), ` mène ${e.n} guerriers contre ${e.target.name}`]); break;
+        case 'retreat': this.add('skull', [this.who(e.u), ` bat en retraite devant ${e.target.name}`]); break;
+        case 'conquest': this.add('crown', [this.who(e.u), ` prend ${e.c.name} pour `, R(e.k)]); break;
+        case 'absorbed': this.add('skull', [R(e.old), ' est absorbé par ', R(e.k)]); break;
+        case 'duel': this.add('sword', [this.who(e.u), ' défie ', this.who(e.king), ' pour le trône']); break;
+        case 'usurp': this.add('crown', [this.who(e.u), ` tue ${e.old.name} en duel et prend le trône de `, R(e.k)]); break;
+        case 'secession': this.add('home', [`${e.c.place} fait sécession de `, R(e.old), ' : naissance de ', R(e.k)]); break;
+      }
+    });
     game.bus.on('slave', (e) => {
       const u = e.u, f = u && u.persona.sex === 'female', E = f ? 'e' : '';
       switch (e.kind) {

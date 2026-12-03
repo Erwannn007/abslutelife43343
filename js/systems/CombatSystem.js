@@ -1,6 +1,5 @@
 import { dir8 } from '../render/iso.js';
 import { rand } from '../core/rng.js';
-import { areHostile } from '../entities/factions.js';
 
 // Résolution d'un impact au moment exact où la lame frappe.
 // Les dégâts rapportent de l'expérience ; tuer en rapporte beaucoup plus.
@@ -26,7 +25,7 @@ export class CombatSystem {
     if (!hit.mult) return;
     let targets;
     if (hit.aoe) {
-      targets = g.grid.query(a.x, a.y, hit.aoe).filter((o) => o.alive && areHostile(a.faction, o.faction) && Math.hypot(o.x - a.x, o.y - a.y) <= hit.aoe);
+      targets = g.grid.query(a.x, a.y, hit.aoe).filter((o) => o.alive && g.diplomacy.hostile(a, o) && Math.hypot(o.x - a.x, o.y - a.y) <= hit.aoe);
       if (hit.shock) {
         fx.ring(a.sx, a.sy, hit.aoe * 22, '#fff6d8', 0.5);
         fx.ring(a.sx, a.sy, hit.aoe * 14, '#ffe08a', 0.35);
@@ -50,7 +49,7 @@ export class CombatSystem {
     fx.ring(a.sx, a.sy, h.r * 20, '#9dffa8', 0.6);
     if (announce) fx.text(a.sx, a.sy - 46, 'Ralliement !', '#9dffa8', true);
     for (const o of g.grid.query(a.x, a.y, h.r)) {
-      if (!o.alive || areHostile(a.faction, o.faction) || Math.hypot(o.x - a.x, o.y - a.y) > h.r) continue;
+      if (!o.alive || g.diplomacy.hostile(a, o) || Math.hypot(o.x - a.x, o.y - a.y) > h.r) continue;
       const n = Math.round(o.maxHp * (o === a ? h.self : h.allies));
       if (!n) continue;
       o.hp = Math.min(o.maxHp, o.hp + n);
@@ -63,7 +62,7 @@ export class CombatSystem {
   fury(a, b) {
     const g = this.game, fx = g.effects;
     const color = b.r ? '#ffb347' : '#ff4a3a';
-    const who = b.r ? g.grid.query(a.x, a.y, b.r).filter((o) => o.alive && !areHostile(a.faction, o.faction) && Math.hypot(o.x - a.x, o.y - a.y) <= b.r) : [a];
+    const who = b.r ? g.grid.query(a.x, a.y, b.r).filter((o) => o.alive && !g.diplomacy.hostile(a, o) && Math.hypot(o.x - a.x, o.y - a.y) <= b.r) : [a];
     if (!who.includes(a)) who.push(a);
     for (const o of who) o.buff = { damage: b.damage, speed: b.speed, left: b.dur, color };
     fx.ring(a.sx, a.sy, (b.r || 1.4) * 22, color, 0.6);
@@ -80,7 +79,7 @@ export class CombatSystem {
     fx.text(a.sx, a.sy - 48, 'ROAAAR !', '#c8a0ff', true);
     g.shake(5);
     for (const o of g.grid.query(a.x, a.y, f.r)) {
-      if (!o.alive || !areHostile(a.faction, o.faction) || Math.hypot(o.x - a.x, o.y - a.y) > f.r) continue;
+      if (!o.alive || !g.diplomacy.hostile(a, o) || Math.hypot(o.x - a.x, o.y - a.y) > f.r) continue;
       if (o.temper.flee === 0 && Math.random() < 0.5) { fx.text(o.sx, o.sy - 34, 'inébranlable', '#ffe08a'); continue; } // les braves résistent parfois
       o.feared = f.dur;
       o.fearFrom = a;

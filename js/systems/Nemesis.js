@@ -85,7 +85,7 @@ export class Nemesis {
   // un chasseur d'esclaves frappe pour assommer, pas pour tuer (surtout un villageois)
   canKnockOut(t, a) {
     let p = KO_CHANCE;
-    if (a && a.raid) p = t.isCivilian ? 0.85 : 0.6;
+    if (a && a.raid && a.raid.kind !== 'war') p = t.isCivilian ? 0.85 : 0.6;
     else if (a && this.game.slavery) p += (SLAVER[a.type.id] || 0) * 0.3;
     return Math.random() < p;
   }
@@ -126,6 +126,7 @@ export class Nemesis {
     let p = FINISH[a.persona.temper] ?? 0.5;
     if (t.renown > a.renown) p += 0.15;           // un trophée à prendre
     if (a.nemesis === t) p = 1;                   // pas de pitié pour son ennemi juré
+    if (a.duel === t || t.duel === a) return 'finish'; // un duel pour le trône se finit à mort
     if (t.sparedBy === a) p += 0.3;               // on ne fait pas grâce deux fois
     // l'enchaîner ? (esclavage : selon le peuple, le tempérament, une chasse en cours)
     if (a.nemesis !== t && this.game.slavery && this.game.slavery.wantsCapture(a, t)) return 'capture';

@@ -1,4 +1,3 @@
-import { areHostile } from '../entities/factions.js';
 import { rand, pick } from '../core/rng.js';
 import { MOVES } from './moves.js';
 import { renownTier } from './Nemesis.js';
@@ -13,13 +12,14 @@ export class AISystem {
   constructor(game) { this.game = game; }
 
   // un esclave n'est la cible de personne (ses maîtres le gardent, les siens veulent le libérer)
-  isEnemy(u, o) { return o.alive && !o.escaping && !o.slave && o !== u && o.z <= 0 && areHostile(u.faction, o.faction); }
+  isEnemy(u, o) { return o.alive && !o.escaping && !o.slave && o !== u && o.z <= 0 && this.game.diplomacy.hostile(u, o); }
 
   findEnemy(u) {
     const T = u.temper;
     // vengeance : l'ennemi juré passe avant tout, où qu'il soit
     if (u.nemesis && u.nemesis.alive && !u.nemesis.escaping && !u.nemesis.remove) return u.nemesis;
     if (T.vengeful && u.lastAttacker && u.lastAttacker.alive) return u.lastAttacker;
+    if (u.duel && u.duel.alive) return u.duel; // duel pour le trône
     let best = null, bestScore = Infinity;
     const home = u.home;
     for (const o of this.game.units) {
@@ -50,7 +50,7 @@ export class AISystem {
     let n = 0;
     for (const o of this.game.grid.query(u.x, u.y, r)) {
       if (o === u || !o.alive || Math.hypot(o.x - u.x, o.y - u.y) > r) continue;
-      if (enemies ? this.isEnemy(u, o) : !areHostile(u.faction, o.faction)) n++;
+      if (enemies ? this.isEnemy(u, o) : !this.game.diplomacy.hostile(u, o)) n++;
     }
     return n;
   }
@@ -59,7 +59,7 @@ export class AISystem {
 
   alliesHurt(u, r) {
     for (const o of this.game.grid.query(u.x, u.y, r)) {
-      if (o !== u && o.alive && !areHostile(u.faction, o.faction) && o.hp / o.maxHp < 0.6) return true;
+      if (o !== u && o.alive && !this.game.diplomacy.hostile(u, o) && o.hp / o.maxHp < 0.6) return true;
     }
     return false;
   }
@@ -154,7 +154,7 @@ export class AISystem {
         // moral : une légende alliée à côté donne du cœur à l'ouvrage
         let best = 0;
         for (const o of this.game.grid.query(u.x, u.y, 3)) {
-          if (o !== u && o.alive && !areHostile(u.faction, o.faction)) best = Math.max(best, renownTier(o));
+          if (o !== u && o.alive && !this.game.diplomacy.hostile(u, o)) best = Math.max(best, renownTier(o));
         }
         u.morale = best >= 2 ? 1 + 0.08 * best : 1;
         // peur : un ennemi redouté ou légendaire fait fuir ceux qui en ont la possibilité

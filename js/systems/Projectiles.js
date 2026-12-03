@@ -1,4 +1,3 @@
-import { areHostile } from '../entities/factions.js';
 import { rand } from '../core/rng.js';
 
 // Projectiles : bombes (en cloche, explosent à l'impact), haches (tournoient),
@@ -49,7 +48,7 @@ export class Projectiles {
       } else {
         // tir droit : touche le premier ennemi frôlé
         for (const o of g.grid.query(p.x, p.y, 0.6)) {
-          if (o.alive && areHostile(p.faction, o.faction) && Math.hypot(o.x - p.x, o.y - p.y) < 0.55) {
+          if (o.alive && g.diplomacy.hostile(p.owner, o) && Math.hypot(o.x - p.x, o.y - p.y) < 0.55) {
             g.combat.strike(p.owner, o, { mult: p.spec.mult, knock: p.kind === 'axe' ? 6 : 3 });
             if (p.kind === 'bolt') g.effects.ring(sx, sy, 10, '#c87aff', 0.3);
             done = true;
@@ -69,7 +68,7 @@ export class Projectiles {
     fx.dust(sx, sy, 10);
     g.shake(3);
     for (const o of g.grid.query(p.x, p.y, p.spec.aoe)) {
-      if (o.alive && areHostile(p.faction, o.faction) && Math.hypot(o.x - p.x, o.y - p.y) <= p.spec.aoe) {
+      if (o.alive && g.diplomacy.hostile(p.owner, o) && Math.hypot(o.x - p.x, o.y - p.y) <= p.spec.aoe) {
         g.combat.strike(p.owner, o, { mult: p.spec.mult, aoe: p.spec.aoe, knock: 6, from: p });
       }
     }

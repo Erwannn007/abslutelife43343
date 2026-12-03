@@ -26,6 +26,7 @@ export class Kingdom {
     this.player = false;
     this.policy = {};
     this.fallen = false;
+    this.captains = [];            // les guerriers les plus en vue (tableau de hiérarchie)
   }
 
   get alive() { return !this.fallen; }

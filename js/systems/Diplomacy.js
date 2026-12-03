@@ -1,0 +1,280 @@
+import { areHostile } from '../entities/factions.js';
+import { Kingdom } from '../entities/Kingdom.js';
+import { SLAVER } from './Slavery.js';
+import { rand, pick } from '../core/rng.js';
+
+// Guerres et politique (conception §5.5 et §7).
+//  - Relations entre royaumes : paix (méfiance entre peuples différents : on défend son
+//    territoire), guerre, alliance. Une opinion de -100 à 100 bouge avec les morts, les
+//    captures, les chasses aux esclaves, les frontières qui se touchent, le temps qui passe.
+//  - L'hostilité se juge par royaume : deux royaumes orcs peuvent se faire la guerre, un
+//    royaume orc et un royaume gobelin peuvent s'allier.
+//  - En guerre, un capitaine mène une armée contre le village ennemi le plus proche ; un
+//    village sans défenseurs est conquis (il change de royaume, ses esclaves sont libérés,
+//    une partie des vaincus est enchaînée par les esclavagistes). Un royaume sans village
+//    est absorbé.
+//  - Politique interne : duel pour le trône (un guerrier plus renommé que le roi le défie),
+//    sécession d'un village lointain.
+const AGGR = { berserk: 0.25, cruel: 0.2, brave: 0.1, careful: -0.05, calm: -0.1, coward: -0.1 };
+const CAMPAIGN = 90;      // durée d'une campagne (s de jeu)
+const CONQUER = 6;        // secondes sans défenseur pour prendre un village
+
+export const RELATION_LABEL = { peace: 'Paix', war: 'Guerre', alliance: 'Alliance' };
+
+export class Diplomacy {
+  constructor(game) {
+    this.game = game;
+    this.rels = new Map();
+    this.t = 0;
+    game.bus.on('newYear', () => this.year());
+    game.bus.on('death', ({ victim, killer }) => this.onDeath(victim, killer));
+    game.bus.on('slave', (e) => {
+      if (e.kind === 'capture') this.grievance(e.a, e.t, 15);
+      if (e.kind === 'raid') this.offend(e.c.kingdom, e.target.kingdom, 20);
+    });
+  }
+
+  clear() { this.rels.clear(); this.t = 0; }
+
+  kOf(u) { return u && u.home && !u.home.dead ? u.home.kingdom : null; }
+
+  rel(a, b) {
+    const key = a.id < b.id ? `${a.id}-${b.id}` : `${b.id}-${a.id}`;
+    let r = this.rels.get(key);
+    if (!r) {
+      r = { a: a.id < b.id ? a : b, b: a.id < b.id ? b : a, state: 'peace', opinion: a.faction === b.faction ? 20 : -10, since: this.game.clock.year, truce: 0, losses: 0 };
+      this.rels.set(key, r);
+    }
+    return r;
+  }
+
+  relationsOf(k) {
+    const out = [];
+    for (const r of this.rels.values()) if ((r.a === k || r.b === k) && !r.a.fallen && !r.b.fallen) out.push({ other: r.a === k ? r.b : r.a, ...r });
+    return out;
+  }
+
+  atWar(a, b) { return a && b && a !== b && this.rel(a, b).state === 'war'; }
+
+  // Deux individus sont-ils ennemis ?
+  hostile(a, o) {
+    if (a === o) return false;
+    if (a.duel === o || o.duel === a) return true;
+    const ka = this.kOf(a), ko = this.kOf(o);
+    if (ka && ko) {
+      if (ka === ko) return false;
+      const s = this.rel(ka, ko).state;
+      if (s === 'war') return true;
+      if (s === 'alliance') return false;
+      return a.faction !== o.faction; // méfiance entre peuples différents
+    }
+    return areHostile(a.faction, o.faction);
+  }
+
+  offend(a, b, n) {
+    if (!a || !b || a === b) return;
+    const r = this.rel(a, b);
+    r.opinion = Math.max(-100, r.opinion - n);
+  }
+
+  grievance(killer, victim, n) { this.offend(this.kOf(killer), this.kOf(victim), n); }
+
+  onDeath(victim, killer) {
+    const kv = this.kOf(victim), kk = this.kOf(killer);
+    if (kv && kk && kv !== kk) { const r = this.rel(kv, kk); r.opinion = Math.max(-100, r.opinion - 3); if (r.state === 'war') r.losses++; }
+  }
+
+  power(k) { return k.members().filter((m) => m.role === 'soldier').length; }
+
+  emit(kind, data) { this.game.bus.emit('war', { kind, ...data }); }
+
+  // ---------------------------------------------------------------- relations, chaque année
+  year() {
+    const g = this.game, ks = g.kingdoms.alive, Y = g.clock.year;
+    for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) {
+      const a = ks[i], b = ks[j];
+      const d = Math.hypot(a.capital.x - b.capital.x, a.capital.y - b.capital.y);
+      if (d > 70) continue; // trop loin pour se connaître
+      const r = this.rel(a, b);
+      // le temps et le voisinage
+      r.opinion += r.state === 'alliance' ? 3 : r.state === 'war' ? -2 : a.faction === b.faction ? 4 : -3;
+      if (d < 28) r.opinion -= 4; // frontières qui se frottent
+      r.opinion = Math.max(-100, Math.min(100, r.opinion));
+      if (r.state === 'peace') {
+        const att = Math.random() < 0.5 ? a : b, def = att === a ? b : a;
+        const aggr = 0.12 + (att.king ? AGGR[att.king.persona.temper] || 0 : 0);
+        const strong = this.power(att) >= Math.max(2, this.power(def) * 0.8);
+        if (Y >= r.truce && r.opinion < -25 && strong && Math.random() < aggr) this.declare(att, def, r);
+        else if (r.opinion > 35 && Math.random() < 0.25 + (this.commonEnemy(a, b) ? 0.3 : 0)) { r.state = 'alliance'; r.since = Y; this.emit('alliance', { a, b }); }
+      } else if (r.state === 'war') {
+        const years = Y - r.since;
+        if (years >= 1 && Math.random() < 0.15 + 0.12 * (years - 1) + Math.min(0.3, r.losses * 0.02)) this.peace(r);
+      } else if (r.state === 'alliance' && r.opinion < 10) {
+        r.state = 'peace'; r.since = Y; this.emit('breakup', { a, b });
+      }
+    }
+    this.politics();
+  }
+
+  commonEnemy(a, b) {
+    for (const r of this.relationsOf(a)) if (r.state === 'war' && this.atWar(b, r.other)) return true;
+    return false;
+  }
+
+  declare(att, def, r = this.rel(att, def)) {
+    r.state = 'war';
+    r.since = this.game.clock.year;
+    r.losses = 0;
+    r.attacker = att;
+    this.emit('declare', { a: att, b: def });
+    // les alliés du défenseur entrent en guerre à ses côtés
+    for (const x of this.relationsOf(def)) if (x.state === 'alliance' && x.other !== att) {
+      const r2 = this.rel(x.other, att);
+      if (r2.state !== 'war') { r2.state = 'war'; r2.since = r.since; r2.losses = 0; this.emit('join', { a: x.other, b: att, ally: def }); }
+    }
+  }
+
+  peace(r) {
+    r.state = 'peace';
+    r.since = this.game.clock.year;
+    r.truce = r.since + 2;
+    r.opinion = Math.max(r.opinion, -5);
+    for (const u of this.game.units) if (u.raid && u.raid.kind === 'war' && (u.raid.k === r.a || u.raid.k === r.b)) u.raid = null;
+    this.emit('peace', { a: r.a, b: r.b });
+  }
+
+  // ---------------------------------------------------------------- campagnes
+  update(dt) {
+    this.t += dt;
+    if (this.t < 1) return;
+    const step = this.t;
+    this.t = 0;
+    const g = this.game;
+    const camps = new Map();
+    for (const u of g.units) if (u.raid && u.raid.kind === 'war') camps.set(u.raid, true);
+    for (const c of camps.keys()) this.updateCampaign(c, step);
+    for (const r of this.rels.values()) {
+      if (r.state !== 'war' || r.a.fallen || r.b.fallen) { if (r.state === 'war' && (r.a.fallen || r.b.fallen)) r.state = 'peace'; continue; }
+      for (const k of [r.a, r.b]) this.maybeMarch(k, k === r.a ? r.b : r.a);
+    }
+    // duels : ils durent un temps
+    for (const u of g.units) if (u.duel) {
+      u.duelT = (u.duelT || 40) - step;
+      if (u.duelT <= 0 || !u.duel.alive && !u.duel.ko) { if (u.duel && u.duel.duel === u) u.duel.duel = null; u.duel = null; u.duelT = 0; }
+    }
+  }
+
+  maybeMarch(k, enemy) {
+    const g = this.game;
+    if ((k.marchCd || 0) > g.time) return;
+    if (g.units.some((u) => u.raid && u.raid.kind === 'war' && u.raid.k === k)) return;
+    // on garde un défenseur par village, les autres partent
+    const all = k.members().filter((m) => m.role === 'soldier' && !m.raid && !m.duel && m.hp > m.maxHp * 0.6 && m !== k.king);
+    const keep = new Set();
+    for (const s of k.settlements) { const d = all.find((m) => m.home === s && !keep.has(m)); if (d) keep.add(d); }
+    const army = all.filter((m) => !keep.has(m));
+    if (army.length < 2) return;
+    let target = null, bd = Infinity;
+    for (const s of enemy.settlements) {
+      const d = Math.hypot(s.x - k.capital.x, s.y - k.capital.y);
+      if (d < bd) { bd = d; target = s; }
+    }
+    if (!target) return;
+    const captain = army.slice().sort((a, b) => g.kingdoms.score(b) - g.kingdoms.score(a))[0];
+    const c = { kind: 'war', k, enemy, target, t: CAMPAIGN, taken: 0, party: army, captain, hold: 0 };
+    for (const u of army) { u.raid = c; u.target = null; }
+    k.marchCd = g.time + CAMPAIGN + 30;
+    this.emit('march', { k, enemy, target, u: captain, n: army.length });
+  }
+
+  updateCampaign(c, step) {
+    const g = this.game, T = c.target;
+    const alive = c.party.filter((u) => u.alive && u.raid === c);
+    const end = () => { for (const u of c.party) if (u.raid === c) u.raid = null; };
+    if (T.dead || T.kingdom !== c.enemy || !this.atWar(c.k, c.enemy) || c.t <= 0 || !alive.length) {
+      if (!c.over && !T.dead && T.kingdom === c.enemy && this.atWar(c.k, c.enemy)) this.emit('retreat', { k: c.k, target: T, u: c.captain });
+      c.over = true;
+      end();
+      return;
+    }
+    // le village tombe quand plus aucun de ses guerriers ne le défend et que nous y sommes
+    const defenders = [...T.members].filter((m) => m.alive && m.role === 'soldier' && Math.hypot(m.x - T.x, m.y - T.y) < T.radius + 3).length;
+    const inside = alive.filter((u) => Math.hypot(u.x - T.x, u.y - T.y) < 3.5).length;
+    c.hold = !defenders && inside ? c.hold + step : 0;
+    if (c.hold >= CONQUER) { this.conquer(T, c.k, c.captain); c.over = true; end(); }
+  }
+
+  // ---------------------------------------------------------------- conquête
+  conquer(c, k, by) {
+    const g = this.game, old = c.kingdom;
+    old.settlements = old.settlements.filter((s) => s !== c);
+    k.settlements.push(c);
+    c.kingdom = k;
+    c.chief = null;
+    if (old.king && old.king.home === c) { old.king.ruler = null; old.king.refreshVariant(); old.king = null; }
+    // les esclaves du village : ceux du peuple vainqueur sont libérés (ils restent, libres)
+    for (const m of [...c.members]) {
+      if (!m.alive || !m.slave) continue;
+      if (m.slave.origin === k.faction) { g.slavery.free(m, 'liberated', by); m.runTo = null; m.home = c; c.members.add(m); }
+      else { m.slave.master = c; m.faction = k.faction; } // ils changent de maître
+    }
+    // les vaincus d'un autre peuple : les esclavagistes en enchaînent une partie
+    const taste = SLAVER[k.type.id] || 0;
+    if (by && by.alive) for (const m of [...c.members]) {
+      if (!m.alive || m.slave || m.role === 'soldier' || m.type.faction === k.faction) continue;
+      if (Math.random() < taste * 0.6) { g.work.release(m); g.slavery.capture(by, m); }
+    }
+    g.world.ownerVersion++;
+    g.nemesis.addRenown(by, 40);
+    if (by) { by.deeds.conquests = (by.deeds.conquests || 0) + 1; }
+    this.emit('conquest', { c, k, old, u: by });
+    if (!old.settlements.length) {
+      old.fallen = true;
+      this.emit('absorbed', { k, old });
+    } else if (old.capital === c) old.capital = old.settlements[0];
+  }
+
+  // ---------------------------------------------------------------- politique interne
+  politics() {
+    const g = this.game, Y = g.clock.year;
+    for (const k of g.kingdoms.alive) {
+      // capitaines : les guerriers les plus en vue
+      k.captains = k.members().filter((m) => m.role === 'soldier' && m !== k.king).sort((a, b) => g.kingdoms.score(b) - g.kingdoms.score(a)).slice(0, 3);
+      // duel pour le trône
+      const king = k.king;
+      if (king && king.alive && king.role === 'soldier' && !king.duel) {
+        const rival = k.captains.find((m) => ['brave', 'berserk', 'cruel'].includes(m.persona.temper) && (m.renown > king.renown + 25 || m.level >= king.level + 2));
+        if (rival && Math.random() < 0.35) {
+          rival.duel = king; king.duel = rival; rival.duelT = king.duelT = 45;
+          rival.target = king; king.target = rival;
+          g.effects.text(rival.sx, rival.sy - 42, pick([`${king.name} ! Ce trône est à moi.`, 'Je te défie !', 'Bats-toi, si tu es roi !']), '#ffb070');
+          this.emit('duel', { k, u: rival, king });
+        }
+      }
+      // sécession d'un village lointain et peuplé
+      if (k.settlements.length >= 3) {
+        for (const c of k.settlements) {
+          if (c === k.capital || c.population < 6) continue;
+          const far = Math.hypot(c.x - k.capital.x, c.y - k.capital.y);
+          const foreign = c.chief && c.chief.type.faction !== k.faction;
+          if (far > 18 && Math.random() < 0.04 + 0.04 * (k.settlements.length - 3) + (foreign ? 0.15 : 0)) { this.secede(c, k); break; }
+        }
+      }
+    }
+  }
+
+  secede(c, old) {
+    const g = this.game;
+    old.settlements = old.settlements.filter((s) => s !== c);
+    const k = new Kingdom(c.type, c, g.kingdoms.alive.map((x) => x.color));
+    k.founded = g.clock.year;
+    c.kingdom = k;
+    g.kingdoms.list.push(k);
+    if (c.chief && c.chief.alive) g.kingdoms.setRuler(k, c.chief);
+    const r = this.rel(k, old);
+    r.opinion = -40;
+    g.world.ownerVersion++;
+    this.emit('secession', { k, old, c, u: k.king });
+    if (Math.random() < 0.5) this.declare(old, k, r);
+  }
+}

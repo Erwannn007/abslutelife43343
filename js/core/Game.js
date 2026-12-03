@@ -22,6 +22,7 @@ import { WorkSystem } from '../systems/Work.js';
 import { Population } from '../systems/Population.js';
 import { Kingdoms } from '../systems/Kingdoms.js';
 import { Slavery } from '../systems/Slavery.js';
+import { Diplomacy } from '../systems/Diplomacy.js';
 import { Camp } from '../entities/Camp.js';
 import { rollJob } from '../entities/jobs.js';
 import { MAX_LEVEL as MAX_HEIGHT } from '../world/tiles.js';
@@ -57,6 +58,7 @@ export class Game {
     this.population = new Population(this);
     this.kingdoms = new Kingdoms(this); // villages, territoires, souverains
     this.slavery = new Slavery(this);   // captures, chasses aux esclaves, destins
+    this.diplomacy = new Diplomacy(this); // relations, guerres, conquêtes, duels, sécessions
     this.camps = [];
     this.world = null;
     this.units = [];
@@ -105,6 +107,7 @@ export class Game {
     this.effects.clear();
     this.camps = [];
     this.kingdoms.clear();
+    this.diplomacy.clear();
     this.work.clear();
     this.projectiles.clear();
     this.nemesis.clear();
@@ -268,6 +271,7 @@ export class Game {
     this.work.update(dt);
     this.kingdoms.update(dt);
     this.slavery.update(dt);
+    this.diplomacy.update(dt);
     this.units = this.units.filter((u) => !u.remove && !(!u.alive && u.deadTime > CONFIG.UNITS.corpseTime));
   }
 
