@@ -121,7 +121,7 @@ export class Nemesis {
     if (a.nemesis === t) p = 1;                   // pas de pitié pour son ennemi juré
     if (t.sparedBy === a) p += 0.3;               // on ne fait pas grâce deux fois
     // l'enchaîner ? (esclavage : selon le peuple, le tempérament, une chasse en cours)
-    if (p < 1 && this.game.slavery && this.game.slavery.wantsCapture(a, t)) return 'capture';
+    if (a.nemesis !== t && this.game.slavery && this.game.slavery.wantsCapture(a, t)) return 'capture';
     return Math.random() < Math.min(1, p) ? 'finish' : 'spare';
   }
 

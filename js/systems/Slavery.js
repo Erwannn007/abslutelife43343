@@ -146,10 +146,12 @@ export class Slavery {
     if (this.t < 0.5) return;
     const step = this.t;
     this.t = 0;
-    const g = this.game;
+    const g = this.game, raids = new Set();
+    for (const u of g.units) if (u.raid) raids.add(u.raid);
+    for (const r of raids) r.t -= step; // une fois par chasse (pas une fois par chasseur)
     for (const u of g.units) {
       if (u.rebel) { u.rebel.t -= step; if (u.rebel.t <= 0) u.rebel = null; }
-      if (u.raid) this.updateRaid(u, step);
+      if (u.raid) this.updateRaid(u);
       if (!u.slave || !u.alive) continue;
       const s = u.slave;
       // maîtres disparus : il est libre
@@ -212,9 +214,8 @@ export class Slavery {
     this.emit('raid', { c, target, u: party[0], n: party.length });
   }
 
-  updateRaid(u, step) {
+  updateRaid(u) {
     const r = u.raid;
-    r.t -= step;
     // fin de la chasse : temps écoulé, prises suffisantes, cible disparue, ou trop blessé
     if (r.t <= 0 || r.taken >= 3 || r.target.dead || !u.alive || u.hp < u.maxHp * 0.35) {
       if (!r.over) { r.over = true; if (r.taken) this.emit('raidback', { c: r.from, target: r.target, n: r.taken, u }); }
