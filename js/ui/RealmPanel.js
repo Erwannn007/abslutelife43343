@@ -50,7 +50,7 @@ export class RealmPanel {
       flag,
       el('div', { class: 'realm-body' }, [
         name, king,
-        el('div', { class: 'realm-stats', text: `${k.settlements.length} ${k.settlements.length > 1 ? 'colonies' : 'colonie'} · ${members.length} hab. · ${soldiers} soldats · an ${k.founded}` }),
+        el('div', { class: 'realm-stats', text: `${k.settlements.length} ${k.settlements.length > 1 ? 'colonies' : 'colonie'} · ${members.length} hab. · ${soldiers} soldats · fondé en l'an ${k.founded}` }),
       ]),
     ]);
     if (this.open !== k) return box;

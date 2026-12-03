@@ -1,4 +1,5 @@
 import { KINGDOM_COLORS, kingdomName } from './names.js';
+import { FACTIONS } from './factions.js';
 
 let NEXT_KINGDOM = 1;
 
@@ -13,8 +14,10 @@ export class Kingdom {
     this.capital = capital;
     this.settlements = [capital];
     this.name = kingdomName(type.id, capital.place);
+    // le premier royaume d'un peuple prend la couleur de son peuple, les suivants une couleur libre
     const free = KINGDOM_COLORS.filter((c) => !used.includes(c[0]));
-    const c = (free.length ? free : KINGDOM_COLORS)[(this.id - 1) % (free.length || KINGDOM_COLORS.length)];
+    const own = free.find((c) => c[0] === FACTIONS[type.faction].color);
+    const c = own || (free.length ? free[(this.id * 7) % free.length] : KINGDOM_COLORS[this.id % KINGDOM_COLORS.length]);
     this.color = c[0];
     this.banner = c.slice(1);
     this.king = null;

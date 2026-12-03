@@ -204,9 +204,9 @@ export class Kingdoms {
 
   candidates(k) { return k.members().filter((m) => m.ageGroup === 'adult' || m.ageGroup === 'elder'); }
 
-  crown(k, heir = null) {
-    const old = k.king;
-    if (old && old.alive) return;
+  crown(k, heir = null, dead = null) {
+    const old = k.king || dead;
+    if (k.king && k.king.alive) return;
     let best = heir;
     if (!best) {
       const all = this.candidates(k);
@@ -235,7 +235,7 @@ export class Kingdoms {
     const heirs = (u.children || []).filter((ch) => ch.alive && ch.ageGroup !== 'child' && ch.home && ch.home.kingdom === k);
     heirs.sort((a, b) => b.age - a.age);
     k.king = null;
-    this.crown(k, heirs[0] || null);
+    this.crown(k, heirs[0] || null, u);
   }
 
   // ---------------------------------------------------------------- chaque année
