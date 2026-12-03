@@ -80,7 +80,16 @@ export class WorkSystem {
   // Avance vers un point ; true quand il y est.
   goTo(u, x, y, near = 0.3) {
     const d0 = Math.hypot(x - u.x, y - u.y);
-    if (d0 <= near) { u.vx = u.vy = 0; u.pathGoal = null; return true; }
+    if (d0 <= near) { u.vx = u.vy = 0; u.pathGoal = null; u.stuckT = 0; return true; }
+    // il n'avance plus (coincé contre un obstacle, à frotter de gauche à droite) : tout près du
+    // but, on considère qu'il y est ; plus loin, on recalcule le chemin
+    const now0 = this.game.time;
+    if (u.progT == null || d0 < u.progD - 0.15) { u.progD = d0; u.progT = now0; }
+    else if (now0 - u.progT > 1.2) {
+      u.progD = d0; u.progT = now0;
+      if (d0 < 1.6) { u.vx = u.vy = 0; u.pathGoal = null; return true; }
+      u.pathT = -99;
+    }
     // chemin de case en case (contourne maisons, arbres, rochers), recalculé si le but change
     // ou toutes les 4 secondes ; à défaut, tout droit
     const g = this.game, now = g.time;
@@ -124,8 +133,9 @@ export class WorkSystem {
   }
 
   deposit(u, dt) {
-    const c = u.home, p = c.dropPoint();
-    if (!this.goTo(u, p.x, p.y, 0.7)) return;
+    const c = u.home, p = c.dropPoint(this.game.world, u);
+    // au bord du feu, ça suffit : on pose sa charge
+    if (Math.hypot(u.x - c.x, u.y - c.y) > 1.5 && !this.goTo(u, p.x, p.y, 0.7)) return;
     c.deposit(this.game.world, u.load, u.loadN || 1);
     this.game.effects.bits(u.sx, u.sy - 6, BITS[u.load] || BITS.food, 5);
     u.setLoad(null);

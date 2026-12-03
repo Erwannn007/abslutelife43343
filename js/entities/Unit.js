@@ -300,8 +300,8 @@ export class Unit {
       }
     }
     if (this.vx || this.vy) {
-      const st = w.steer(this.x, this.y, this.vx, this.vy);
-      if (st) { this.vx = st[0]; this.vy = st[1]; }
+      const st = w.steer(this.x, this.y, this.vx, this.vy, this.steerSide || 1);
+      if (st) { this.vx = st[0]; this.vy = st[1]; if (st[2]) this.steerSide = st[2]; }
     }
     const nx = this.x + (this.vx + this.kx) * dt, ny = this.y + (this.vy + this.ky) * dt;
     if (w.walkable(nx, ny)) { this.x = nx; this.y = ny; }

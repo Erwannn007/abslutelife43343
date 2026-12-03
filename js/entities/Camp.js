@@ -46,7 +46,17 @@ export class Camp {
   get population() { let n = 0; for (const u of this.members) if (u.alive || u.ko) n++; return n; }
 
   // Où se tient-on pour déposer : à côté du feu.
-  dropPoint() { return { x: this.x + 0.9, y: this.y + 0.9 }; }
+  // (le côté libre le plus proche de celui qui arrive : les tas et les maisons bouchent les autres)
+  dropPoint(world, from) {
+    let best = null;
+    for (const [dx, dy] of [[0.9, 0.9], [0.9, 0], [0, 0.9], [-0.9, 0], [0, -0.9], [-0.9, 0.9], [0.9, -0.9], [-0.9, -0.9]]) {
+      const x = this.x + dx, y = this.y + dy;
+      if (world && !world.walkable(x, y)) continue;
+      const d = from ? Math.hypot(x - from.x, y - from.y) : 0;
+      if (!best || d < best.d) best = { x, y, d };
+    }
+    return best || { x: this.x + 0.9, y: this.y + 0.9 };
+  }
 
   // Pose le feu de camp, et les tas à côté au fil des dépôts.
   settle(world) { world.setObj(this.tx, this.ty, OBJ.campfire); }

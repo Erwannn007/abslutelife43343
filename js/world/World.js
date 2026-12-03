@@ -95,15 +95,16 @@ export class World {
     return null;
   }
 
-  steer(x, y, vx, vy) {
+  // side : côté de contournement choisi la fois d'avant (on le garde, sinon on zigzague)
+  steer(x, y, vx, vy, side = 1) {
     const sp = Math.hypot(vx, vy);
     if (!sp) return null;
     const a0 = Math.atan2(vy, vx), look = 0.45;
     for (let k = 0; k <= 8; k++) {
-      for (const sgn of k ? [1, -1] : [1]) {
+      for (const sgn of k ? [side, -side] : [1]) {
         const a = a0 + sgn * k * (Math.PI / 8);
         const cx = Math.cos(a), cy = Math.sin(a);
-        if (this.walkable(x + cx * look, y + cy * look)) return [cx * sp, cy * sp];
+        if (this.walkable(x + cx * look, y + cy * look)) return [cx * sp, cy * sp, k ? sgn : 0];
       }
     }
     return [0, 0];
