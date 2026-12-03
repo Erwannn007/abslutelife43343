@@ -73,7 +73,8 @@ export class Kingdoms {
     if (c.site) {
       // chantier bloqué (personne n'arrive à y travailler) : abandonné et remboursé
       c.site.age = (c.site.age || 0) + PLAN_EVERY;
-      if (c.site.age > 90 && c.site.work === 0) {
+      if (c.site.age > 60 && c.site.work === 0) {
+        (c.badSpots || (c.badSpots = new Set())).add(this.game.world.idx(c.site.tx, c.site.ty)); // on ne rebâtira plus là
         for (const [r, n] of Object.entries(BUILDINGS[c.site.kind].cost)) c.stock[r] += n;
         this.game.world.setObj(c.site.tx, c.site.ty, 0);
         c.site = null;
@@ -110,7 +111,7 @@ export class Kingdoms {
         // un buisson, une souche, des cailloux : on les dégage ; un arbre, un champ, un rocher : non
         const ob = OBJECTS[w.objs[i]];
         if (ob && (ob.solid || ob.building || ob.fire || ob.res.food || ob.key.startsWith('wheat'))) continue;
-        if (t.liquid || w.reserved.has(i) || Math.abs(w.levels[i] - lv) > 1) continue;
+        if (t.liquid || w.reserved.has(i) || Math.abs(w.levels[i] - lv) > 1 || c.badSpots?.has(i)) continue;
         const own = w.owner[i];
         if (own && own !== c.id && this.byId.get(own)?.kingdom !== c.kingdom) continue;
         let ok = true, stand = 0;
@@ -210,7 +211,7 @@ export class Kingdoms {
     for (const t of c.walls.ring) {
       const i = w.idx(t.tx, t.ty), o = OBJECTS[w.objs[i]];
       if (o && o.wall) continue;
-      if (TILES[w.tiles[i]].liquid || w.reserved.has(i)) continue;
+      if (TILES[w.tiles[i]].liquid || w.reserved.has(i) || c.badSpots?.has(i)) continue;
       if (o && (o.solid || o.building || o.fire)) continue; // un arbre, un rocher : il bouche déjà
       if (Math.abs(w.levels[i] - w.level(c.tx, c.ty)) > 1) continue;
       if (g.units.some((u) => Math.floor(u.x) === t.tx && Math.floor(u.y) === t.ty)) continue;

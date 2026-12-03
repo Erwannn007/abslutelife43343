@@ -56,10 +56,14 @@ export class Population {
     const by = {};
     for (const m of civ) by[m.job] = (by[m.job] || 0) + 1;
     const FOOD = ['farmer', 'gatherer', 'fisher'], forFood = FOOD.includes(want);
-    const u = civ.filter((m) => m.job !== want && !(m.job === 'builder' && by.builder <= 1) && !(FOOD.includes(m.job) && (forFood || food <= 1)))
-      .sort((a, b) => (by[b.job] || 0) - (by[a.job] || 0))[0];
-    // pour le bois ou la pierre, on ne vide pas un autre métier
-    if (!u || (!forFood && (by[u.job] || 0) < 2)) return;
+    const ok = (m) => {
+      if (m.job === want) return false;
+      if (m.job === 'builder') return by.builder > 1;                  // jamais le dernier bâtisseur
+      if (FOOD.includes(m.job)) return !forFood && food >= 2 && S.food > pop; // on mange assez
+      return forFood || by[m.job] >= 2;                                // on ne vide pas un métier pour du bois
+    };
+    const u = civ.filter(ok).sort((a, b) => (by[b.job] || 0) - (by[a.job] || 0))[0];
+    if (!u) return;
     g.work.release(u);
     u.job = want;
     u.setLevel(u.level);
