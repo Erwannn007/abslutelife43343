@@ -39,6 +39,7 @@ export class Diplomacy {
   kOf(u) { return u && u.home && !u.home.dead ? u.home.kingdom : null; }
 
   rel(a, b) {
+    if (a === b) return { state: 'self', opinion: 100 };
     const key = a.id < b.id ? `${a.id}-${b.id}` : `${b.id}-${a.id}`;
     let r = this.rels.get(key);
     if (!r) {

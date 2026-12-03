@@ -204,7 +204,10 @@ export class Slavery {
     if (soldiers.length < 2) return;
     let target = null, bd = 34;
     for (const o of g.camps) {
-      if (o.dead || o.faction === c.faction || !o.kingdom || g.diplomacy.rel(c.kingdom, o.kingdom).state === 'alliance') continue;
+      // un village d'un autre royaume : d'un autre peuple, ou du même si l'on est en guerre
+      if (o.dead || !o.kingdom || o.kingdom === c.kingdom) continue;
+      const st = g.diplomacy.rel(c.kingdom, o.kingdom).state;
+      if (st === 'alliance' || (o.faction === c.faction && st !== 'war')) continue;
       const d = Math.hypot(o.x - c.x, o.y - c.y);
       if (d < bd) { bd = d; target = o; }
     }
