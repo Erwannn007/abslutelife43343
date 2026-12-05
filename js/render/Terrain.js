@@ -2,6 +2,7 @@ import { CONFIG } from '../config.js';
 import { TILES, MAX_LEVEL } from '../world/tiles.js';
 import { tileBuffer, waterBuffer } from './tileArt.js';
 import { hash } from './raster.js';
+import { STAGES } from './seasonMix.js';
 
 const N = 8;                    // tuiles par côté de morceau
 const TOP = MAX_LEVEL * 8;      // marge en haut pour les cases surélevées
@@ -23,12 +24,15 @@ function toCanvas(buf) {
 // L'eau est une couche à part (animée, 4 images), dessinée sous la terre : les falaises
 // des rives retombent ainsi par-dessus l'eau.
 export class Terrain {
-  constructor(world) {
+  constructor(world, mix) {
     this.world = world;
     this.land = new Map();
     this.water = new Map();
     this.art = new Map();
-    this.season = 1;
+    this.from = this.to = 1;
+    this.mix = mix;
+    this.rng = null;
+    this.last = new Float64Array(Math.ceil(world.w / N) * Math.ceil(world.h / N)).fill(-1); // dernière image de terre de chaque morceau
     this.ncx = Math.ceil(world.w / N);
     this.ncy = Math.ceil(world.h / N);
     // quels morceaux contiennent de l'eau
@@ -38,19 +42,40 @@ export class Terrain {
     }
   }
 
-  // cases de la saison en cours (celles des autres saisons sont oubliées au changement)
-  tileArt(id, v, sideH) {
-    const key = `${id}|${v}|${sideH}`;
+  // petites images de cases, par saison (seules les deux saisons du fondu sont gardées)
+  tileArt(id, v, sideH, season) {
+    const key = `${season}|${id}|${v}|${sideH}`;
     let c = this.art.get(key);
-    if (!c) { c = toCanvas(tileBuffer(TILES[id], v, sideH, this.season)); this.art.set(key, c); }
+    if (!c) { c = toCanvas(tileBuffer(TILES[id], v, sideH, season)); this.art.set(key, c); }
     return c;
   }
 
-  setSeason(season) {
-    if (season === this.season) return;
-    this.season = season;
-    // les petites images de cases de l'ancienne saison : la mémoire est rendue (l'eau se garde)
-    for (const [k, c] of this.art) if (k.charCodeAt(0) !== 119) { c.width = 0; c.height = 0; this.art.delete(k); }
+  // saisons du fondu en cours ; la mémoire des cases des autres saisons est rendue (l'eau se garde)
+  setSeason(from, to) {
+    if (from === this.from && to === this.to) return;
+    this.from = from; this.to = to;
+    for (const [k, c] of this.art) {
+      const ch = k.charCodeAt(0) - 48;
+      if (ch >= 0 && ch < 4 && ch !== from && ch !== to) { c.width = 0; c.height = 0; this.art.delete(k); }
+    }
+  }
+
+  // seuils du fondu extrêmes d'un morceau : hors de cet intervalle, le morceau est d'une seule saison
+  range(cx, cy) {
+    const i = cy * this.ncx + cx;
+    if (!this.rng) {
+      this.rng = new Float32Array(this.ncx * this.ncy * 2);
+      const w = this.world, thr = this.mix.thr;
+      for (let k = 0; k < this.ncx * this.ncy; k++) {
+        const x0 = (k % this.ncx) * N, y0 = ((k / this.ncx) | 0) * N;
+        let lo = 1, hi = 0;
+        for (let ty = y0; ty < Math.min(w.h, y0 + N); ty++) for (let tx = x0; tx < Math.min(w.w, x0 + N); tx++) {
+          const v = thr[ty * w.w + tx]; if (v < lo) lo = v; if (v > hi) hi = v;
+        }
+        this.rng[k * 2] = lo; this.rng[k * 2 + 1] = hi;
+      }
+    }
+    return i * 2;
   }
 
   waterArt(id, v, f) {
@@ -83,9 +108,11 @@ export class Terrain {
     return c;
   }
 
-  draw(b, left, top, bw, bh, t, season = 1) {
+  // mix : SeasonMix (saisons et marche du fondu)
+  draw(b, left, top, bw, bh, t) {
+    const mix = this.mix;
     this.builds = 0;
-    this.setSeason(season);
+    this.setSeason(mix.from, mix.to);
     const frame = Math.floor(t * 3) % WATER_FRAMES;
     const maxD = this.ncx + this.ncy - 2;
     const vis = [];
@@ -106,19 +133,30 @@ export class Terrain {
       if (!c) c = this.cached(this.water, base + frame, () => this.build(cx, cy, frame), true);
       b.drawImage(c, o.x, o.y);
     }
-    // la terre de la saison : un morceau pas encore refait garde son image d'une autre saison
-    // le temps d'être recuit (le changement de saison se propage ainsi en quelques images)
+    // la terre : clé = morceau, saison de départ, marche du fondu (0 = saison pure). Un morceau pas
+    // encore recuit garde sa dernière image le temps d'être refait (jamais de trou).
+    if (mix.blending) this.builds -= 3; // le fondu demande plus de cuissons
+    const st = mix.stage / STAGES;
     for (const [cx, cy, o] of vis) {
-      const base = (cy * 4096 + cx) * 4;
-      let c = this.cached(this.land, base + this.season, () => this.build(cx, cy, -1));
-      for (let s = 1; !c && s < 4; s++) c = this.land.get(base + ((this.season + s) & 3));
-      if (!c) c = this.cached(this.land, base + this.season, () => this.build(cx, cy, -1), true);
+      const ci = cy * this.ncx + cx, base = (cy * 4096 + cx) * 64;
+      let from = mix.from, stage = mix.stage;
+      if (stage) {
+        const r = this.range(cx, cy);
+        if (this.rng[r] >= st) stage = 0;                       // aucune case n'a encore changé
+        else if (this.rng[r + 1] < st) { from = mix.to; stage = 0; } // toutes ont changé
+      }
+      const key = base + from * 16 + stage, make = () => this.build(cx, cy, -1, from, stage);
+      let c = this.cached(this.land, key, make);
+      if (!c && this.last[ci] >= 0) c = this.land.get(this.last[ci]);
+      if (!c) c = this.cached(this.land, key, make, true);
+      if (this.land.get(key) === c) this.last[ci] = key;
       b.drawImage(c, o.x, o.y);
     }
   }
 
   // frame >= 0 : couche d'eau ; frame = -1 : couche de terre.
-  build(cx, cy, frame) {
+  build(cx, cy, frame, from = 1, stage = 0) {
+    const thr = this.mix.thr, to = (from + 1) & 3, st = stage / STAGES;
     const w = this.world, c = document.createElement('canvas');
     c.width = CW;
     c.height = CH;
@@ -138,7 +176,8 @@ export class Terrain {
           if (tile.liquid) ctx.drawImage(this.waterArt(id, v, frame), x, y + 3);
         } else if (!tile.liquid) {
           const edge = tx === w.w - 1 || ty === w.h - 1;
-          ctx.drawImage(this.tileArt(id, v, lv * 8 + (edge ? EDGE_H : 0)), x, y);
+          const season = stage && thr[ty * w.w + tx] < st ? to : from;
+          ctx.drawImage(this.tileArt(id, v, lv * 8 + (edge ? EDGE_H : 0), season), x, y);
         }
       }
     }

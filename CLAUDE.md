@@ -123,11 +123,15 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   Visuels de saison : sol (`tileBuffer(…, season)`, morceaux de terrain par saison), herbe
   (`SEASON_COLS`), arbres / buissons / rochers (`objectArt` + `SeasonArt` qui cuit la saison
   suivante petit à petit), teinte du ciel et météo (neige, feuilles, pétales) dans `Renderer`.
+  **Fondu** (`render/seasonMix.js`, `time.seasonMix` = `{ from, to, p }` sur 6 s autour de la
+  frontière) : chaque case change à son propre seuil (bruit par plaques), sol (`STAGES`
+  marches, morceaux recuits), herbe et arbres lisent `mix.seasonAt(tx, ty)`.
 - **Faune** (`entities/Animal.js` registre `SPECIES`, `systems/Fauna.js`) : les animaux ne sont
   pas des `Unit` (liste `game.animals`, grille à part) mais se dessinent comme elles. Modèles
   quadrupèdes et poule dans `render/models/beasts.js` (`quadPose` / `quad`, `animalLook`,
   drapeaux `sexed` / `seeded` / `harness` qui réduisent les sprites à cuire). Sauvages en
-  troupeaux (meneur), fuite, prédation (loups, chiens), petits au printemps (`spring`),
+  troupeaux (meneur), buts dégagés (`openSpot`, `crowd`), chemins A* courts quand la ligne
+  droite est barrée (`goTo`, `clear`, budget `pathBudget`), fuite, prédation (loups, chiens), petits au printemps (`spring`),
   vieillesse (`year`). Métiers `hunter` (épieu, projectile `spear` avec `onLand`) et `herder`
   (dresser, soigner, abattre, garder) via `fauna.hunterTask` / `herderTask` / `track` /
   `finish` appelés par `Work`. Produits : laine (`wool`), lait et œufs (`food`) ; chevaux

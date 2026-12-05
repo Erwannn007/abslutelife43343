@@ -54,6 +54,13 @@ export class Time {
   get yearFrac() { const y = (this.t - START) % YEAR; return (y < 0 ? y + YEAR : y) / YEAR; }
   get season() { return Math.min(3, (this.yearFrac * 4) | 0); }
   get seasonFrac() { return this.yearFrac * 4 - this.season; }
+  // fondu des visuels autour du changement de saison : { from, to, p } (p de 0 à 1)
+  get seasonMix() {
+    const f = this.yearFrac * 4, s = Math.min(3, f | 0), fr = f - s, B = 0.2;
+    if (fr > 1 - B) return { from: s, to: (s + 1) & 3, p: (fr - (1 - B)) / (2 * B) };
+    if (fr < B) return { from: (s + 3) & 3, to: s, p: (fr + B) / (2 * B) };
+    return { from: s, to: s, p: 0 };
+  }
   get isWinter() { return this.season === WINTER; }
   get isNight() { const f = this.dayFrac; return f < 0.25 || f > 0.8; }
 

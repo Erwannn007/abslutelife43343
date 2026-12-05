@@ -116,6 +116,7 @@ export class Fauna {
     const g = this.game, A = g.animals;
     if (!g.world) return;
     this.grid.rebuild(A);
+    this.pathBudget = 6; // chemins A* calculés par pas de simulation
     this.t += dt;
     if (this.t >= 1) { this.t = 0; this.census(); }
     for (let i = 0; i < A.length; i++) this.step(A[i], dt);
@@ -254,16 +255,44 @@ export class Fauna {
 
   flee(a, fx, fy) {
     const dx = a.x - fx, dy = a.y - fy, d = Math.hypot(dx, dy) || 1;
-    a.goal = { x: a.x + (dx / d) * 6 + rand(-1, 1), y: a.y + (dy / d) * 6 + rand(-1, 1) };
+    // à l'opposé du danger, en évitant de foncer dans un bosquet (on essaie un peu de biais)
+    const an = Math.atan2(dy, dx);
+    let goal = null, best = 1e9;
+    for (const k of [0, 0.5, -0.5, 1, -1]) {
+      const x = a.x + Math.cos(an + k) * 6, y = a.y + Math.sin(an + k) * 6;
+      const sc = this.crowd(x, y) * 2 + Math.abs(k) * 3 + (this.clear(this.game.world, a.x, a.y, x, y) ? 0 : 4);
+      if (sc < best) { best = sc; goal = { x, y }; }
+      if (sc === 0) break;
+    }
+    a.goal = goal;
     if (a.state !== 'flee') this.set(a, 'flee', rand(2.2, 3.4));
     else a.stateT = Math.max(a.stateT, 1.2);
+  }
+
+  // cases bloquées (arbres, rochers, eau) autour d'un point : 0 = à découvert, 9 = muré
+  crowd(x, y) {
+    const w = this.game.world;
+    let n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!w.walkable(x + dx, y + dy)) n++;
+    return n;
+  }
+
+  // un but de promenade autour de (x, y) : on préfère les clairières et les lisières
+  openSpot(x, y, r) {
+    let bx = x, by = y, best = 1e9;
+    for (let i = 0; i < 4; i++) {
+      const px = x + rand(-r, r), py = y + rand(-r, r), sc = this.crowd(px, py);
+      if (sc < best) { best = sc; bx = px; by = py; }
+      if (sc <= 1) break;
+    }
+    return [bx, by];
   }
 
   walkTo(a, x, y, state = 'walk') {
     const w = this.game.world;
     if (!w.walkable(x, y)) { const p = w.nearestWalkable(x, y, 2); if (!p) { this.set(a, 'idle', rand(1, 3)); return; } x = p.x; y = p.y; }
     a.goal = { x, y };
-    a.progT = null;
+    a.progT = null; a._path = null;
     this.set(a, state);
   }
 
@@ -285,8 +314,11 @@ export class Fauna {
       const w = this.game.world;
       a.hx = Math.max(2, Math.min(w.w - 2, a.hx + rand(-0.8, 0.8)));
       a.hy = Math.max(2, Math.min(w.h - 2, a.hy + rand(-0.8, 0.8)));
-      this.walkTo(a, a.hx + rand(-5, 5), a.hy + rand(-5, 5));
-    } else this.walkTo(a, lead.x + rand(-2.2, 2.2), lead.y + rand(-2.2, 2.2));
+      // le territoire glisse vers le découvert : la harde ne s'enfonce pas dans les fourrés
+      if (this.crowd(a.hx, a.hy) >= 4) { const [ox, oy] = this.openSpot(a.hx, a.hy, 4); a.hx += (ox - a.hx) * 0.5; a.hy += (oy - a.hy) * 0.5; }
+      const [gx, gy] = this.openSpot(a.hx, a.hy, 5);
+      this.walkTo(a, gx, gy);
+    } else { const [gx, gy] = this.openSpot(lead.x, lead.y, 2.2); this.walkTo(a, gx, gy); }
   }
 
   // ---------------------------------------------------------------- prédateurs (loups, chiens)
@@ -449,17 +481,43 @@ export class Fauna {
     }
   }
 
+  // Vers un point : tout droit si la voie est libre, sinon par un chemin de case en case
+  // (A* court, budget par pas) qui contourne arbres, rochers et maisons. Coincé : on abandonne.
   goTo(a, x, y, sp, near) {
     const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy);
-    if (d <= near) { a.vx = a.vy = 0; return true; }
-    // coincé (eau, rochers) : on abandonne ce but
-    const now = this.game.time;
-    if (a.progT == null || d < a.progD - 0.2) { a.progD = d; a.progT = now; }
-    else if (now - a.progT > 2.5) { a.progT = null; a.vx = a.vy = 0; return true; }
-    a.vx = (dx / d) * sp;
-    a.vy = (dy / d) * sp;
-    a.face(dx, dy);
+    if (d <= near) { a.vx = a.vy = 0; a._path = null; return true; }
+    const g = this.game, now = g.time, w = g.world;
+    if (a.progT == null || d < a.progD - 0.2) { a.progD = d; a.progT = now; a._stall = false; }
+    else if (now - a.progT > 3) { a.progT = null; a.vx = a.vy = 0; a._path = null; return true; }
+    else if (now - a.progT > 0.9 && !a._stall) { a._stall = true; a._pathT = -99; } // il frotte : on cherche un chemin
+    // le but a bougé d'une case (proie, berger) ou la voie est barrée : chemin recalculé
+    const moved = !a._path || Math.abs(x - a._gx) + Math.abs(y - a._gy) > 1;
+    if ((moved || a._stall) && now - (a._pathT ?? -99) > 0.6) {
+      a._pathT = now; a._gx = x; a._gy = y;
+      if (d < 1.2 || this.clear(w, a.x, a.y, x, y)) a._path = [];
+      else if (this.pathBudget > 0) { this.pathBudget--; a._path = w.findPath(a.x, a.y, x, y, 600) || []; a._stall = false; }
+    }
+    let tx = x, ty = y;
+    const P = a._path;
+    while (P && P.length) {
+      const p = P[0];
+      if (P.length > 1 && Math.hypot(p.x - a.x, p.y - a.y) < 0.45) { P.shift(); continue; }
+      if (P.length === 1) { P.length = 0; break; } // dernière case : on vise le point exact
+      tx = p.x; ty = p.y;
+      break;
+    }
+    const ex = tx - a.x, ey = ty - a.y, e = Math.hypot(ex, ey) || 1;
+    a.vx = (ex / e) * sp;
+    a.vy = (ey / e) * sp;
+    a.face(ex, ey);
     return false;
+  }
+
+  // la ligne droite est-elle praticable (un point tous les demi-pas) ?
+  clear(w, x0, y0, x1, y1) {
+    const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d * 2.5);
+    for (let i = 1; i <= n; i++) { const k = i / n; if (!w.walkable(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k)) return false; }
+    return true;
   }
 
   move(a, dt) {

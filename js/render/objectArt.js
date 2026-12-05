@@ -228,7 +228,7 @@ export function buildObjectArt() {
 
 // ---- saisons : les sprites qui changent (le reste vient de buildObjectArt, l'été)
 // Chaque saison est cuite par petits morceaux (quelques ms par image) pendant la précédente,
-// puis on bascule d'un coup ; seules deux saisons sont en mémoire à la fois.
+// puis chaque objet bascule avec sa case pendant le fondu ; deux saisons en mémoire au plus.
 const SEASONAL = {
   0: { oak: [oak, SWAY], bush: [(v, f, s) => bush(v, f, false, s), SWAY], berries: [(v, f, s) => bush(v, f, true, s), SWAY], sapling: [sapling, SWAY] },
   1: {},
@@ -265,21 +265,27 @@ function releaseSet(set) {
 export class SeasonArt {
   constructor(base) { this.base = base; this.cur = null; this.next = null; }
 
-  // À chaque image : la saison voulue ; on bascule quand elle est prête et on prépare la suivante.
-  update(season, ms = 3) {
-    if (!this.cur) { this.cur = seasonSet(season); stepSet(this.cur, 1e9); }
-    if (this.cur.season !== season) {
-      if (!this.next || this.next.season !== season) { releaseSet(this.next); this.next = seasonSet(season); }
-      stepSet(this.next, ms * 2);
+  // À chaque image : saisons du fondu (from → to). `cur` = saison de départ ; `next` = celle
+  // d'arrivée (cuite d'avance pendant la saison, plus vite pendant le fondu).
+  update(from, to, ms = 3) {
+    if (!this.cur) { this.cur = seasonSet(from); stepSet(this.cur, 1e9); }
+    if (this.cur.season !== from) {
+      // le fondu est fini : la saison d'arrivée devient la saison en cours
+      if (!this.next || this.next.season !== from) { releaseSet(this.next); this.next = seasonSet(from); }
+      stepSet(this.next, ms * 3);
       if (this.next.done) { releaseSet(this.cur); this.cur = this.next; this.next = null; }
       return;
     }
-    const ns = (season + 1) & 3;
+    const ns = from === to ? (from + 1) & 3 : to;
     if (!this.next || this.next.season !== ns) { releaseSet(this.next); this.next = seasonSet(ns); }
-    if (!this.next.done) stepSet(this.next, ms);
+    if (!this.next.done) stepSet(this.next, from === to ? ms : ms * 2);
   }
 
-  get(art) { return (this.cur && this.cur.arts[art]) || this.base[art]; }
+  // image d'un objet dans une saison (celle de départ tant que l'autre n'est pas prête)
+  get(art, season = this.cur && this.cur.season) {
+    const n = this.next, set = n && n.done && n.season === season ? n : this.cur;
+    return (set && set.arts[art]) || this.base[art];
+  }
 }
 
 // Bâtiments : lourds à cuire, donc faits à la demande, la première fois qu'on en voit un.

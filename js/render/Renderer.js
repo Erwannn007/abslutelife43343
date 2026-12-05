@@ -8,6 +8,9 @@ import { buildObjectArt, buildingArt, SeasonArt, VARIANTS as OBJ_VARIANTS, SWAY 
 import { OBJECTS } from '../world/objects.js';
 import { hash } from './raster.js';
 import { skyAt } from '../systems/Time.js';
+import { SeasonMix } from './seasonMix.js';
+
+const SEASON_TINT = [[255, 255, 255], [255, 255, 255], [255, 241, 220], [223, 230, 246]];
 
 // Rendu pixel art : la scène est dessinée en pixels de jeu dans un petit tampon
 // (projection iso), puis agrandie d'un bloc à l'écran sans lissage.
@@ -28,6 +31,7 @@ export class Renderer {
     this.shadow = makeShadow();
     this.objArt = buildObjectArt();
     this.seasonArt = new SeasonArt(this.objArt); // arbres fleuris, roux, nus et enneigés
+    this.mix = new SeasonMix();                   // passage d'une saison à l'autre, case par case
   }
 
   resize() {
@@ -40,7 +44,8 @@ export class Renderer {
 
   setWorld(world) {
     this.world = world;
-    this.terrain = new Terrain(world);
+    this.mix.setWorld(world);
+    this.terrain = new Terrain(world, this.mix);
     this.grass.setWorld(world);
   }
 
@@ -60,11 +65,11 @@ export class Renderer {
     b.fillStyle = CONFIG.COLORS.void;
     b.fillRect(0, 0, bw, bh);
     if (this.world) {
-      const season = game.clock ? game.clock.season : 1;
-      this.seasonArt.update(season);
-      this.grass.setSeason(season);
+      this.mix.set(game.clock ? game.clock.seasonMix : { from: 1, to: 1, p: 0 });
+      this.seasonArt.update(this.mix.from, this.mix.to);
+      this.grass.setSeason(this.mix);
       b.setTransform(1, 0, 0, 1, -ix, -iy);
-      this.terrain.draw(b, ix, iy, bw, bh, bw * bh > CONFIG.GRASS.maxPixels ? 0 : t, season);
+      this.terrain.draw(b, ix, iy, bw, bh, bw * bh > CONFIG.GRASS.maxPixels ? 0 : t);
       if (game.kingdoms && game.mode === 'play') this.drawBorders(b, game);
       this.drawScene(b, game, ix, iy, bw, bh, t);
       game.projectiles.draw(b, t);
@@ -114,9 +119,11 @@ export class Renderer {
 
   // Jour et nuit : teinte multipliée sur toute la scène, puis lucioles la nuit.
   drawSky(ctx, game, left, top, z, t) {
-    const sky = skyAt(game.clock.dayFrac), season = game.clock.season;
-    // lumière froide de l'hiver, dorée de l'automne
-    const seasonTint = season === 3 ? '#dfe6f6' : season === 2 ? '#fff1dc' : null;
+    const sky = skyAt(game.clock.dayFrac), m = game.clock.seasonMix;
+    // lumière froide de l'hiver, dorée de l'automne (fondue d'une saison à l'autre)
+    const A = SEASON_TINT[m.from], B = SEASON_TINT[m.to], k = m.p;
+    const r = Math.round(A[0] + (B[0] - A[0]) * k), g = Math.round(A[1] + (B[1] - A[1]) * k), bl = Math.round(A[2] + (B[2] - A[2]) * k);
+    const seasonTint = r + g + bl >= 765 ? null : `rgb(${r},${g},${bl})`;
     for (const tint of [seasonTint, sky.tint]) {
       if (!tint) continue;
       ctx.globalCompositeOperation = 'multiply';
@@ -175,15 +182,22 @@ export class Renderer {
 
   // Flocons de neige l'hiver, feuilles mortes à l'automne, pétales au printemps : des grains
   // accrochés au monde (ils suivent la caméra), qui tombent en dérivant avec le vent.
+  // Pendant le fondu des saisons, les deux météos se croisent (la neige gagne, les feuilles cessent).
   drawWeather(ctx, game, left, top, z, t) {
-    const season = game.clock.season, W = this.canvas.width / z, H = this.canvas.height / z;
-    const fr = game.clock.seasonFrac, ramp = Math.min(1, fr * 5, (1 - fr) * 5 + (season === 3 ? 0.4 : 0)); // ça commence et finit en douceur
-    const n = Math.round((season === 3 ? 170 : season === 2 ? 26 : season === 0 ? 22 : 0) * ramp * Math.min(1.6, (W * H) / 180000));
+    const m = game.clock.seasonMix;
+    if (m.from === m.to) { this.weather(ctx, m.from, 1, left, top, z, t); return; }
+    this.weather(ctx, m.from, 1 - m.p, left, top, z, t);
+    this.weather(ctx, m.to, m.p, left, top, z, t);
+  }
+
+  weather(ctx, season, amount, left, top, z, t) {
+    const W = this.canvas.width / z, H = this.canvas.height / z;
+    const n = Math.round((season === 3 ? 170 : season === 2 ? 26 : season === 0 ? 22 : 0) * amount * Math.min(1.6, (W * H) / 180000));
     if (!n) return;
     const span = 1024, cols = season === 3 ? ['#ffffff', '#eef4ff', '#dfe8f8'] : season === 2 ? ['#d8752a', '#c84a22', '#e8b43a', '#a85a20'] : ['#ffd6e2', '#fff0f6', '#f6aac4'];
-    const fall = season === 3 ? 22 : 14, drift = season === 3 ? 8 : 18;
+    const fall = season === 3 ? 22 : 14, drift = season === 3 ? 8 : 18, seed = 601 + season;
     for (let i = 0; i < n; i++) {
-      const h1 = hash(i, 1, 601), h2 = hash(i, 2, 601), h3 = hash(i, 3, 601), sp = 0.6 + h3 * 0.8;
+      const h1 = hash(i, 1, seed), h2 = hash(i, 2, seed), h3 = hash(i, 3, seed), sp = 0.6 + h3 * 0.8;
       const wx = h1 * span + t * drift * sp + Math.sin(t * 1.3 + i) * (season === 3 ? 3 : 7);
       const wy = h2 * span + t * fall * sp;
       const x = ((((wx - left) % span) + span) % span), y = ((((wy - top) % span) + span) % span);
@@ -249,7 +263,7 @@ export class Renderer {
 
   // Objet du monde (arbre, rocher…) au centre de sa case, balancé par le vent.
   drawObject(b, tx, ty, t) {
-    const o = OBJECTS[this.world.obj(tx, ty)], art = this.seasonArt.get(o.art) || (this.objArt[o.art] = buildingArt(o.art));
+    const o = OBJECTS[this.world.obj(tx, ty)], art = this.seasonArt.get(o.art, this.mix.seasonAt(tx, ty)) || (this.objArt[o.art] = buildingArt(o.art));
     const frames = art[(hash(tx, ty, 77) * OBJ_VARIANTS) | 0];
     const sx = (tx - ty) * 16, sy = (tx + ty + 1) * 8 - this.world.level(tx, ty) * 8;
     let f = 0;

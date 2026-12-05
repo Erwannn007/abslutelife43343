@@ -46,19 +46,21 @@ export class Grass {
   constructor(wind) {
     this.wind = wind;
     this.sets = [];
-    this.setSeason(1);
+    this.mix = null;
+    this.framesOf(1);
   }
 
-  // touffes de la saison (faites une fois, petites : on garde les quatre)
-  setSeason(season) {
-    if (season === this.season) return;
-    this.season = season;
-    this.frames = this.sets[season] || (this.sets[season] = SHAPES.map((s) => {
+  // touffes d'une saison (faites une fois, petites : on garde les quatre)
+  framesOf(season) {
+    return this.sets[season] || (this.sets[season] = SHAPES.map((s) => {
       const row = [];
       for (let k = SWAY_MIN; k <= SWAY_MAX; k++) row.push([toCanvas(tuft(s, k, false, season)), toCanvas(tuft(s, k, true, season))]);
       return row;
     }));
   }
+
+  // mix : SeasonMix (chaque touffe change de saison avec sa case)
+  setSeason(mix) { this.mix = mix; this.framesOf(mix.from); this.framesOf(mix.to); }
 
   // Une touffe au plus par tuile : [présente, du, dv, forme + phase].
   setWorld(world) {
@@ -88,6 +90,7 @@ export class Grass {
     this.wind.sample(sx, sy, t, (D[o + 3] - v) * 6.28);
     let s = Math.round(this.wind.sway);
     if (s < SWAY_MIN) s = SWAY_MIN; else if (s > SWAY_MAX) s = SWAY_MAX;
-    b.drawImage(this.frames[v][s - SWAY_MIN][this.wind.gust > 0.3 ? 1 : 0], Math.round(sx) - 11, Math.round(sy) - 15);
+    const frames = this.sets[this.mix ? this.mix.seasonAt(tx, ty) : 1];
+    b.drawImage(frames[v][s - SWAY_MIN][this.wind.gust > 0.3 ? 1 : 0], Math.round(sx) - 11, Math.round(sy) - 15);
   }
 }
