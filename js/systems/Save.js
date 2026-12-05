@@ -37,6 +37,7 @@ const KINGDOM_SKIP = new Set(['type']);
 // ce qu'on garde d'un défunt dont un vivant se souvient
 const GHOST = ['id', 'name', 'epithet', 'epithetRank', 'clan', 'persona', 'role', 'job', 'level', 'age', 'renown', 'kills', 'scars', 'oldAge', 'civSeed', 'lifespan'];
 
+const unitNumMap = (m) => { for (const [k, x] of m) if (!(k instanceof Unit) || typeof x !== 'number') return false; return true; };
 const isPlain = (v) => { const p = Object.getPrototypeOf(v); return p === Object.prototype || p === null; };
 const round = (v) => (Number.isInteger(v) ? v : Math.round(v * 1000) / 1000);
 
@@ -71,6 +72,12 @@ class Encoder {
     if (ArrayBuffer.isView(v)) { this.blobs.push(v); return { $b: this.blobs.length - 1 }; }
     if (Array.isArray(v)) return v.map((x) => { const e = this.val(x); return e === undefined ? null : e; });
     if (v instanceof Set) return { $s: [...v].map((x) => this.val(x) ?? null) };
+    // opinions (individu → nombre) : liste plate « numéro, valeur entière », bien plus courte
+    if (v instanceof Map && v.size && unitNumMap(v)) {
+      const out = [];
+      for (const [k, x] of v) { this.entity('u', k); out.push(k.id, Math.round(x)); }
+      return { $mu: out };
+    }
     if (v instanceof Map) return { $m: [...v].map(([k, x]) => [this.val(k) ?? null, this.val(x) ?? null]) };
     if (!isPlain(v)) {
       const n = v.constructor && v.constructor.name;
@@ -221,6 +228,11 @@ class Decoder {
     if ('$o' in v) return this.objs.get(v.$o) || null;
     if ('$b' in v) return this.blobs[v.$b];
     if ('$s' in v) return new Set(v.$s.map((x) => this.val(x)));
+    if ('$mu' in v) {
+      const m = new Map(), a = v.$mu;
+      for (let i = 0; i < a.length; i += 2) { const u = this.units.get(a[i]); if (u) m.set(u, a[i + 1]); }
+      return m;
+    }
     if ('$m' in v) return new Map(v.$m.map(([k, x]) => [this.val(k), this.val(x)]));
     const out = {};
     if (v.$id) this.objs.set(v.$id, out); // enregistré avant ses enfants (liens croisés)

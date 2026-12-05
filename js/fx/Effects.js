@@ -37,6 +37,17 @@ export class Effects {
     }
   }
 
+  // Petit cœur de pixels qui monte (amour, mariage) : chaque pixel est une particule,
+  // toutes avec le même mouvement pour garder la forme.
+  heart(x, y, color = '#ec5a7a', z = 26) {
+    const rows = ['.#.#.', '#####', '.###.', '..#..'];
+    const vz = rand(14, 20), dx = rand(-4, 4), life = rand(1.1, 1.4);
+    rows.forEach((r, j) => [...r].forEach((ch, i) => {
+      if (ch !== '#') return;
+      this.parts.push({ x: x + dx + i - 2, y, z: z - j, vx: 0, vy: 0, vz, life, max: life, color: j === 0 || (j === 1 && i === 1) ? '#ffc0d0' : color, size: 1, stain: false, g: 0 });
+    }));
+  }
+
   // Éclats qui sautent (copeaux de bois, éclats de pierre, baies…).
   bits(x, y, colors, n = 6) {
     for (let i = 0; i < n; i++) {

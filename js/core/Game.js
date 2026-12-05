@@ -22,6 +22,7 @@ import { WorkSystem } from '../systems/Work.js';
 import { Population } from '../systems/Population.js';
 import { Kingdoms } from '../systems/Kingdoms.js';
 import { Slavery } from '../systems/Slavery.js';
+import { Social } from '../systems/Social.js';
 import { Diplomacy } from '../systems/Diplomacy.js';
 import { Camp } from '../entities/Camp.js';
 import { rollJob } from '../entities/jobs.js';
@@ -63,6 +64,7 @@ export class Game {
     this.kingdoms = new Kingdoms(this); // villages, territoires, souverains
     this.slavery = new Slavery(this);   // captures, chasses aux esclaves, destins
     this.diplomacy = new Diplomacy(this); // relations, guerres, conquêtes, duels, sécessions
+    this.social = new Social(this);       // opinions, amour, mariages, liaisons, deuils
     this.camps = [];
     this.world = null;
     this.units = [];
@@ -328,6 +330,7 @@ export class Game {
     this.population.update(dt);
     this.slavery.update(dt);
     this.diplomacy.update(dt);
+    this.social.update(dt);
     // on retire les disparus et les corps oubliés, sur place (pas de nouveau tableau à chaque pas)
     const U = this.units, ct = CONFIG.UNITS.corpseTime;
     let n = 0;

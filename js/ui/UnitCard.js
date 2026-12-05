@@ -4,6 +4,7 @@ import { TRAITS } from '../entities/personality.js';
 import { MOVES } from '../systems/moves.js';
 import { RENOWN_TIERS, renownTier } from '../systems/Nemesis.js';
 import { SCAR_LABELS } from '../render/models/common.js';
+import { siblingsOf, FRIEND, RIVAL } from '../systems/Social.js';
 
 // Traits négatifs (pastille rouge), les autres sont positifs (verte).
 const BAD = new Set(['frail', 'clumsy', 'slow']);
@@ -23,6 +24,16 @@ const MEMORY = {
   freed_by: (n) => `Libéré par ${n}`,
   escaped: () => "S'est évadé",
   submitted: () => 'S\'est soumis à ses maîtres',
+  married: (n) => `A épousé ${n}`,
+  heartbroken: (n) => `A eu le cœur brisé par ${n}`,
+  divorced: (n) => `S'est séparé de ${n}`,
+  betrayed: (n) => `Trahi par ${n}`,
+  widowed: (n) => `A perdu ${n}, l'amour de sa vie`,
+  lost_child: (n) => `A perdu son enfant, ${n}`,
+  lost_parent: (n) => `A perdu son parent, ${n}`,
+  lost_sibling: (n) => `A perdu ${n}, du même sang`,
+  lost_friend: (n) => `A perdu son ami ${n}`,
+  spouse_taken: (n) => `On lui a enlevé ${n}`,
 };
 
 // Fiche de l'individu sélectionné, sur parchemin : portrait, nom et surnom, grade,
@@ -46,6 +57,7 @@ export class UnitCard {
     this.state = el('span', { class: 'card-state' });
     this.info = el('div', { class: 'card-info' });
     this.bonds = el('div', { class: 'card-bonds' });
+    this.family = el('div', { class: 'card-family' });
     this.memory = el('div', { class: 'card-memory' });
     this.moves = el('div', { class: 'card-moves' });
     this.root = el('div', { class: 'parch unit-card hidden' }, [
@@ -60,6 +72,7 @@ export class UnitCard {
       el('div', { class: 'card-bar' }, [el('label', { text: 'Ren.' }), el('div', { class: 'bar' }, [this.rn]), this.rnText]),
       el('div', { class: 'card-info' }, [this.info, this.state]),
       this.bonds,
+      this.family,
       this.memory,
       this.moves,
     ]);
@@ -103,23 +116,59 @@ export class UnitCard {
     if (u.nemesis) bonds.push(`Ennemi juré : ${u.nemesis.displayName}`);
     if (u.sparedBy && !u.nemesis) bonds.push(`Doit la vie à ${u.sparedBy.displayName}`);
     this.bonds.textContent = bonds.join(' · ');
+    this.renderFamily(u);
     this.memory.replaceChildren(...u.memory.slice(0, 3).map((m) => el('div', { text: `· ${MEMORY[m.kind] ? MEMORY[m.kind](m.name) : m.kind}` })));
     if (u.isCivilian) {
       // villageois : famille et campement plutôt que des coups
       const fam = [];
-      if (u.parents.length) fam.push(`Parents : ${u.parents.map((p) => p.name).join(' et ')}`);
-      if (u.children.length) fam.push(`Enfants : ${u.children.map((c) => c.name).join(', ')}`);
       const c = u.home;
       if (c) fam.push(`${c.name} · ${c.population}/${c.cap} hab. · bois ${c.stock.wood} · pierre ${c.stock.stone} · fer ${c.stock.iron} · or ${c.stock.gold} · nourriture ${c.stock.food}`);
       this.moves.textContent = fam.join(' — ');
     } else this.moves.textContent = u.moves.map((m) => MOVES[m].name).join(' · ');
   }
 
+  // Famille et relations : chaque nom se touche pour ouvrir la fiche de la personne.
+  renderFamily(u) {
+    const g = this.game, f = u.persona.sex === 'female', rows = [];
+    const link = (o) => {
+      const gone = !o.alive && !o.ko;
+      const s = el('span', { class: `card-link${gone ? ' gone' : ''}`, text: gone ? `${o.name} †` : o.name });
+      if (!gone) s.onclick = () => { if (o.alive && !o.remove && g.units.includes(o)) g.select(o); };
+      return s;
+    };
+    const row = (label, list, cls = '') => {
+      if (!list.length) return;
+      const parts = [el('b', { text: `${label} : ` })];
+      list.forEach((o, i) => { if (i) parts.push(i === list.length - 1 && label !== 'Enfants' ? ' et ' : ', '); parts.push(typeof o === 'string' ? o : link(o)); });
+      rows.push(el('div', { class: cls }, parts));
+    };
+    if (u.spouse) row(u.spouse.persona.sex === 'female' ? 'Épouse' : 'Mari', [u.spouse]);
+    else if (u.widowOf) row(f ? 'Veuve de' : 'Veuf de', [u.widowOf]);
+    if (u.lover) row('Liaison secrète', [u.lover], 'secret');
+    if (u.parents.length) row(u.bastard ? (f ? 'Bâtarde de' : 'Bâtard de') : f ? 'Fille de' : 'Fils de', u.parents);
+    if (u.trueFather) row(u.bastard ? 'Vrai père (su de tous)' : 'Vrai père (secret)', [u.trueFather], 'secret');
+    const sib = siblingsOf(u).filter((s) => s.alive);
+    row('Frères et sœurs', sib.slice(0, 4));
+    row('Enfants', u.children.slice(-6));
+    if (u.bonds) {
+      const alive = [...u.bonds].filter(([o]) => o.alive && o !== u.spouse && o !== u.lover && !u.parents.includes(o) && !u.children.includes(o) && !sib.includes(o));
+      row('Amis', alive.filter(([, v]) => v >= FRIEND).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([o]) => o));
+      row('Rivaux', alive.filter(([, v]) => v <= RIVAL).sort((a, b) => a[1] - b[1]).slice(0, 2).map(([o]) => o), 'rival');
+    }
+    this.family.replaceChildren(...rows);
+  }
+
+  familySig(u) {
+    let fr = 0;
+    if (u.bonds) for (const [o, v] of u.bonds) if (o.alive && (v >= FRIEND || v <= RIVAL)) fr = fr * 31 + o.id * (v > 0 ? 1 : 7);
+    return `${u.spouse && u.spouse.id}|${u.lover && u.lover.id}|${u.widowOf && u.widowOf.id}|${!!u.bastard}|${fr}|${u.children.filter((c) => c.alive).length}`;
+  }
+
   refresh() {
     const u = this.unit;
     if (!u) return;
     const c = u.home;
-    const sig = `${!!u.duel}|${k0(u)}|${u.slave ? Math.round(u.slave.submission * 20) : '-'}|${!!u.raid}|${u.role}|${u.job}|${!!u.ruler}|${c && c.chief === u}|${c && c.name}|${u.children.length}|${c ? Object.values(c.stock).join(',') + c.population : ''}|${u.level}|${u.age}|${u.epithet}|${u.scars.length}|${u.memory.length}|${u.memory[0] && u.memory[0].t}|${u.nemesis && u.nemesis.id}`;
+    const sig = `${!!u.duel}|${k0(u)}|${u.slave ? Math.round(u.slave.submission * 20) : '-'}|${!!u.raid}|${u.role}|${u.job}|${!!u.ruler}|${c && c.chief === u}|${c && c.name}|${u.children.length}|${c ? Object.values(c.stock).join(',') + c.population : ''}|${u.level}|${u.age}|${u.epithet}|${u.scars.length}|${u.memory.length}|${u.memory[0] && u.memory[0].t}|${u.nemesis && u.nemesis.id}|${this.familySig(u)}`;
     if (sig !== this.sig) { this.sig = sig; this.renderStatic(u); }
     if (u.remove || (!u.alive && !u.ko)) {
       this.state.textContent = u.remove ? ' · Disparu' : ' · Tombé au combat';

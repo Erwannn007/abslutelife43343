@@ -17,6 +17,16 @@ const BIRTH_RATE = 0.045;      // chance par couple et par passage (≈ 1 enfant
 
 export const FERTILITY = { goblin: 1.5, orc: 1.2, knight: 1, samurai: 0.9, bear: 0.7 };
 export const ARMY_SHARE = { orc: 0.4, goblin: 0.35, samurai: 0.35, knight: 0.3, bear: 0.3 };
+// L'enfant tient de ses parents : tempérament, traits et carrure (le reste au hasard).
+function inherit(child, mother, father) {
+  const P = child.persona, roll = Math.random();
+  if (roll < 0.35) P.temper = mother.persona.temper;
+  else if (roll < 0.7) P.temper = father.persona.temper;
+  if (Math.random() < 0.5) P.size = pick([mother, father]).persona.size;
+  for (const t of [...mother.persona.traits, ...father.persona.traits]) if (Math.random() < 0.3 && !P.traits.includes(t)) P.traits.push(t);
+  if (P.traits.length > 2) P.traits.splice(0, P.traits.length - 2);
+}
+
 const WARLIKE = { berserk: 0.15, cruel: 0.12, brave: 0.1, careful: 0, calm: -0.03, coward: -0.05 };
 
 export class Population {
@@ -80,18 +90,32 @@ export class Population {
     // pas d'homme au village : un homme d'un autre village du royaume (les familles voyagent)
     if (!men.length && c.kingdom) men = c.kingdom.members().filter((m) => m.alive && m.persona.sex === 'male' && m.ageGroup === 'adult' && !m.raid).slice(0, 1);
     const women = adults.filter((m) => m.persona.sex === 'female' && m.age < 46 && (m.lastBirth == null || now - m.lastBirth > MOTHER_REST));
-    const couples = Math.min(men.length, women.length);
-    if (!couples) return;
-    const p = Math.min(0.5, BIRTH_RATE * (FERTILITY[c.type.id] || 1) * couples) * (hungry ? 0.3 : 1);
-    if (Math.random() < p) {
-      // le père : de préférence celui qui a déjà des enfants avec elle
-      const mother = pick(women);
-      const prev = mother.children.flatMap((ch) => (ch.parents || [])).find((x) => x !== mother && x.alive && men.includes(x));
-      this.birth(c, mother, prev || pick(men));
+    if (!men.length || !women.length) return;
+    // les couples mariés d'abord (Social) ; hors mariage, c'est bien plus rare
+    const wed = (w) => w.spouse && w.spouse.alive && !w.spouse.raid && w.spouse.ageGroup !== 'child';
+    const single = men.some((m) => !m.spouse);
+    let weight = 0;
+    const ws = women.map((w) => { const k = wed(w) ? 1 : single || w.lover ? 0.2 : 0; weight += k; return k; });
+    if (!weight) return;
+    const p = Math.min(0.5, BIRTH_RATE * (FERTILITY[c.type.id] || 1) * weight) * (hungry ? 0.3 : 1);
+    if (Math.random() >= p) return;
+    let r = Math.random() * weight, i = 0;
+    while (i < women.length - 1 && (r -= ws[i]) > 0) i++;
+    const mother = women[i];
+    let father, trueFather = null;
+    if (wed(mother)) {
+      father = mother.spouse;
+      // une liaison : l'enfant n'est peut-être pas de son mari…
+      if (mother.lover && mother.lover.alive && mother.lover.ageGroup !== 'child' && Math.random() < 0.4) trueFather = mother.lover;
+    } else {
+      // hors mariage : l'amant, sinon celui qu'elle aime le plus parmi les hommes libres
+      const g = this.game, free = men.filter((m) => !m.spouse);
+      father = mother.lover && mother.lover.alive ? mother.lover : free.sort((a, b) => g.social.opinion(mother, b) - g.social.opinion(mother, a))[0] || pick(men);
     }
+    this.birth(c, mother, father, trueFather);
   }
 
-  birth(c, mother, father) {
+  birth(c, mother, father, trueFather = null) {
     const g = this.game;
     c.stock.food = Math.max(0, c.stock.food - BIRTH_FOOD);
     mother.lastBirth = g.time;
@@ -100,6 +124,10 @@ export class Population {
     for (const m of c.members) if (m.alive && !m.slave && m.ageGroup !== 'elder') m.persona.sex === 'male' ? men++ : women++;
     const sex = Math.random() < (men > women ? 0.65 : men < women ? 0.35 : 0.5) ? 'female' : 'male';
     const child = new Unit(mother.type, c.x + rand(-1, 1), c.y + rand(-1, 1), 1, { role: 'civilian', age: 0, sex, parents: [mother, father] });
+    inherit(child, mother, trueFather || father);
+    if (trueFather) child.trueFather = trueFather;
+    child.setLevel(1);
+    child.refreshVariant();
     // un prénom que personne ne porte déjà au campement (ni ses parents)
     const taken = new Set([...c.members].map((m) => m.name));
     const names = child.persona.sex === 'female' && child.type.namesF ? child.type.namesF : child.type.names;
@@ -115,6 +143,7 @@ export class Population {
     c.members.add(child);
     mother.children.push(child);
     father.children.push(child);
+    g.social.born(child, mother, trueFather || father);
     g.units.push(child);
     g.effects.sparkle(child.sx, child.sy, ['#ffe07a', '#ffffff', '#ffb0c8'], 12);
     g.bus.emit('life', { kind: 'birth', u: child, mother, father });

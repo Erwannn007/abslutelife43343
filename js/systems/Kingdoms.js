@@ -405,10 +405,12 @@ export class Kingdoms {
       return;
     }
     // l'aîné de ses enfants (adulte, toujours du royaume) hérite ; sinon le plus renommé
-    const heirs = (u.children || []).filter((ch) => ch.alive && ch.ageGroup !== 'child' && ch.home && ch.home.kingdom === k);
+    // (un bâtard reconnu n'hérite pas ; ses frères peuvent contester le trône à l'héritier)
+    const heirs = (u.children || []).filter((ch) => ch.alive && !ch.bastard && ch.ageGroup !== 'child' && ch.home && ch.home.kingdom === k);
     heirs.sort((a, b) => b.age - a.age);
     k.king = null;
     this.crown(k, heirs[0] || null, u);
+    if (heirs[0] && k.king === heirs[0]) this.game.social.rivalry(k, heirs[0], u);
   }
 
   // ---------------------------------------------------------------- chaque année

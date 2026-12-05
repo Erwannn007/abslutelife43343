@@ -71,6 +71,9 @@ export class AISystem {
       // sanguinaire : préfère une proie blessée proche à un ennemi en pleine forme
       let score = T.targetWeak && d < 7 ? d * 0.4 + (o.hp / o.maxHp) * 6 : d;
       if (o.isCivilian) score += T.targetWeak ? 1 : 4; // les soldats visent d'abord les soldats
+      // il se jette sur qui s'en prend à sa famille
+      const ot = o.target;
+      if (ot && ot !== u && ot.parents && (ot === u.spouse || ot.parents.includes(u) || u.parents.includes(ot))) score -= 4;
       if (score < bestScore) { bestScore = score; best = o; }
     }
     this.bestScore = bestScore;

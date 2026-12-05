@@ -1,6 +1,7 @@
 import { el } from './dom.js';
 import { ICON_URL } from './theme.js';
 import { FACTIONS } from '../entities/factions.js';
+import { renownTier } from '../systems/Nemesis.js';
 
 // Chronique : les hauts faits du champ de bataille, sur des bandes de parchemin
 // qui apparaissent puis s'effacent (victimes, grâces, retours, vengeances, surnoms…).
@@ -79,6 +80,32 @@ export class Chronicle {
         case 'abandon': this.add('chain', [this.who(u, true), ' est libre : ses maîtres ont disparu']); break;
         case 'revolt': this.add('sword', [`Révolte ! ${e.n} esclaves se soulèvent à ${e.c.name}`]); break;
         case 'breaker': this.add('star', [this.who(u, true), ` est désormais « ${u.epithet} »`]); break;
+      }
+    });
+    // amour et familles : on ne raconte que ce qui touche les grands (souverains, chefs,
+    // héros, enfants de rois), les mariages entre royaumes et les drames
+    const big = (u) => u && (u.ruler || (u.home && u.home.chief === u) || renownTier(u) >= 2 || u.parents.some((p) => p.ruler));
+    const LINK = { spouse: ['son mari', 'sa femme'], child: ['son fils', 'sa fille'], parent: ['son père', 'sa mère'], sibling: ['son frère', 'sa sœur'], friend: ['son ami', 'son amie'] };
+    const of = (link, v) => LINK[link][v.persona.sex === 'female' ? 1 : 0];
+    game.bus.on('family', (e) => {
+      switch (e.kind) {
+        case 'wedding':
+          if (!(big(e.a) || big(e.b) || (e.k1 && e.k2 && e.k1 !== e.k2))) break;
+          this.add('heart', [this.who(e.a), ' épouse ', this.who(e.b), ...(e.k1 && e.k2 && e.k1 !== e.k2 ? [' : ', this.realm(e.k1), ' et ', this.realm(e.k2), ' se rapprochent'] : [])]);
+          break;
+        case 'affair': {
+          if (!(big(e.u) || big(e.lover) || big(e.b) || e.what === 'jealous')) break;
+          const f = e.b.persona.sex === 'female';
+          const end = e.what === 'jealous' ? ` : ${f ? 'elle' : 'il'} jure la mort de ` : e.what === 'forgive' ? ' mais pardonne à ' : ' et quitte ';
+          this.add('heart', [this.who(e.b), ' découvre la liaison de ', this.who(e.u), ' avec ', this.who(e.lover), end, this.who(e.what === 'jealous' ? e.lover : e.u)]);
+          break;
+        }
+        case 'vow': {
+          if (!(big(e.u) || big(e.v) || e.took || e.taken)) break;
+          if (e.taken) this.add('chain', [this.who(e.u), ` jure de reprendre ${of('spouse', e.v)} à `, this.who(e.killer)]);
+          else this.add('sword', [this.who(e.u), e.took ? ` prend les armes pour venger ${of(e.link, e.v)} ` : ` jure de venger ${of(e.link, e.v)} `, this.who(e.v, true), ' : ', this.who(e.killer), ' est sa cible']);
+          break;
+        }
       }
     });
     game.bus.on('legend', (e) => {

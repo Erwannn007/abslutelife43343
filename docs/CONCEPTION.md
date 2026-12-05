@@ -265,6 +265,29 @@ Et pour le monde :
    (`systems/Save.js`, `core/Storage.js`) ; le jeu tient des batailles de centaines de soldats
    en x3 (grille spatiale plate, A* sur tableaux typés et budget de chemins, atlas de sprites
    avec budget de cuisson, rendu à 60 images/s, effets plafonnés, morts et défunts allégés).
-   Prochaine idée retenue : relations, amour et familles entre tous les individus, ambitions
-   personnelles, saisons et famines, religions qui réagissent au dieu.
+6 ter. ✅ **Relations, amour et familles** (fait, `systems/Social.js`) :
+   - **Opinions** : chacun garde une opinion (-100 à 100) d'une dizaine de personnes qu'il
+     côtoie ; elle monte en vivant, travaillant et dormant près d'elles, plus vite entre
+     tempéraments qui s'accordent (calme + prudent, courageux + courageux…), descend entre
+     caractères opposés (lâche / enragé, calme / sanguinaire). **Amis** et **rivaux**.
+   - **Amour et mariage** : deux adultes libres du même peuple qui s'aiment se marient (cœurs,
+     « Oui ! ») ; les célibataires courtisent ceux qui sont libres autour d'eux ; les
+     prétendants éconduits ont le cœur brisé et en veulent au marié. L'épouse rejoint le
+     village de son mari ; un mariage entre deux royaumes les rapproche (beaucoup s'il est
+     royal). La nuit, les époux dorment côte à côte et les petits contre leur mère.
+   - **Enfants** : surtout des couples mariés ; ils héritent du tempérament, des traits et de
+     la carrure de leurs parents.
+   - **Liaisons** : un marié qui n'aime plus son conjoint peut prendre un amant ; un enfant de
+     la liaison a un vrai père caché. Découverte : jalousie (l'amant devient l'ennemi juré),
+     pardon ou séparation ; l'enfant devient bâtard et perd ses droits au trône.
+   - **Deuils et vengeances** : veuf ou veuve en deuil un an ; les proches d'une victime
+     (conjoint, parents, enfants, frères, amis) jurent parfois de la venger, un villageois va
+     jusqu'à prendre les armes ; le conjoint d'un captif jure la perte du ravisseur ; un
+     soldat se jette sur qui attaque sa famille ; l'ennemi juré peut être un voisin.
+   - **Succession** : les frères et sœurs de l'héritier peuvent lui contester le trône en
+     duel (surtout un sanguinaire, un rival ou un bâtard).
+   - Fiche : conjoint, liaison secrète, parents (et vrai père), frères et sœurs, enfants,
+     amis, rivaux, noms touchables ; chronique des mariages, liaisons et serments des grands.
+   Prochaine idée retenue : ambitions personnelles, saisons et famines, religions qui
+   réagissent au dieu.
 7. **Mode gestion** (plus tard) : prendre le contrôle d'un royaume.

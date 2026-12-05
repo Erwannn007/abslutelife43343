@@ -139,8 +139,11 @@ export class WorkSystem {
     // flâne doucement autour du feu
     u.wanderT = (u.wanderT || 0) - dt;
     if (u.wanderT <= 0) {
-      const r = night ? 1.8 : 2.6, a = rand(0, Math.PI * 2), k = rand(0.8, r);
-      u.wx = c.x + Math.cos(a) * k; u.wy = c.y + Math.sin(a) * k; u.wanderT = rand(2, 5);
+      // la nuit, les époux dorment côte à côte et les petits restent contre leur mère
+      const near = night ? (u.ageGroup === 'child' ? u.parents[0] : u.spouse) : null;
+      const at = near && near.alive && near.home === c && Math.hypot(near.x - c.x, near.y - c.y) < 3 ? near : null;
+      const r = at ? 0.7 : night ? 1.8 : 2.6, a = rand(0, Math.PI * 2), k = rand(at ? 0.3 : 0.8, r), o = at || c;
+      u.wx = o.x + Math.cos(a) * k; u.wy = o.y + Math.sin(a) * k; u.wanderT = rand(2, 5);
       if (!this.game.world.walkable(u.wx, u.wy)) u.wx = null;
     }
     if (u.wx != null && !this.goTo(u, u.wx, u.wy, 0.3)) { u.vx *= 0.45; u.vy *= 0.45; return; }

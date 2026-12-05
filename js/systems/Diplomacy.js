@@ -69,6 +69,7 @@ export class Diplomacy {
   hostile(a, o) {
     if (a === o) return false;
     if (a.duel === o || o.duel === a) return true;
+    if (a.nemesis === o || o.nemesis === a) return true; // vengeance personnelle, même entre voisins
     const ka = this.kOf(a), ko = this.kOf(o);
     if (ka && ko) {
       if (ka === ko) return false;

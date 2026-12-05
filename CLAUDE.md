@@ -170,6 +170,26 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   sprites dans `buildingArt.js` (`WALLS`). Siège : `AISystem.siege` + coup `siege` →
   `Kingdoms.hitWall`. Planche : `node tools/walls.mjs out.png [zoom] [rayon]`.
 
+## 3 ter bis. Relations, amour et familles
+
+- **Système** `systems/Social.js` (après la diplomatie dans `Game.update`) : un huitième des
+  individus par passage de 0,25 s, voisins lus par la grille spatiale (jamais `game.units`).
+- **Opinions** `u.bonds` : `Map` individu → nombre (-100 à 100), 10 au plus (la plus tiède est
+  oubliée, jamais le conjoint, la famille, l'amant ni un prétendant) ; `social.opinion(u, o)`,
+  `shift`, `setOpinion`. Accord des tempéraments : `COMPAT` / `compat(a, b)`. Amis ≥ `FRIEND`,
+  rivaux ≤ `RIVAL`. Chaque année, les morts et les simples connaissances sont oubliés.
+- **Couple** : `u.spouse`, `u.married` (année), `u.lover` (liaison), `u.widowOf`, `u.mourn`
+  (fin du deuil) ; enfants : `trueFather` (vrai père caché), `bastard` (reconnu, exclu de la
+  succession dans `Kingdoms.onDeath`). Parenté : `isKin`, `siblingsOf`, `linkOf`.
+- **Naissances** (`Population.births`) : mère tirée parmi les femmes mariées (poids 1) ou non
+  (0,2) ; `inherit()` transmet tempérament, traits et carrure ; `social.born()` crée les liens.
+- **Vengeance** : `hostile()` (Diplomacy) est vrai aussi entre un individu et son ennemi juré ;
+  `AISystem.pickEnemy` favorise qui attaque la famille ; `social.rivalry()` après une succession.
+- Événements `family` : `wedding`, `affair` (`what` : `jealous` / `forgive` / `divorce`), `vow`.
+  Souvenirs : `married heartbroken divorced betrayed widowed lost_child lost_parent
+  lost_sibling lost_friend spouse_taken`. Effet `effects.heart()`, icône `heart`.
+- Les opinions sont sauvegardées en liste plate (`$mu` dans `Save.js`).
+
 ## 3 quater. Sauvegardes (façon WorldBox)
 
 - **Encodeur** `systems/Save.js` : `serialize(game)` → paquet binaire (JSON + tableaux bruts de
@@ -186,7 +206,8 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   (`CompressionStream`). **Interface** `ui/SaveMenu.js` : sauvegarde auto + 6 emplacements,
   miniature de la carte (`render/minimap.js`), poids affiché. « Continuer » sur l'écran titre.
 - **Sauvegarde auto** toutes les 2 min de partie et quand l'appli passe en arrière-plan.
-- Ordre de grandeur : grand monde de 40 ans, 400 habitants, 29 colonies ≈ **60 Ko**, ~15 ms.
+- Ordre de grandeur : grand monde de 40 ans, 400 habitants, 29 colonies ≈ **75 Ko** (dont les
+  opinions), ~20 ms.
 - Vérifier un changement de l'état : sauvegarder, charger, re-sauvegarder ; les deux paquets
   doivent être identiques (comparés par entité, voir l'historique du dépôt).
 

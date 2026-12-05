@@ -332,6 +332,14 @@ button { -webkit-appearance: none; appearance: none; }
 .card-bonds { color: #8a1626; margin-top: 4px; }
 .card-bonds:empty, .card-memory:empty { display: none; }
 .card-memory { color: var(--ink-soft); margin-top: 3px; line-height: 1.35; font-size: 8px; }
+/* famille et relations (noms cliquables) */
+.card-family { margin-top: 3px; line-height: 1.4; font-size: 8px; }
+.card-family:empty { display: none; }
+.card-family b { color: #6b4a10; font-weight: normal; }
+.card-family .secret, .card-family .secret b { color: #a03a78; }
+.card-family .rival, .card-family .rival b { color: #8a1626; }
+.card-link { color: #2a4474; text-decoration: underline dotted; cursor: pointer; }
+.card-link.gone { color: var(--ink-soft); text-decoration: none; cursor: default; }
 
 /* ---------- horloge (jour / nuit) */
 .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; pointer-events: none; }
