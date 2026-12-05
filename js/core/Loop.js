@@ -8,6 +8,7 @@ export class Loop {
     this.acc = 0;
     this.last = 0;
     this.running = false;
+    this.lastDraw = 0;
     this.tick = this.tick.bind(this);
   }
 
@@ -38,6 +39,10 @@ export class Loop {
       n++;
     }
     if (n >= this.maxSteps) this.acc = 0;
+    // écran à 120 Hz (iPhone Pro) : la simulation avance à 60 pas par seconde, on ne redessine
+    // donc pas deux fois la même scène (moitié moins de travail, même fluidité)
+    if (!manual && now - this.lastDraw < 1000 / 72) { requestAnimationFrame(this.tick); return; }
+    this.lastDraw = now;
     this.render(t);
     if (!manual) requestAnimationFrame(this.tick);
   }

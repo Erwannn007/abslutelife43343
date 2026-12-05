@@ -91,17 +91,23 @@ export class WorkSystem {
       if (d0 < 1.6) { u.vx = u.vy = 0; u.pathGoal = null; return true; }
       u.pathT = -99;
     }
-    // chemin de case en case (contourne maisons, arbres, rochers), recalculé si le but change
-    // ou toutes les 4 secondes ; à défaut, tout droit
+    // chemin de case en case (contourne maisons, arbres, rochers), recalculé si le but a bougé
+    // de plus d'une case ou toutes les 4 secondes ; à défaut, tout droit. Un budget de calculs
+    // par pas de simulation évite les à-coups quand toute une armée cherche son chemin.
     const g = this.game, now = g.time;
-    const key = `${x.toFixed(2)},${y.toFixed(2)}`;
-    if (u.pathGoal !== key || now - u.pathT > 4) {
-      const p = d0 > 1.2 ? g.world.findPath(u.x, u.y, x, y, 1500) : [];
+    const moved = u.pathGoal == null || Math.abs(x - u.pathGX) + Math.abs(y - u.pathGY) > (d0 > 6 ? 1.5 : 0.75);
+    if (d0 <= 1.2) { u.path = []; u.pathGoal = 1; u.pathGX = x; u.pathGY = y; u.pathT = now; u.noPath = false; }
+    else if (moved && g.pathBudget <= 0) { u.path = []; u.pathGoal = null; } // tout droit en attendant son tour
+    else if ((moved || now - u.pathT > 4) && g.pathBudget > 0) {
+      g.pathBudget--;
+      const p = g.world.findPath(u.x, u.y, x, y, 1500);
       u.noPath = !p && d0 > 2.5; // but inaccessible (rocher sur une île, arbre emmuré…)
       u.path = p || [];
-      u.pathGoal = key;
+      u.pathGoal = 1;
+      u.pathGX = x; u.pathGY = y;
       u.pathT = now;
     }
+    if (!u.path) u.path = [];
     let tx = x, ty = y;
     while (u.path.length) {
       const p = u.path[0];

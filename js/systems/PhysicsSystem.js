@@ -14,7 +14,9 @@ export class PhysicsSystem {
       const near = grid.query(u.x, u.y, R, this.tmp);
       for (const o of near) {
         if (o.id <= u.id || o.z > 0 || !o.alive) continue;
-        let dx = o.x - u.x, dy = o.y - u.y, d = Math.hypot(dx, dy);
+        let dx = o.x - u.x, dy = o.y - u.y;
+        if (dx >= R || dx <= -R || dy >= R || dy <= -R) continue;
+        let d = Math.sqrt(dx * dx + dy * dy);
         if (d >= R) continue;
         if (d < 0.001) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d = Math.hypot(dx, dy); }
         const push = (R - d) * 0.5, nx = dx / d, ny = dy / d;

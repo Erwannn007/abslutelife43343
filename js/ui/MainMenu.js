@@ -1,6 +1,7 @@
 import { el } from './dom.js';
 import { CONFIG } from '../config.js';
 import { TEX } from './theme.js';
+import { listSaves } from '../core/Storage.js';
 
 // Écran titre : panneau de bois, parchemin des tailles de monde, bouton de mousse.
 export class MainMenu {
@@ -19,6 +20,10 @@ export class MainMenu {
     });
 
     this.resumeBtn = el('button', { class: 'wbtn', text: 'Reprendre', onclick: () => this.hide() });
+    // la dernière partie (sauvegarde auto), comme dans WorldBox
+    this.continueBtn = el('button', { class: 'wbtn moss hidden', onclick: () => game.saves.load('auto') });
+    this.saveBtn = el('button', { class: 'wbtn', text: 'Sauvegarder', onclick: () => game.saves.open('save') });
+    this.loadBtn = el('button', { class: 'wbtn', text: 'Mondes sauvegardés', onclick: () => game.saves.open('load') });
 
     this.root = el('div', { class: 'menu-screen' }, [
       el('div', { class: 'wood menu' }, [
@@ -29,8 +34,10 @@ export class MainMenu {
           el('div', { class: 'sizes' }, this.sizeBtns),
         ]),
         el('div', { class: 'menu-actions' }, [
+          this.continueBtn,
           el('button', { class: 'wbtn moss', text: 'Créer le monde', onclick: () => game.newWorld(this.size) }),
           this.resumeBtn,
+          el('div', { class: 'menu-row' }, [this.saveBtn, this.loadBtn]),
         ]),
       ]),
     ]);
@@ -45,7 +52,16 @@ export class MainMenu {
 
   show(canResume = false) {
     this.resumeBtn.classList.toggle('hidden', !canResume);
+    this.saveBtn.classList.toggle('hidden', !canResume);
+    this.continueBtn.classList.add('hidden');
     this.root.classList.remove('hidden');
+    // écran titre : « Continuer » si une partie a été gardée automatiquement
+    if (!canResume) listSaves().then((all) => {
+      const a = all.find((s) => s.slot === 'auto');
+      if (!a || this.game.mode === 'play') return;
+      this.continueBtn.textContent = `Continuer · an ${a.year}`;
+      this.continueBtn.classList.remove('hidden');
+    });
   }
 
   hide() { this.root.classList.add('hidden'); }

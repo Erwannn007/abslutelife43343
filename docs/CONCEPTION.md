@@ -175,7 +175,7 @@ Avec un historique consultable (livre des légendes).
   (construire, recruter, attaquer, capturer…) exécutés par les systèmes. En mode gestion,
   c'est le joueur qui produira ces ordres pour **son** royaume ; les autres restent à l'IA.
 - Un royaume a un « contrôleur » : `ai` (par défaut) ou `player` (plus tard).
-- Données sérialisables (sauvegarde du monde à prévoir).
+- Données sérialisables : sauvegarde du monde en place (`systems/Save.js`, encodeur générique).
 - Systèmes séparés et modulables : population, économie, construction, diplomatie,
   combat, mémoire/renommée, esclavage, chronique.
 - Performance : des centaines d'habitants sur iPhone → grille spatiale, IA cadencée
@@ -259,4 +259,12 @@ Et pour le monde :
      est exécuté.
    - **Esclaves en première ligne** : orcs et gobelins poussent leurs esclaves devant
      l'armée (on les frappe, eux) ; ceux qui croisent les soldats de leur peuple sont libérés.
+6 bis. ✅ **Sauvegardes et performances** (fait) : mondes sauvegardés façon WorldBox (sauvegarde
+   auto toutes les 2 minutes et à la mise en arrière-plan, 6 emplacements avec miniature de la
+   carte, « Continuer » sur l'écran titre), paquet compressé de quelques dizaines de Ko
+   (`systems/Save.js`, `core/Storage.js`) ; le jeu tient des batailles de centaines de soldats
+   en x3 (grille spatiale plate, A* sur tableaux typés et budget de chemins, atlas de sprites
+   avec budget de cuisson, rendu à 60 images/s, effets plafonnés, morts et défunts allégés).
+   Prochaine idée retenue : relations, amour et familles entre tous les individus, ambitions
+   personnelles, saisons et famines, religions qui réagissent au dieu.
 7. **Mode gestion** (plus tard) : prendre le contrôle d'un royaume.

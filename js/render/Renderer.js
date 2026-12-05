@@ -3,7 +3,7 @@ import { Terrain } from './Terrain.js';
 import { Grass } from './Grass.js';
 import { Wind } from './Wind.js';
 import { makeBuffer } from './raster.js';
-import { headHeightOf } from './sprites/SpriteCache.js';
+import { headHeightOf, drawSprite } from './sprites/SpriteCache.js';
 import { buildObjectArt, buildingArt, VARIANTS as OBJ_VARIANTS, SWAY } from './objectArt.js';
 import { OBJECTS } from '../world/objects.js';
 import { hash } from './raster.js';
@@ -44,6 +44,7 @@ export class Renderer {
   }
 
   render(game, t) {
+    game.sprites.frame();
     const ctx = this.ctx, cam = this.camera, W = this.canvas.width, H = this.canvas.height;
     const z = cam.zoom * this.dpr;
     const bw = Math.ceil(W / z) + 2, bh = Math.ceil(H / z) + 2;
@@ -119,27 +120,27 @@ export class Renderer {
     if (sky.night > 0.05) {
       // lueur des feux de camp
       ctx.globalCompositeOperation = 'lighter';
+      // (un seul dégradé précalculé, redessiné à l'échelle : pas de dégradé neuf par maison)
+      const fire = this.glow || (this.glow = makeGlow());
+      const w = this.world, W = this.canvas.width, H = this.canvas.height;
       for (const c of game.camps) {
-        const w = this.world, sx = ((c.tx - c.ty) * 16 - left) * z, sy = ((c.tx + c.ty + 1) * 8 - w.level(c.tx, c.ty) * 8 - 8 - top) * z;
+        const sx = ((c.tx - c.ty) * 16 - left) * z, sy = ((c.tx + c.ty + 1) * 8 - w.level(c.tx, c.ty) * 8 - 8 - top) * z;
+        if (sx < -300 * z || sy < -300 * z || sx > W + 300 * z || sy > H + 300 * z) continue;
         const r = (34 + Math.sin(t * 9) * 2) * z;
-        const grd = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
-        grd.addColorStop(0, `rgba(255,170,70,${0.55 * sky.night})`);
-        grd.addColorStop(1, 'rgba(255,120,40,0)');
-        ctx.fillStyle = grd;
-        ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
+        ctx.globalAlpha = 0.55 * sky.night;
+        ctx.drawImage(fire, sx - r, sy - r, r * 2, r * 2);
         // fenêtres éclairées des maisons
+        ctx.globalAlpha = 0.35 * sky.night;
+        const hr = 20 * z;
         for (const h of c.buildings) {
-          const hx = ((h.tx - h.ty) * 16 - left) * z, hy = ((h.tx + h.ty + 1) * 8 - w.level(h.tx, h.ty) * 8 - 6 - top) * z, hr = 20 * z;
-          const g2 = ctx.createRadialGradient(hx, hy, 0, hx, hy, hr);
-          g2.addColorStop(0, `rgba(255,190,90,${0.35 * sky.night})`);
-          g2.addColorStop(1, 'rgba(255,140,50,0)');
-          ctx.fillStyle = g2;
-          ctx.fillRect(hx - hr, hy - hr, hr * 2, hr * 2);
+          const hx = ((h.tx - h.ty) * 16 - left) * z, hy = ((h.tx + h.ty + 1) * 8 - w.level(h.tx, h.ty) * 8 - 6 - top) * z;
+          if (hx < -hr || hy < -hr || hx > W + hr || hy > H + hr) continue;
+          ctx.drawImage(fire, hx - hr, hy - hr, hr * 2, hr * 2);
         }
       }
+      ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
       // lucioles au-dessus de l'herbe et des forêts (positions fixes dans le monde, qui dérivent)
-      const w = this.world, W = this.canvas.width, H = this.canvas.height;
       ctx.globalCompositeOperation = 'lighter';
       const tx0 = Math.max(0, Math.floor((left / 16 + top / 8) / 2) - 2), ty0 = Math.max(0, Math.floor((top / 8 - left / 16) / 2) - 30);
       let n = 0;
@@ -224,14 +225,14 @@ export class Renderer {
   }
 
   drawUnit(b, game, u) {
-    const spr = game.sprites.get(u.gfx, u.anim, u.dir, u.frame, u.flash > 0, u.variant);
+    const spr = game.sprites.forUnit(u);
     let alpha = 1;
     if (!u.alive) {
       const left = CONFIG.UNITS.corpseTime - u.deadTime;
       if (left < 3) alpha = Math.max(0, left / 3);
     }
     b.globalAlpha = alpha;
-    b.drawImage(spr.img, Math.round(u.sx) - spr.ox, Math.round(u.sy - u.z) - spr.oy);
+    drawSprite(b, spr, Math.round(u.sx) - spr.ox, Math.round(u.sy - u.z) - spr.oy, u.flash > 0);
     b.globalAlpha = 1;
   }
 
@@ -272,6 +273,18 @@ export class Renderer {
       b.fillRect(x, y, wpx, 2);
     }
   }
+}
+
+// Halo orangé d'un feu (dégradé radial calculé une fois).
+function makeGlow() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,170,70,1)');
+  g.addColorStop(1, 'rgba(255,120,40,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
+  return c;
 }
 
 function makeShadow() {

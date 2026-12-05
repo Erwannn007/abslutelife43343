@@ -171,6 +171,9 @@ export class Population {
     }
     // un voyageur de son peuple s'installe au village où il manque des hommes ou des femmes
     for (const c of g.camps) if (!c.dead) this.wanderer(c);
+    // les défunts quittent la liste des habitants (sinon chaque colonie traînerait tous ses
+    // morts depuis sa fondation, et tout ce qui parcourt ses habitants ralentirait d'année en année)
+    for (const c of g.camps) for (const m of c.members) if (!m.alive && !m.ko) c.members.delete(m);
     // chacun mange
     for (const c of g.camps) {
       const n = [...c.members].filter((m) => m.alive).length;

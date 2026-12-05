@@ -48,7 +48,7 @@ export class Diplomacy {
 
   rel(a, b) {
     if (a === b) return { state: 'self', opinion: 100 };
-    const key = a.id < b.id ? `${a.id}-${b.id}` : `${b.id}-${a.id}`;
+    const key = a.id < b.id ? a.id * 65536 + b.id : b.id * 65536 + a.id; // clé numérique (appelé très souvent)
     let r = this.rels.get(key);
     if (!r) {
       r = { a: a.id < b.id ? a : b, b: a.id < b.id ? b : a, state: 'peace', opinion: a.faction === b.faction ? 20 : -10, since: this.game.clock.year, truce: 0, losses: 0 };

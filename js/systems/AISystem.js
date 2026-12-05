@@ -9,7 +9,7 @@ import { renownTier } from './Nemesis.js';
 //  - courageux : ne fuit jamais ; calme : ne fuit qu'au tout dernier moment
 // Puis il choisit un coup selon son niveau (coups débloqués, recharges, ennemis autour).
 export class AISystem {
-  constructor(game) { this.game = game; }
+  constructor(game) { this.game = game; this.qa = []; this.qb = []; this.qc = []; }
 
   // un esclave n'est la cible de personne (ses maîtres le gardent, les siens veulent le libérer)
   // (sauf l'esclave qu'on envoie en première ligne : lui, on le frappe)
@@ -21,12 +21,37 @@ export class AISystem {
     if (u.nemesis && u.nemesis.alive && !u.nemesis.escaping && !u.nemesis.remove) return u.nemesis;
     if (T.vengeful && u.lastAttacker && u.lastAttacker.alive) return u.lastAttacker;
     if (u.duel && u.duel.alive) return u.duel; // duel pour le trône
+    const home = u.home, grid = this.game.grid;
+    // on ne regarde que là où un ennemi peut compter (grille spatiale) : autour du village
+    // visé pour une chasse, dans un rayon de 10 à 12 cases sinon ; seul un soldat sans village
+    // fouille tout le monde, et seulement s'il ne trouve personne près de lui
+    let pool;
+    if (u.raid) {
+      const tg = u.raid.target;
+      pool = grid.query(tg.x, tg.y, tg.radius + 4, this.qa);
+      for (const o of grid.query(u.x, u.y, 4, this.qb)) pool.push(o);
+      if (u.lastAttacker) pool.push(u.lastAttacker);
+    } else {
+      // d'abord tout près : un ennemi à moins de r1 bat forcément ceux qui sont plus loin
+      // (score = distance, sauf le sanguinaire qui regarde jusqu'à 7 cases)
+      const r1 = T.targetWeak ? 7 : 4;
+      const near = this.pickEnemy(u, grid.query(u.x, u.y, r1, this.qa));
+      if (near && this.bestScore <= r1) return near;
+      pool = grid.query(u.x, u.y, u.rebel ? 12 : home ? 10 : 12, this.qa);
+    }
+    let best = this.pickEnemy(u, pool);
+    if (!best && !u.raid && !u.rebel && !home) best = this.pickEnemy(u, this.game.units);
+    return best;
+  }
+
+  pickEnemy(u, pool) {
+    const T = u.temper, home = u.home;
     let best = null, bestScore = Infinity;
-    const home = u.home;
-    for (const o of this.game.units) {
+    for (let i = 0; i < pool.length; i++) {
+      const o = pool[i];
       if (!this.isEnemy(u, o)) continue;
       if (u.slave && o.faction === u.slave.origin) continue; // un esclave ne fuit pas ses libérateurs
-      const d = Math.hypot(o.x - u.x, o.y - u.y);
+      const ddx = o.x - u.x, ddy = o.y - u.y, d = Math.sqrt(ddx * ddx + ddy * ddy);
       // un soldat qui a un village le défend : il ne frappe que les intrus sur son territoire
       // ou qui l'attaquent (les guerres entre royaumes viendront avec la diplomatie, étape 6)
       if (u.raid) {
@@ -48,13 +73,16 @@ export class AISystem {
       if (o.isCivilian) score += T.targetWeak ? 1 : 4; // les soldats visent d'abord les soldats
       if (score < bestScore) { bestScore = score; best = o; }
     }
+    this.bestScore = bestScore;
     return best;
   }
 
   count(u, r, enemies) {
     let n = 0;
-    for (const o of this.game.grid.query(u.x, u.y, r)) {
-      if (o === u || !o.alive || Math.hypot(o.x - u.x, o.y - u.y) > r) continue;
+    const near = this.game.grid.query(u.x, u.y, r, this.qc), r2 = r * r;
+    for (let i = 0; i < near.length; i++) {
+      const o = near[i], dx = o.x - u.x, dy = o.y - u.y;
+      if (o === u || !o.alive || dx * dx + dy * dy > r2) continue;
       if (enemies ? this.isEnemy(u, o) : !this.game.diplomacy.hostile(u, o)) n++;
     }
     return n;
@@ -227,6 +255,9 @@ export class AISystem {
       if (!u.target || !u.target.alive || u.retarget <= 0) {
         u.target = this.findEnemy(u);
         u.retarget = rand(0.4, 0.8);
+        // déjà au contact : il garde son adversaire un peu plus longtemps avant de regarder ailleurs
+        const tg = u.target;
+        if (tg) { const ex = tg.x - u.x, ey = tg.y - u.y, rr = u.stats.range + 0.8; if (ex * ex + ey * ey < rr * rr) u.retarget = rand(1.2, 2); }
       }
       const t = u.target;
       if (!t && u.raid && u.raid.kind === 'war' && this.siege(u)) continue;

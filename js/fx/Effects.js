@@ -1,8 +1,17 @@
 import { rand, pick } from '../core/rng.js';
+import { drawSprite } from '../render/sprites/SpriteCache.js';
 
 // Particules (sang, étincelles, poussière) + textes flottants (dégâts).
+// Plafonds : en pleine bataille on garde l'essentiel (les plus anciennes particules cèdent
+// la place), et chaque texte n'est dessiné qu'une fois dans un petit canvas réutilisé.
+const MAX_PARTS = 1400;
+const MAX_TEXTS = 40;
+const TEXT_CACHE = 160;
+
 export class Effects {
   constructor() {
+    // la police pixel arrive après coup : les textes déjà dessinés avec la police de secours sont oubliés
+    if (typeof document !== 'undefined' && document.fonts) document.fonts.addEventListener('loadingdone', () => this.textCache && this.textCache.clear());
     this.parts = [];
     this.texts = [];
     this.rings = [];
@@ -103,11 +112,19 @@ export class Effects {
   }
 
   text(x, y, str, color, big = false) {
+    if (this.texts.length >= MAX_TEXTS) {
+      // trop de textes : le plus vieux petit texte cède sa place (les grands annoncent un événement)
+      let k = -1;
+      for (let i = 0; i < this.texts.length; i++) if (!this.texts[i].big && (k < 0 || this.texts[i].life < this.texts[k].life)) k = i;
+      if (k < 0 && !big) return;
+      if (k >= 0) { this.texts[k] = this.texts[this.texts.length - 1]; this.texts.pop(); }
+    }
     this.texts.push({ x: x + rand(-3, 3), y, str, color, big, life: big ? 1.1 : 0.85, max: big ? 1.1 : 0.85 });
   }
 
   update(dt) {
     const P = this.parts;
+    if (P.length > MAX_PARTS) P.splice(0, P.length - MAX_PARTS); // les plus anciennes s'en vont
     for (let i = P.length - 1; i >= 0; i--) {
       const p = P[i];
       p.life -= dt;
@@ -138,7 +155,7 @@ export class Effects {
   drawWorld(b) {
     for (const gh of this.ghosts) {
       b.globalAlpha = (gh.life / gh.max) * 0.45;
-      b.drawImage(gh.spr.img, Math.round(gh.x) - gh.spr.ox, Math.round(gh.y) - gh.spr.oy);
+      drawSprite(b, gh.spr, Math.round(gh.x) - gh.spr.ox, Math.round(gh.y) - gh.spr.oy);
     }
     for (const r of this.rings) {
       const k = 1 - r.life / r.max, rad = r.r * (0.25 + 0.75 * k);
@@ -161,20 +178,46 @@ export class Effects {
 
   drawScreen(ctx, toScreen, z, dpr) {
     if (!this.texts.length) return;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
+    const W = ctx.canvas.width, H = ctx.canvas.height;
     for (const t of this.texts) {
       const [sx, sy] = toScreen(t.x, t.y);
+      if (sx < -200 || sy < -60 || sx > W + 200 || sy > H + 60) continue;
       const size = Math.round(Math.min(Math.max(z * 3, 11 * dpr), 18 * dpr) * (t.big ? 1.35 : 1));
-      ctx.font = `700 ${size}px Silkscreen, monospace`;
+      const c = this.textImage(t.str, t.color, size);
       ctx.globalAlpha = Math.min(1, (t.life / t.max) * 2.5);
-      ctx.lineWidth = Math.max(2, size * 0.28);
-      ctx.strokeStyle = '#1a1320';
-      ctx.strokeText(t.str, sx, sy);
-      ctx.fillStyle = t.color;
-      ctx.fillText(t.str, sx, sy);
+      ctx.drawImage(c, Math.round(sx - c.width / 2), Math.round(sy - c.height / 2));
     }
     ctx.globalAlpha = 1;
+  }
+
+  // Texte avec son contour, dessiné une fois puis gardé (LRU borné, mémoire rendue).
+  textImage(str, color, size) {
+    const key = `${size}|${color}|${str}`;
+    const cache = this.textCache || (this.textCache = new Map());
+    let c = cache.get(key);
+    if (c) { cache.delete(key); cache.set(key, c); return c; }
+    const lw = Math.max(2, size * 0.28), font = `700 ${size}px Silkscreen, monospace`;
+    c = document.createElement('canvas');
+    let x = c.getContext('2d');
+    x.font = font;
+    c.width = Math.ceil(x.measureText(str).width + lw * 2 + 4);
+    c.height = Math.ceil(size * 1.3 + lw * 2);
+    x = c.getContext('2d');
+    x.font = font;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.lineJoin = 'round';
+    x.lineWidth = lw;
+    x.strokeStyle = '#1a1320';
+    x.strokeText(str, c.width / 2, c.height / 2);
+    x.fillStyle = color;
+    x.fillText(str, c.width / 2, c.height / 2);
+    cache.set(key, c);
+    if (cache.size > TEXT_CACHE) {
+      const k = cache.keys().next().value, old = cache.get(k);
+      cache.delete(k);
+      old.width = old.height = 0; // mémoire rendue (iPhone)
+    }
+    return c;
   }
 }

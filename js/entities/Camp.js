@@ -2,6 +2,7 @@ import { OBJ } from '../world/objects.js';
 import { placeName } from './names.js';
 
 let NEXT_CAMP = 1;
+export function reserveCampIds(max) { NEXT_CAMP = Math.max(NEXT_CAMP, max + 1); }
 
 // Ce que coûte chaque bâtiment (pris dans le stock) et le travail des bâtisseurs.
 export const BUILDINGS = {

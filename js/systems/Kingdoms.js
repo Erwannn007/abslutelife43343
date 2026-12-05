@@ -117,7 +117,7 @@ export class Kingdoms {
         let ok = true, stand = 0;
         for (const [nx, ny] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (w.walkable(tx + nx + 0.5, ty + ny + 0.5)) stand++;
         if (stand < 2) continue;
-        if (this.game.units.some((u) => Math.floor(u.x) === tx && Math.floor(u.y) === ty)) continue; // personne dessous
+        if (this.someoneOn(tx, ty)) continue; // personne dessous
         for (let ny = -1; ny <= 1 && ok; ny++) for (let nx = -1; nx <= 1; nx++) {
           const j = w.idx(tx + nx, ty + ny), o = OBJECTS[w.objs[j]];
           if (o && (o.building || o.fire) && (nx || ny)) { ok = false; break; }
@@ -128,6 +128,12 @@ export class Kingdoms {
       if (cands.length) return pick(cands);
     }
     return null;
+  }
+
+  // Quelqu'un se tient-il sur cette case ? (grille spatiale : pas de tour de toute la population)
+  someoneOn(tx, ty) {
+    for (const u of this.game.grid.query(tx + 0.5, ty + 0.5, 0.75, this.qa || (this.qa = []))) if (Math.floor(u.x) === tx && Math.floor(u.y) === ty) return true;
+    return false;
   }
 
   // Un chantier sans assez de bâtisseurs : un adulte change de métier (un par tranche de 5 adultes).
@@ -214,7 +220,7 @@ export class Kingdoms {
       if (TILES[w.tiles[i]].liquid || w.reserved.has(i) || c.badSpots?.has(i)) continue;
       if (o && (o.solid || o.building || o.fire)) continue; // un arbre, un rocher : il bouche déjà
       if (Math.abs(w.levels[i] - w.level(c.tx, c.ty)) > 1) continue;
-      if (g.units.some((u) => Math.floor(u.x) === t.tx && Math.floor(u.y) === t.ty)) continue;
+      if (this.someoneOn(t.tx, t.ty)) continue;
       if (!near) return t;
       const d = Math.abs(t.tx - near.tx) + Math.abs(t.ty - near.ty);
       if (d < bd) { bd = d; best = t; }

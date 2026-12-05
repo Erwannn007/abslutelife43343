@@ -34,6 +34,10 @@ import { Toolbar } from '../ui/Toolbar.js';
 import { UnitCard } from '../ui/UnitCard.js';
 import { Chronicle } from '../ui/Chronicle.js';
 import { RealmPanel } from '../ui/RealmPanel.js';
+import { SaveMenu } from '../ui/SaveMenu.js';
+import { serialize, deserialize } from '../systems/Save.js';
+import { writeSave, readSave, askPersistence } from './Storage.js';
+import { worldThumb } from '../render/minimap.js';
 import { LEVEL_XP, MAX_LEVEL } from '../entities/unitTypes.js';
 import { scaleOf, headHeightOf } from '../render/sprites/SpriteCache.js';
 
@@ -82,6 +86,8 @@ export class Game {
     this.card = new UnitCard(this);
     this.chronicle = new Chronicle(this);
     this.realms = new RealmPanel(this);
+    this.saves = new SaveMenu(this);
+    this.setupAutosave();
     const onResize = () => this.renderer.resize();
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
@@ -112,6 +118,7 @@ export class Game {
     this.projectiles.clear();
     this.nemesis.clear();
     this.renderer.setWorld(world);
+    this.grid.resize(world.w, world.h);
     // limites de la caméra = boîte du losange du monde (en pixels iso)
     this.camera.setBounds({ x0: -world.h * 16, x1: world.w * 16, y0: -MAX_HEIGHT * 8, y1: (world.w + world.h) * 8 + 16 });
     this.clock.reset();
@@ -134,14 +141,61 @@ export class Game {
   newWorld(sizeKey) {
     const s = CONFIG.WORLD_SIZES[sizeKey];
     this.loadWorld(generateWorld(s.w, s.h));
+    this.camera.resetZoom();
+    this.speed = 1;
+    this.enterPlay();
+  }
+
+  enterPlay() {
     this.mode = 'play';
     this.paused = false;
-    this.camera.resetZoom();
     this.menu.hide();
+    this.saves.hide();
     this.hud.show();
+    this.hud.sync();
     this.toolbar.show();
     this.chronicle.clear();
     this.chronicle.show();
+    this.lastAutosave = performance.now();
+  }
+
+  // ---------------------------------------------------------------- sauvegardes
+  // Le monde entier, compressé, dans un emplacement (1 à 6, ou 'auto').
+  async saveWorld(slot) {
+    if (this.mode !== 'play' || !this.world || this.saving) return null;
+    this.saving = true;
+    try {
+      const { bytes, meta } = serialize(this);
+      const w = this.world;
+      const thumb = worldThumb(w, (i) => { const c = this.kingdoms.byId.get(w.owner[i]); return c && !c.dead && c.kingdom ? c.kingdom.color : null; });
+      meta.name = meta.top || `Monde de l'an ${meta.year}`;
+      askPersistence();
+      return await writeSave(slot, meta, bytes, thumb);
+    } finally { this.saving = false; }
+  }
+
+  async loadSaved(slot) {
+    const bytes = await readSave(slot);
+    this.selected = null;
+    this.card.show(null);
+    this.realms.hide();
+    deserialize(this, bytes);
+    this.enterPlay();
+  }
+
+  // Sauvegarde automatique : toutes les 2 minutes de partie, et quand l'appli passe en
+  // arrière-plan (sur iPhone, le système peut la fermer sans prévenir).
+  setupAutosave() {
+    const AUTO_EVERY = 120000;
+    const auto = () => {
+      if (this.mode !== 'play' || !this.world || this.saving) return;
+      if (!this.units.length && !this.camps.length) return; // monde vide : rien à garder
+      this.lastAutosave = performance.now();
+      this.saveWorld('auto').catch((e) => console.warn('Sauvegarde auto impossible', e));
+    };
+    setInterval(() => { if (!this.paused && document.visibilityState === 'visible' && performance.now() - (this.lastAutosave || 0) > AUTO_EVERY) auto(); }, 5000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && performance.now() - (this.lastAutosave || 0) > 15000) auto(); });
+    window.addEventListener('pagehide', () => { if (performance.now() - (this.lastAutosave || 0) > 15000) auto(); });
   }
 
   openMenu() { this.menu.show(this.mode === 'play'); }
@@ -259,6 +313,7 @@ export class Game {
     if (this.paused) return;
     dt *= this.speed;
     this.time += dt;
+    this.pathBudget = 10; // chemins A* calculés au plus par pas de simulation
     this.clock.update(dt);
     this.grid.rebuild(this.units);
     this.ai.update(dt);
@@ -273,7 +328,11 @@ export class Game {
     this.population.update(dt);
     this.slavery.update(dt);
     this.diplomacy.update(dt);
-    this.units = this.units.filter((u) => !u.remove && !(!u.alive && u.deadTime > CONFIG.UNITS.corpseTime));
+    // on retire les disparus et les corps oubliés, sur place (pas de nouveau tableau à chaque pas)
+    const U = this.units, ct = CONFIG.UNITS.corpseTime;
+    let n = 0;
+    for (let i = 0; i < U.length; i++) { const u = U[i]; if (!u.remove && (u.alive || u.deadTime <= ct)) U[n++] = u; }
+    U.length = n;
   }
 
   updatePreview(dt) {

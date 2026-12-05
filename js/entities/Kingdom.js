@@ -2,6 +2,7 @@ import { KINGDOM_COLORS, kingdomName } from './names.js';
 import { FACTIONS } from './factions.js';
 
 let NEXT_KINGDOM = 1;
+export function reserveKingdomIds(max) { NEXT_KINGDOM = Math.max(NEXT_KINGDOM, max + 1); }
 
 // Royaume (façon WorldBox) : naît avec le premier campement d'un groupe, a une couleur,
 // une capitale, ses villages, un souverain. Pensé pour le futur mode gestion :

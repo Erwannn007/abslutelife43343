@@ -8,6 +8,8 @@ import { MOVES } from '../systems/moves.js';
 import { pick } from '../core/rng.js';
 
 let NEXT_ID = 1;
+// après un chargement : les nouveaux individus reprennent la numérotation après les anciens
+export function reserveUnitIds(max) { NEXT_ID = Math.max(NEXT_ID, max + 1); }
 
 // Un individu : soldat ou villageois, avec son nom, sa personnalité (tempérament, taille,
 // traits), son âge, sa famille, son métier ou son niveau, son expérience et son histoire.
@@ -241,6 +243,9 @@ export class Unit {
   }
 
   update(dt, game) {
+    // un corps au sol, animation finie : il n'y a plus qu'à compter le temps (des centaines
+    // de morts après une grande bataille ne coûtent presque plus rien)
+    if (this.still) { this.deadTime += dt; return; }
     if (this.z > 0 || this.vz !== 0) {
       this.vz -= 600 * dt;
       this.z += this.vz * dt;
@@ -291,7 +296,7 @@ export class Unit {
         const nx = this.x + this.dashDir.x * step, ny = this.y + this.dashDir.y * step;
         if (game.world.walkable(nx, ny)) { this.x = nx; this.y = ny; this.dashDir.left -= step; }
         else this.dashDir.left = 0; // un obstacle arrête la ruée
-        if (Math.random() < 0.6) game.effects.ghost(game.sprites.get(this.gfx, this.anim, this.dir, this.frame, false, this.variant), this.sx, this.sy - this.z);
+        if (Math.random() < 0.6) game.effects.ghost(game.sprites.forUnit(this), this.sx, this.sy - this.z);
       }
     }
 
@@ -338,6 +343,7 @@ export class Unit {
         if (!this.alive) return;
       }
     }
+    if (f.done && this.state === 'dead' && !this.alive && !this.ko && this.z <= 0 && this.vz === 0 && Math.abs(this.kx) + Math.abs(this.ky) < 0.05) this.still = true;
     if (f.done && (this.state === 'attack' || this.state === 'hurt' || this.state === 'cheer')) {
       if (this.state === 'attack' && this.temper.backoff) this.backoff = 0.7;
       this.state = 'idle';

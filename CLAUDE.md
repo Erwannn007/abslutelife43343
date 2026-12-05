@@ -170,6 +170,46 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   sprites dans `buildingArt.js` (`WALLS`). Siège : `AISystem.siege` + coup `siege` →
   `Kingdoms.hitWall`. Planche : `node tools/walls.mjs out.png [zoom] [rayon]`.
 
+## 3 quater. Sauvegardes (façon WorldBox)
+
+- **Encodeur** `systems/Save.js` : `serialize(game)` → paquet binaire (JSON + tableaux bruts de
+  la carte), `deserialize(game, bytes)`. Générique : un lien vers un `Unit`, un `Camp` ou un
+  `Kingdom` devient son numéro, un objet ordinaire partagé (campagne suivie par une armée)
+  n'est écrit qu'une fois, les `Set` / `Map` / tableaux typés sont gérés. **Un nouveau champ
+  est donc sauvegardé tout seul** ; un état passager (cible, chemin, image d'animation…) va
+  dans `UNIT_SKIP` (les champs qui commencent par `_` sont des caches, jamais sauvegardés).
+  Une **nouvelle classe** rangée dans l'état doit être ajoutée à l'encodeur (sinon elle est
+  ignorée, avec un avertissement en console).
+- Les défunts dont un vivant se souvient (parents, ennemi juré, ancien maître) restent en
+  **fantôme** réduit (`GHOST`) ; les ancêtres plus lointains ne sont pas gardés.
+- **Stockage** `core/Storage.js` : IndexedDB (fiche + miniature à part du monde), gzip natif
+  (`CompressionStream`). **Interface** `ui/SaveMenu.js` : sauvegarde auto + 6 emplacements,
+  miniature de la carte (`render/minimap.js`), poids affiché. « Continuer » sur l'écran titre.
+- **Sauvegarde auto** toutes les 2 min de partie et quand l'appli passe en arrière-plan.
+- Ordre de grandeur : grand monde de 40 ans, 400 habitants, 29 colonies ≈ **60 Ko**, ~15 ms.
+- Vérifier un changement de l'état : sauvegarder, charger, re-sauvegarder ; les deux paquets
+  doivent être identiques (comparés par entité, voir l'historique du dépôt).
+
+## 3 quinquies. Performances (iPhone, des centaines de soldats en x3)
+
+- **Jamais de boucle sur `game.units` dans du code appelé par individu** : la grille
+  spatiale `game.grid.query(x, y, r, tampon)` (tableaux plats, aucune `Map`) ne lit que les
+  cases utiles. `findEnemy` cherche d'abord à 4 cases, puis dans le rayon utile.
+- **Chemins** : `World.findPath` (A* sur tableaux typés, tas binaire) passe par `Work.goTo`,
+  qui ne recalcule que si le but a bougé d'une case ou toutes les 4 s, dans la limite de
+  `game.pathBudget` calculs par pas. `World.walkable` lit une grille d'octets tenue à jour
+  par `setObj`.
+- **Sprites** (`SpriteCache.js`) : atlas de pages 1024×1024 (8 au plus, la plus ancienne est
+  vidée), rangement apparence → animation → [direction × image] sans chaîne de caractères ;
+  **budget de cuisson de 3 ms par image** : au-delà, une image voisine déjà prête sert le temps
+  de cuire la bonne. Dessin par `drawSprite` (le flash blanc est fait au vol).
+- Rendu plafonné à 60 images/s (écrans 120 Hz) ; textes flottants rendus une fois puis
+  gardés ; particules (1400) et textes (40) plafonnés ; halos de nuit précalculés.
+- Les corps immobiles ne sont plus simulés (`u.still`) ; les défunts quittent
+  `camp.members` chaque année.
+- Mesurer avant d'optimiser : grande bataille en x3 dans Chromium (Playwright), temps par
+  système et profil CPU.
+
 ## 4. L'interface
 
 Thème **bois, parchemin, or et tissu**, en pixel art généré par `js/ui/theme.js`

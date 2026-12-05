@@ -44,6 +44,15 @@ export class HUD {
     this.pauseBtn.classList.toggle('on', this.game.paused);
   }
 
+  // remet les boutons d'accord avec la partie (après un chargement)
+  sync() {
+    this.pauseImg.src = this.game.paused ? ICON_URL.play : ICON_URL.pause;
+    this.pauseBtn.classList.toggle('on', this.game.paused);
+    this.speedTxt.textContent = `x${this.game.speed}`;
+    this.speedBtn.classList.toggle('on', this.game.speed > 1);
+    this.last = {};
+  }
+
   cycleSpeed() {
     const list = CONFIG.SIM.speeds, i = (list.indexOf(this.game.speed) + 1) % list.length;
     this.game.speed = list[i];

@@ -27,6 +27,8 @@ const CLANS = {
 
 const used = new Set();
 export function resetNames() { used.clear(); }
+// noms de lieux déjà pris (après un chargement)
+export function useName(n) { if (n) used.add(n); }
 
 export function placeName(people) {
   const s = SYL[people] || SYL.knight;
