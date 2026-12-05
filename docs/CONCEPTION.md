@@ -288,6 +288,22 @@ Et pour le monde :
      duel (surtout un sanguinaire, un rival ou un bâtard).
    - Fiche : conjoint, liaison secrète, parents (et vrai père), frères et sœurs, enfants,
      amis, rivaux, noms touchables ; chronique des mariages, liaisons et serments des grands.
+   - **Amours impossibles** :
+     · **l'amour sans retour** : aimer quelqu'un qui ne vous aime pas (ou qui est pris) ; on
+       refuse tous les autres, le chagrin monte ; on finit par oublier, par jurer la mort du
+       rival (sanguinaire, enragé), par partir à la guerre pour oublier… ou on meurt de chagrin ;
+     · **l'amour de jeunesse** : deux enfants inséparables, qui s'épousent souvent adultes ; si
+       l'un se marie ailleurs, l'autre a le cœur brisé ; si l'un tombe, l'autre lui reste
+       souvent fidèle ;
+     · **la fidélité par-delà la mort** : un veuf sur cinq environ (bien plus pour un amour de
+       jeunesse ou un vieux couple) ne se remarie jamais ; un vieux conjoint s'éteint parfois
+       de chagrin peu après l'autre ;
+     · **l'amour interdit** (royaumes ennemis, peuples différents, maître et esclave ; il naît
+       souvent quand un guerrier épargne un ennemi de l'autre sexe) : les amants ne se frappent
+       pas ; ils s'enfuient, déposent les armes et fondent leur propre clan (l'enlèvement d'un
+       enfant de roi déclenche parfois une guerre), ou sont pris (un souverain cruel les fait
+       exécuter, sinon on les sépare et l'amour devient sans retour) ; un maître affranchit
+       l'esclave qu'il aime ; deux peuples d'un même royaume finissent par se marier.
    Prochaine idée retenue : ambitions personnelles, saisons et famines, religions qui
    réagissent au dieu.
 7. **Mode gestion** (plus tard) : prendre le contrôle d'un royaume.

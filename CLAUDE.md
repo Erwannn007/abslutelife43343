@@ -188,6 +188,13 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
 - Événements `family` : `wedding`, `affair` (`what` : `jealous` / `forgive` / `divorce`), `vow`.
   Souvenirs : `married heartbroken divorced betrayed widowed lost_child lost_parent
   lost_sibling lost_friend spouse_taken`. Effet `effects.heart()`, icône `heart`.
+- **Amours impossibles** (même fichier) : `u.longing` + `u.grief` (amour sans retour, `pine`),
+  `u.sweetheart` (amour de jeunesse, `youth`), `u.faithfulTo` + `u.pineT` (fidélité, `fidelity`,
+  mort de chagrin `sorrowDeath` → événement `death` sans tueur, `u.sorrow`), `u.forbidden`
+  (`obstacle` : `enemy` / `slave` / `type` ; `secret`, `elope` → `runTo.elope`, arrivée par
+  `arrive` depuis `AISystem.runHome`, `unbind`, `caught`). `isEnemy` épargne l'amant interdit ;
+  un ennemi épargné (`legend` `spare`) peut faire naître l'amour. Événements `family` :
+  `sorrow faithful longing elope caught freed` ; `wedding` porte `sweet` et `mixed`.
 - Les opinions sont sauvegardées en liste plate (`$mu` dans `Save.js`).
 
 ## 3 quater. Sauvegardes (façon WorldBox)
@@ -206,7 +213,7 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   (`CompressionStream`). **Interface** `ui/SaveMenu.js` : sauvegarde auto + 6 emplacements,
   miniature de la carte (`render/minimap.js`), poids affiché. « Continuer » sur l'écran titre.
 - **Sauvegarde auto** toutes les 2 min de partie et quand l'appli passe en arrière-plan.
-- Ordre de grandeur : grand monde de 40 ans, 400 habitants, 29 colonies ≈ **75 Ko** (dont les
+- Ordre de grandeur : grand monde de 40 ans, 400 habitants, 29 colonies ≈ **80 Ko** (dont les
   opinions), ~20 ms.
 - Vérifier un changement de l'état : sauvegarder, charger, re-sauvegarder ; les deux paquets
   doivent être identiques (comparés par entité, voir l'historique du dépôt).

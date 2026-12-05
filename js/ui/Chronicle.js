@@ -90,8 +90,8 @@ export class Chronicle {
     game.bus.on('family', (e) => {
       switch (e.kind) {
         case 'wedding':
-          if (!(big(e.a) || big(e.b) || (e.k1 && e.k2 && e.k1 !== e.k2))) break;
-          this.add('heart', [this.who(e.a), ' épouse ', this.who(e.b), ...(e.k1 && e.k2 && e.k1 !== e.k2 ? [' : ', this.realm(e.k1), ' et ', this.realm(e.k2), ' se rapprochent'] : [])]);
+          if (!(big(e.a) || big(e.b) || e.mixed || (e.k1 && e.k2 && e.k1 !== e.k2))) break;
+          this.add('heart', [this.who(e.a), ' épouse ', this.who(e.b), e.sweet ? ', son amour d\'enfance' : e.mixed ? ' : un mariage entre deux peuples' : '', ...(e.k1 && e.k2 && e.k1 !== e.k2 ? [' : ', this.realm(e.k1), ' et ', this.realm(e.k2), ' se rapprochent'] : [])]);
           break;
         case 'affair': {
           if (!(big(e.u) || big(e.lover) || big(e.b) || e.what === 'jealous')) break;
@@ -100,6 +100,33 @@ export class Chronicle {
           this.add('heart', [this.who(e.b), ' découvre la liaison de ', this.who(e.u), ' avec ', this.who(e.lover), end, this.who(e.what === 'jealous' ? e.lover : e.u)]);
           break;
         }
+        // les amours impossibles : toujours racontées (elles sont rares)
+        case 'sorrow': {
+          const f = e.u.persona.sex === 'female';
+          this.add('heart', e.why === 'widow'
+            ? [this.who(e.u, true), ` s'est éteint${f ? 'e' : ''} de chagrin peu après `, this.who(e.of, true)]
+            : [this.who(e.u, true), ` est mort${f ? 'e' : ''} de chagrin, sans jamais être aimé${f ? 'e' : ''} de `, this.who(e.of, true)]);
+          break;
+        }
+        case 'faithful':
+          if (!(e.big || big(e.u) || big(e.v) || e.killed && e.sweet)) break;
+          this.add('heart', [this.who(e.u, true), ' restera fidèle à ', this.who(e.v, true), e.sweet ? ', son amour de jeunesse' : '', e.killed ? ', tombé' + (e.v.persona.sex === 'female' ? 'e' : '') + ' sous les coups' : '']);
+          break;
+        case 'longing':
+          if (e.what === 'jealous') this.add('heart', [this.who(e.u), ' aime ', this.who(e.o, true), ' sans retour et jure la mort de ', this.who(e.rival)]);
+          else this.add('sword', [this.who(e.u, true), ' part à la guerre pour oublier ', this.who(e.o, true)]);
+          break;
+        case 'elope':
+          this.add('heart', [this.who(e.a, true), ' et ', this.who(e.b, true), ' s\'enfuient ensemble', ...(e.ka && e.kb && e.ka !== e.kb ? [', fuyant ', this.realm(e.ka), ' et ', this.realm(e.kb)] : []), e.war ? ' : c\'est la guerre !' : '']);
+          break;
+        case 'caught':
+          this.add(e.what === 'executed' ? 'skull' : 'heart', e.what === 'executed'
+            ? [this.who(e.u, true), ' aimait ', this.who(e.o, true), ', du camp ennemi : ', this.who(e.king), ' l\'a fait exécuter']
+            : [this.who(e.u, true), ' et ', this.who(e.o, true), ', amants ennemis, sont séparés de force']);
+          break;
+        case 'freed':
+          this.add('heart', [this.who(e.u), ' affranchit ', this.who(e.o, true), ' par amour']);
+          break;
         case 'vow': {
           if (!(big(e.u) || big(e.v) || e.took || e.taken)) break;
           if (e.taken) this.add('chain', [this.who(e.u), ` jure de reprendre ${of('spouse', e.v)} à `, this.who(e.killer)]);

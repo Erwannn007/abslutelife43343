@@ -34,6 +34,14 @@ const MEMORY = {
   lost_sibling: (n) => `A perdu ${n}, du même sang`,
   lost_friend: (n) => `A perdu son ami ${n}`,
   spouse_taken: (n) => `On lui a enlevé ${n}`,
+  lost_sweetheart: (n) => `A perdu ${n}, son amour de jeunesse`,
+  lost_love: (n) => `A perdu ${n}, qu'il aimait en secret`,
+  faithful: (n) => `A juré fidélité à ${n}, par-delà la mort`,
+  moved_on: (n) => `A fini par oublier ${n}`,
+  forget_war: (n) => `Est parti à la guerre pour oublier ${n}`,
+  eloped: (n) => `S'est enfui avec ${n}`,
+  separated: (n) => `A été séparé de force de ${n}`,
+  freed_for_love: (n) => `Affranchi par amour par ${n}`,
 };
 
 // Fiche de l'individu sélectionné, sur parchemin : portrait, nom et surnom, grade,
@@ -143,8 +151,14 @@ export class UnitCard {
       rows.push(el('div', { class: cls }, parts));
     };
     if (u.spouse) row(u.spouse.persona.sex === 'female' ? 'Épouse' : 'Mari', [u.spouse]);
+    else if (u.widowOf && u.widowOf === u.faithfulTo) row(f ? 'Veuve fidèle de' : 'Veuf fidèle de', [u.widowOf]);
     else if (u.widowOf) row(f ? 'Veuve de' : 'Veuf de', [u.widowOf]);
     if (u.lover) row('Liaison secrète', [u.lover], 'secret');
+    if (u.forbidden) row('Amour interdit', [u.forbidden], 'secret');
+    if (u.longing) row(`Amour sans retour (chagrin ${Math.round((u.grief || 0) * 100)} %)`, [u.longing], 'secret');
+    if (u.faithfulTo && u.faithfulTo !== u.widowOf) row('Fidèle pour toujours à', [u.faithfulTo]);
+    else if (u.sweetheart && u.sweetheart !== u.spouse) row('Amour de jeunesse', [u.sweetheart]);
+    else if (u.sweetheart && u.sweetheart === u.spouse) rows.push(el('div', { class: 'secret' }, ['Marié' + (f ? 'e' : '') + ' à son amour de jeunesse']));
     if (u.parents.length) row(u.bastard ? (f ? 'Bâtarde de' : 'Bâtard de') : f ? 'Fille de' : 'Fils de', u.parents);
     if (u.trueFather) row(u.bastard ? 'Vrai père (su de tous)' : 'Vrai père (secret)', [u.trueFather], 'secret');
     const sib = siblingsOf(u).filter((s) => s.alive);
@@ -161,7 +175,7 @@ export class UnitCard {
   familySig(u) {
     let fr = 0;
     if (u.bonds) for (const [o, v] of u.bonds) if (o.alive && (v >= FRIEND || v <= RIVAL)) fr = fr * 31 + o.id * (v > 0 ? 1 : 7);
-    return `${u.spouse && u.spouse.id}|${u.lover && u.lover.id}|${u.widowOf && u.widowOf.id}|${!!u.bastard}|${fr}|${u.children.filter((c) => c.alive).length}`;
+    return `${u.forbidden && u.forbidden.id}|${u.longing && u.longing.id}|${Math.round((u.grief || 0) * 20)}|${u.faithfulTo && u.faithfulTo.id}|${u.sweetheart && u.sweetheart.id}|${u.spouse && u.spouse.id}|${u.lover && u.lover.id}|${u.widowOf && u.widowOf.id}|${!!u.bastard}|${fr}|${u.children.filter((c) => c.alive).length}`;
   }
 
   refresh() {

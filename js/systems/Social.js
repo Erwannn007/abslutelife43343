@@ -1,4 +1,5 @@
 import { pick, rand } from '../core/rng.js';
+import { rollJob, ELDER_AT } from '../entities/jobs.js';
 
 // Relations, amour et familles.
 //  - Chacun garde une opinion (-100 à 100) des gens qu'il côtoie (`u.bonds`, Map individu →
@@ -16,6 +17,17 @@ import { pick, rand } from '../core/rng.js';
 //    d'une victime jurent parfois de la venger (ennemi juré), un villageois peut même prendre
 //    les armes ; un soldat défend sa famille en danger (AISystem) ; au trône, les frères se
 //    disputent l'héritage (duel).
+//  - Les amours impossibles :
+//    · l'amour sans retour (`u.longing`) : il refuse tous les autres ; le chagrin (`u.grief`)
+//      monte, puis il passe à autre chose, devient jaloux, part à la guerre pour oublier…
+//      ou meurt de chagrin ;
+//    · l'amour de jeunesse (`u.sweetheart`) : deux enfants inséparables s'épousent souvent ;
+//      si l'un tombe, l'autre lui reste parfois fidèle toute sa vie ;
+//    · la fidélité par-delà la mort (`u.faithfulTo`) : un veuf qui ne se remarie jamais, un
+//      vieux conjoint qui s'éteint de chagrin peu après l'autre (`u.pineT`) ;
+//    · l'amour interdit (`u.forbidden`) : entre royaumes ennemis, peuples différents, maître et
+//      esclave. Les amants ne se frappent pas ; ils s'enfuient fonder leur propre village
+//      (`runTo.elope`), sont pris (exécution ou séparation), ou le maître affranchit l'esclave.
 // Chaque individu n'est examiné qu'une fois toutes les 2 s, par tranches (grille spatiale).
 const SLICES = 8;            // un huitième des individus par passage
 const STEP = 0.25;           // secondes entre deux passages (→ chacun toutes les 2 s)
@@ -73,6 +85,8 @@ export class Social {
     game.bus.on('life', (e) => { if (e.kind === 'oldage') this.onDeath(e.u, null); });
     game.bus.on('slave', (e) => { if (e.kind === 'capture') this.onCapture(e.t, e.a); });
     game.bus.on('newYear', () => this.year());
+    // épargné par un ennemi de l'autre sexe : parfois, le début d'un amour interdit
+    game.bus.on('legend', (e) => { if (e.kind === 'spare') this.spared(e.t, e.a); });
   }
 
   emit(kind, data) { this.game.bus.emit('family', { kind, ...data }); }
@@ -96,7 +110,7 @@ export class Social {
     let worst = null, wv = Infinity;
     const single = !u.spouse && u.ageGroup === 'adult';
     for (const [o, v] of u.bonds) {
-      if (o === keep || o === u.spouse || o === u.lover || o === u.nemesis || isKin(u, o)) continue;
+      if (o === keep || o === u.spouse || o === u.lover || o === u.nemesis || o === u.forbidden || o === u.longing || o === u.sweetheart || isKin(u, o)) continue;
       const a = Math.abs(v) - (o.alive ? 0 : 50) + (single && v > 0 && o.persona.sex !== u.persona.sex && !o.spouse ? 30 : 0);
       if (a < wv) { wv = a; worst = o; }
     }
@@ -112,11 +126,15 @@ export class Social {
     for (const u of g.units) {
       if (u.id % SLICES !== ph || !free(u) || u.still) continue;
       this.mingle(u);
-      if (u.ageGroup === 'child') continue;
+      if (u.pineT && g.time >= u.pineT) { this.sorrowDeath(u, u.faithfulTo, 'widow'); continue; }
+      if (u.ageGroup === 'child') { if (!u.sweetheart && u.age >= 3) this.youth(u); continue; }
       if (u.spouse && !u.spouse.alive && !u.spouse.ko) u.spouse = null;
       if (u.lover && (!free(u.lover) || u.lover.lover !== u)) u.lover = null;
-      if (u.ageGroup !== 'adult') continue;
-      if (!u.spouse) this.court(u);
+      if (u.forbidden && (!free(u.forbidden) || u.forbidden.forbidden !== u)) u.forbidden = null;
+      if (u.ageGroup !== 'adult' || u.runTo) continue;
+      if (u.forbidden) this.secret(u);
+      else if (u.longing) this.pine(u);
+      else if (!u.spouse) { if (!this.forbiddenSpark(u)) this.court(u); }
       else if (u.lover) this.affairRisk(u);
       else this.temptation(u);
     }
@@ -136,7 +154,7 @@ export class Social {
       if (u.job && o.job === u.job) d += 0.25;
       if (u.clan && o.clan === u.clan) d += 0.3;
       if (u.slave && o.slave) d += 0.5;                  // compagnons de chaînes
-      if (u.slave && o.slave == null && o.faction === u.faction && o.home === u.home) d -= 0.6; // ses maîtres
+      if (u.slave && o.slave == null && o.faction === u.faction && o.home === u.home) d -= 0.3; // ses maîtres
       if (o === u.spouse) d += u.lover ? -0.2 : 0.6;     // un couple se soude (sauf s'il y a un autre)
       if (u.type !== o.type) d -= 0.4;
       // la passion : un peu plus vite vers l'autre sexe, à âge proche
@@ -154,7 +172,11 @@ export class Social {
   }
 
   court(u) {
-    if (u.mourn > this.game.time || !u.bonds) return;
+    if (u.mourn > this.game.time || !u.bonds || u.faithfulTo) return;
+    // l'amour d'enfance d'abord
+    const sw = u.sweetheart;
+    if (sw && this.canMarry(u, sw) && this.opinion(sw, u) >= 30) { if (Math.random() < 0.3) this.marry(u, sw); return; }
+    if (this.unrequited(u)) return;
     let best = null, bv = LOVE;
     for (const [o, v] of u.bonds) if (v > bv && this.canMarry(u, o) && this.opinion(o, u) >= LOVE * 0.6) { best = o; bv = v; }
     if (best) { if (Math.random() < 0.06 + (bv - LOVE) * 0.004) this.marry(u, best); return; }
@@ -184,13 +206,24 @@ export class Social {
     a.married = b.married = g.clock.year;
     g.nemesis.remember(a, 'married', b);
     g.nemesis.remember(b, 'married', a);
-    // les prétendants éconduits en veulent au marié
+    // les prétendants éconduits en veulent au marié ; les plus épris ne s'en remettent pas
     for (const [x, who] of [[a, b], [b, a]]) {
-      for (const [o, v] of x.bonds) if (o.bonds && o !== who && v > 0 && this.opinion(o, x) > 60 && o.persona.sex !== x.persona.sex && !o.spouse) {
+      for (const [o, v] of x.bonds) if (o.bonds && o !== who && v > 0 && this.opinion(o, x) > 60 && o.persona.sex !== x.persona.sex && !o.spouse && o.ageGroup === 'adult' && !isKin(o, x)) {
         this.shift(o, who, -35);
         g.nemesis.remember(o, 'heartbroken', x);
+        if (this.opinion(o, x) >= 75 && !o.longing && !o.faithfulTo && o.ageGroup === 'adult') { o.longing = x; o.grief = o.sweetheart === x ? 0.3 : 0.1; }
+      }
+      // l'amour d'enfance trahi
+      const sw = x.sweetheart;
+      if (sw && sw !== who) {
+        if (sw.sweetheart === x) sw.sweetheart = null;
+        if (free(sw) && sw.ageGroup === 'adult' && !sw.spouse && !sw.longing) { sw.longing = x; sw.grief = 0.3; g.nemesis.remember(sw, 'heartbroken', x); }
+        x.sweetheart = null;
       }
     }
+    a.longing = b.longing = null;
+    a.forbidden = b.forbidden = null;
+    const sweet = a.sweetheart === b;
     // elle rejoint le village de son mari (sauf esclave ou si c'est elle qui règne)
     const from = wife.home, to = man.home;
     if (to && from !== to && !wife.slave && !wife.ruler && !(from && from.chief === wife)) {
@@ -206,7 +239,7 @@ export class Social {
     fx.sparkle((a.sx + b.sx) / 2, (a.sy + b.sy) / 2 - 10, ['#ffe07a', '#ffffff', '#ffb0c8'], 14);
     fx.text(a.sx, a.sy - 40, pick(['Oui !', 'Pour la vie.', 'Je le veux.', 'Toi et moi.']), '#ffb0c8');
     for (const u of [a, b]) if (u.state === 'idle' || u.isCivilian) { u.setAnim('cheer', true); u.cheer = 1.2; }
-    this.emit('wedding', { a: man, b: wife, k1, k2 });
+    this.emit('wedding', { a: man, b: wife, k1, k2, sweet, mixed: a.type !== b.type });
   }
 
   royal(u) { return u.parents.some((p) => p.ruler); }
@@ -281,8 +314,23 @@ export class Social {
         g.effects.text(sp.sx, sp.sy - 40, pick(['Non !', 'Mon amour…', 'Pourquoi ?!', '…']), '#cfd6e4');
         g.effects.heart(sp.sx, sp.sy, '#5a5f70', 30);
       }
+      this.fidelity(sp, v, killer);
     }
     if (v.lover && v.lover.lover === v) v.lover.lover = null;
+    // amour de jeunesse, amour interdit : celui qui reste
+    const sw = v.sweetheart;
+    if (sw && sw.sweetheart === v && sw !== sp && sw.alive) {
+      g.nemesis.remember(sw, 'lost_sweetheart', v);
+      if (!sw.spouse) this.fidelity(sw, v, killer);
+    }
+    const fb = v.forbidden;
+    if (fb && fb.forbidden === v && fb.alive) {
+      fb.forbidden = null;
+      g.nemesis.remember(fb, 'lost_love', v);
+      if (!fb.spouse) this.fidelity(fb, v, killer);
+    }
+    // celui qui l'aimait sans retour
+    if (v.bonds) for (const o of v.bonds.keys()) if (o.longing === v && o.alive) { o.longing = null; o.grief = 0; g.nemesis.remember(o, 'lost_love', v); if (Math.random() < 0.35) this.fidelity(o, v, killer); }
     // les proches : souvenir, et parfois serment de vengeance
     const kin = [];
     if (sp && sp.alive) kin.push([sp, 'spouse']);
@@ -322,6 +370,237 @@ export class Social {
     }
   }
 
+  // ---------------------------------------------------------------- amours impossibles
+  // Fidélité par-delà la mort : le veuf, l'amour de jeunesse, l'amant interdit qui reste.
+  fidelity(u, v, killer) {
+    const g = this.game, T = u.persona.temper;
+    const bond = this.opinion(u, v), years = u.married != null && u.widowOf === v ? g.clock.year - u.married : 0;
+    // (un sur cinq environ pour un veuf ; bien plus pour un amour de jeunesse ou un vieux couple)
+    let p = Math.min(0.12, Math.max(0, (bond - 85) / 100)) + Math.min(0.25, years * 0.015);
+    if (u.sweetheart === v) p += 0.4;
+    if (u.forbidden === v || u.longing === v) p += 0.12;
+    p += { calm: 0.05, careful: 0.05, brave: 0.03, coward: 0, cruel: -0.1, berserk: -0.05 }[T] || 0;
+    if (u.ageGroup === 'elder') p += 0.15;
+    else if (u.age < 25) p -= 0.08;
+    if (Math.random() >= Math.min(0.85, p)) return false;
+    u.faithfulTo = v;
+    u.longing = null;
+    g.nemesis.remember(u, 'faithful', v);
+    // un vieux couple : celui qui reste s'éteint parfois de chagrin peu après
+    if ((u.ageGroup === 'elder' || u.age >= ELDER_AT - 5) && years >= 8 && Math.random() < 0.45) u.pineT = g.time + rand(15, 70);
+    const big = u.sweetheart === v || u.pineT;
+    this.emit('faithful', { u, v, killed: !!killer, sweet: u.sweetheart === v, big });
+    return true;
+  }
+
+  // Deux enfants inséparables : un amour de jeunesse.
+  youth(u) {
+    if (!u.bonds) return;
+    for (const [o, v] of u.bonds) {
+      if (v < 55 || o.sweetheart || !free(o) || o.type !== u.type || o.persona.sex === u.persona.sex || isKin(u, o) || o.age < 3 || Math.abs(o.age - u.age) > 3) continue;
+      if (this.opinion(o, u) < 45 || Math.random() > 0.08) continue;
+      u.sweetheart = o; o.sweetheart = u;
+      this.game.effects.heart((u.sx + o.sx) / 2, (u.sy + o.sy) / 2, '#ffb0c8', 20);
+      return;
+    }
+  }
+
+  // Tombe-t-il amoureux de quelqu'un qui ne l'aime pas (ou qui est pris) ?
+  unrequited(u) {
+    if (u.faithfulTo) return false;
+    for (const [o, v] of u.bonds) {
+      if (v < 75 || !free(o) || o.ageGroup !== 'adult' || o.persona.sex === u.persona.sex || isKin(u, o)) continue;
+      if (!(o.spouse || this.opinion(o, u) < 15)) continue;
+      if (Math.random() > 0.15) continue;
+      u.longing = o;
+      u.grief = 0;
+      return true;
+    }
+    return false;
+  }
+
+  // L'amour sans retour : il soupire, refuse les autres, et son chagrin monte.
+  pine(u) {
+    const g = this.game, o = u.longing;
+    if (!free(o)) { u.longing = null; u.grief = 0; return; }
+    // l'autre l'aime enfin, et il est libre : le bonheur
+    if (this.canMarry(u, o) && this.opinion(o, u) >= LOVE * 0.6) { if (Math.random() < 0.3) this.marry(u, o); return; }
+    const T = u.persona.temper;
+    // il finit (parfois) par passer à autre chose
+    if (Math.random() < 0.004 * ({ cruel: 2, berserk: 1.5, brave: 1.2 }[T] || 1)) {
+      u.longing = null; u.grief = 0;
+      this.shift(u, o, -30);
+      g.nemesis.remember(u, 'moved_on', o);
+      return;
+    }
+    u.grief = Math.min(1, (u.grief || 0) + 0.0045 * ({ careful: 1.3, calm: 1.1, coward: 1.4, brave: 0.8, cruel: 0.6, berserk: 0.7 }[T] || 1));
+    if (Math.hypot(o.x - u.x, o.y - u.y) < 3 && Math.random() < 0.06) {
+      g.effects.text(u.sx, u.sy - 38, pick(['Si seulement…', '…', 'Regarde-moi…', 'Un jour, peut-être.']), '#c8b8d8');
+      g.effects.heart(u.sx, u.sy, '#7a6a8a', 30);
+    }
+    if (u.grief < 1) return;
+    // le chagrin déborde
+    const rival = o.spouse;
+    if ((T === 'cruel' || T === 'berserk') && rival && free(rival) && u.role === 'soldier' && !u.nemesis) {
+      u.nemesis = rival;
+      u.grief = 0.4;
+      g.effects.text(u.sx, u.sy - 40, pick(['Il ne la mérite pas.', 'Elle sera à moi.', 'Tu me l\'as pris.']), '#ff8a8a');
+      this.emit('longing', { u, o, rival, what: 'jealous' });
+    } else if ((T === 'brave' || (T !== 'coward' && T !== 'careful' && Math.random() < 0.4)) && !u.slave) {
+      if (u.role !== 'soldier') g.population.toArms(u);
+      u.longing = null; u.grief = 0;
+      g.nemesis.remember(u, 'forget_war', o);
+      g.effects.text(u.sx, u.sy - 40, 'Que la guerre me fasse oublier.', '#cfd6e4');
+      this.emit('longing', { u, o, what: 'war' });
+    } else this.sorrowDeath(u, o, 'longing');
+  }
+
+  // Mourir de chagrin : il s'éteint doucement, sans blessure.
+  sorrowDeath(u, of, why) {
+    const g = this.game;
+    u.pineT = null;
+    if (!u.alive) return;
+    u.hp = 0;
+    u.die();
+    u.setAnim('ko', true);
+    u.sorrow = true;
+    g.effects.heart(u.sx, u.sy, '#5a5f70', 28);
+    if (of) this.emit('sorrow', { u, of, why });
+    g.bus.emit('death', { victim: u, killer: null, sorrow: true });
+  }
+
+  // Pourquoi ces deux-là ne peuvent-ils pas s'aimer au grand jour ? (null : rien ne l'interdit)
+  obstacle(u, o) {
+    if (this.game.diplomacy.hostile(u, o) || (u.home && o.home && u.home.kingdom !== o.home.kingdom && u.faction !== o.faction)) return 'enemy';
+    if (!!u.slave !== !!o.slave) return 'slave';
+    if (u.type !== o.type) return 'type';
+    return null;
+  }
+
+  // Une passion naît là où elle ne devrait pas.
+  forbiddenSpark(u) {
+    if (!u.bonds || u.faithfulTo || u.ruler) return false;
+    for (const [o, v] of u.bonds) {
+      if (v < 60 || !free(o) || o.ko || o.spouse || o.forbidden || o.ruler || o.ageGroup !== 'adult' || o.persona.sex === u.persona.sex || isKin(u, o)) continue;
+      if (Math.abs(o.age - u.age) > 16 || this.opinion(o, u) < 50 || !this.obstacle(u, o)) continue;
+      u.forbidden = o; o.forbidden = u;
+      u.longing = o.longing = null;
+      this.game.effects.heart(u.sx, u.sy, '#c03a5a', 30);
+      return true;
+    }
+    return false;
+  }
+
+  // Un amour interdit finit toujours par se dénouer.
+  secret(u) {
+    const g = this.game, o = u.forbidden;
+    if (u.id > o.id) return; // un seul des deux décide pour le couple
+    const why = this.obstacle(u, o);
+    if (!why) { this.marry(u, o); return; } // la paix est revenue : plus rien ne les sépare
+    if (why === 'type') { if (Math.random() < 0.03) this.marry(u, o); return; } // mariage mixte, au grand jour
+    if (why === 'slave') {
+      // le maître (ou l'homme libre) affranchit celui qu'il aime, sauf s'il est cruel
+      const master = u.slave ? o : u, slave = u.slave ? u : o;
+      if (master.persona.temper === 'cruel' || Math.random() >= 0.01) return;
+      g.slavery.submit(slave);
+      g.nemesis.remember(slave, 'freed_for_love', master);
+      this.emit('freed', { u: master, o: slave });
+      this.marry(master, slave);
+      return;
+    }
+    // royaumes ennemis : la fuite… ou la découverte
+    const r = Math.random();
+    if (r < 0.014) this.elope(u, o);
+    else if (r < 0.021) this.caught(Math.random() < 0.5 ? u : o);
+  }
+
+  // Ils quittent tout : leurs villages, leurs armes, leurs royaumes, pour vivre ensemble au loin.
+  elope(a, b) {
+    const g = this.game, w = g.world;
+    const ka = a.home && a.home.kingdom, kb = b.home && b.home.kingdom;
+    // un lieu libre, loin de tout village
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    let spot = null;
+    for (let i = 0; i < 60 && !spot; i++) {
+      const ang = rand(0, Math.PI * 2), d = rand(12, 26), x = mx + Math.cos(ang) * d, y = my + Math.sin(ang) * d;
+      if (x < 3 || y < 3 || x > w.w - 3 || y > w.h - 3 || !w.walkable(x, y)) continue;
+      if (g.camps.some((c) => !c.dead && Math.hypot(c.x - x, c.y - y) < 13)) continue;
+      spot = { x, y };
+    }
+    if (!spot) return;
+    for (const [u, p] of [[a, b], [b, a]]) {
+      this.unbind(u);
+      u.runTo = { x: spot.x + rand(-0.8, 0.8), y: spot.y + rand(-0.8, 0.8), t: 90, elope: p };
+      g.nemesis.remember(u, 'eloped', p);
+      g.effects.text(u.sx, u.sy - 40, pick(['Partons.', 'Rien ne nous séparera.', 'Loin d\'ici.']), '#ffb0c8');
+    }
+    // l'enlèvement d'un enfant de roi peut déclencher une guerre
+    let war = false;
+    if (ka && kb && ka !== kb) {
+      g.diplomacy.offend(ka, kb, 15);
+      g.diplomacy.offend(kb, ka, 15);
+      const royal = this.royal(a) ? ka : this.royal(b) ? kb : null;
+      const r = royal && g.diplomacy.rel(ka, kb);
+      if (r && r.state !== 'war' && Math.random() < 0.45) { g.diplomacy.declare(royal, royal === ka ? kb : ka, r); war = true; }
+    }
+    this.emit('elope', { a, b, ka, kb, war });
+  }
+
+  // Il quitte son rang : plus d'esclavage, plus de village, plus d'armes.
+  unbind(u) {
+    const g = this.game, s = u.slave;
+    if (s) {
+      s.master.members.delete(u);
+      u.formerSlave = { kingdom: s.master.kingdom, place: s.master.place, by: s.by };
+      u.faction = s.origin;
+      u.slave = null;
+      u.front = null;
+    }
+    if (u.home) u.home.members.delete(u);
+    if (u.home && u.home.chief === u) u.home.chief = null;
+    u.home = null;
+    u.raid = null;
+    if (u.duel && u.duel.duel === u) u.duel.duel = null;
+    u.duel = null;
+    g.work.release(u);
+    u.setLoad && u.setLoad(null);
+    if (u.role !== 'civilian') { u.role = 'civilian'; u.job = rollJob(); }
+    u.setLevel(u.level);
+    u.refreshVariant();
+  }
+
+  // Les fugitifs arrivent (AISystem.runHome) : le second rejoint le village fondé par le premier.
+  arrive(u, p) {
+    const g = this.game;
+    if (p.home && !p.runTo && !p.home.dead) { u.home = p.home; p.home.members.add(u); }
+    else g.assignHome(u, true);
+    if (u.home && p.runTo && p.runTo.elope === u) Object.assign(p.runTo, { x: u.home.x, y: u.home.y, camp: u.home });
+    if (u.home && p.home === u.home && !u.spouse && !p.spouse && free(p)) this.marry(u, p);
+  }
+
+  // Les amants sont pris : selon le souverain, l'exécution ou la séparation.
+  caught(u) {
+    const g = this.game, o = u.forbidden, k = u.home && u.home.kingdom, king = k && k.king;
+    u.forbidden = o.forbidden = null;
+    const T = king && king.alive ? king.persona.temper : 'calm';
+    if (king && king.alive && king !== u && (T === 'cruel' || T === 'berserk') && Math.random() < 0.6) {
+      g.effects.text(u.sx, u.sy - 40, pick(['Traître à son sang !', 'Qu\'on l\'exécute !']), '#ff6a5a');
+      this.emit('caught', { u, o, king, what: 'executed' });
+      g.combat.kill(u, king, { noKO: true, executed: true });
+      return;
+    }
+    // séparés de force : l'amour continue… sans espoir
+    for (const [x, y] of [[u, o], [o, u]]) { if (!x.spouse) { x.longing = y; x.grief = 0.35; } g.nemesis.remember(x, 'separated', y); }
+    this.emit('caught', { u, o, king, what: 'separated' });
+  }
+
+  spared(t, a) {
+    if (!t || !a || t.persona.sex === a.persona.sex || t.ageGroup !== 'adult' || a.ageGroup !== 'adult' || t.spouse || a.spouse) return;
+    if (Math.random() > 0.15) return;
+    this.shift(t, a, 65, true);
+    this.shift(a, t, 55, true);
+  }
+
   // ---------------------------------------------------------------- succession
   // Les frères et sœurs de l'héritier peuvent lui contester le trône (duel).
   rivalry(k, heir, old) {
@@ -351,10 +630,10 @@ export class Social {
     for (const u of this.game.units) {
       if (!u.alive || !u.bonds) continue;
       for (const [o, v] of u.bonds) {
-        if (o === u.widowOf || o === u.spouse || isKin(u, o)) continue;
+        if (o === u.widowOf || o === u.spouse || o === u.faithfulTo || o === u.sweetheart || o === u.longing || isKin(u, o)) continue;
         if ((!o.alive && !o.ko && !o.remove) || Math.abs(v) < 6) u.bonds.delete(o); // morts oubliés, simples connaissances
       }
-      if (u.widowOf && !(u.mourn > this.game.time) && !u.spouse && Math.random() < 0.3) u.widowOf = null;
+      if (u.widowOf && !u.faithfulTo && !(u.mourn > this.game.time) && !u.spouse && Math.random() < 0.3) u.widowOf = null;
     }
   }
 

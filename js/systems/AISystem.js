@@ -13,7 +13,8 @@ export class AISystem {
 
   // un esclave n'est la cible de personne (ses maîtres le gardent, les siens veulent le libérer)
   // (sauf l'esclave qu'on envoie en première ligne : lui, on le frappe)
-  isEnemy(u, o) { return o.alive && !o.escaping && !(o.slave && !o.front) && o !== u && o.z <= 0 && this.game.diplomacy.hostile(u, o); }
+  // (et jamais l'être aimé en secret, même dans le camp d'en face)
+  isEnemy(u, o) { return o.alive && !o.escaping && !(o.slave && !o.front) && o !== u && o !== u.forbidden && o.z <= 0 && this.game.diplomacy.hostile(u, o); }
 
   findEnemy(u) {
     const T = u.temper;
@@ -339,6 +340,7 @@ export class AISystem {
     const arrived = Math.hypot(r.x - u.x, r.y - u.y) < 1.5;
     if (arrived || r.t <= 0) {
       u.runTo = null;
+      if (r.elope) { this.game.social.arrive(u, r.elope); return; } // amants en fuite
       if (r.camp && !r.camp.dead) { u.home = r.camp; r.camp.members.add(u); }
       else this.game.assignHome(u, u.isCivilian);
       return;

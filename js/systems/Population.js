@@ -95,7 +95,7 @@ export class Population {
     const wed = (w) => w.spouse && w.spouse.alive && !w.spouse.raid && w.spouse.ageGroup !== 'child';
     const single = men.some((m) => !m.spouse);
     let weight = 0;
-    const ws = women.map((w) => { const k = wed(w) ? 1 : single || w.lover ? 0.2 : 0; weight += k; return k; });
+    const ws = women.map((w) => { const k = wed(w) ? 1 : w.faithfulTo || w.longing || w.forbidden ? 0 : single || w.lover ? 0.2 : 0; weight += k; return k; });
     if (!weight) return;
     const p = Math.min(0.5, BIRTH_RATE * (FERTILITY[c.type.id] || 1) * weight) * (hungry ? 0.3 : 1);
     if (Math.random() >= p) return;
@@ -109,7 +109,7 @@ export class Population {
       if (mother.lover && mother.lover.alive && mother.lover.ageGroup !== 'child' && Math.random() < 0.4) trueFather = mother.lover;
     } else {
       // hors mariage : l'amant, sinon celui qu'elle aime le plus parmi les hommes libres
-      const g = this.game, free = men.filter((m) => !m.spouse);
+      const g = this.game, free = men.filter((m) => !m.spouse && !m.faithfulTo && !m.longing);
       father = mother.lover && mother.lover.alive ? mother.lover : free.sort((a, b) => g.social.opinion(mother, b) - g.social.opinion(mother, a))[0] || pick(men);
     }
     this.birth(c, mother, father, trueFather);
