@@ -95,7 +95,8 @@ export class Population {
     const wed = (w) => w.spouse && w.spouse.alive && !w.spouse.raid && w.spouse.ageGroup !== 'child';
     const single = men.some((m) => !m.spouse);
     let weight = 0;
-    const ws = women.map((w) => { const k = wed(w) ? 1 : w.faithfulTo || w.longing || w.forbidden ? 0 : single || w.lover ? 0.2 : 0; weight += k; return k; });
+    const A = this.game.ambitions, many = (w) => (A.wants(w, 'family') || (w.spouse && A.wants(w.spouse, 'family')) ? 1.4 : 1);
+    const ws = women.map((w) => { const k = wed(w) ? many(w) : w.faithfulTo || w.longing || w.forbidden ? 0 : single || w.lover ? 0.2 : 0; weight += k; return k; });
     if (!weight) return;
     const p = Math.min(0.5, BIRTH_RATE * (FERTILITY[c.type.id] || 1) * weight) * (hungry ? 0.3 : 1);
     if (Math.random() >= p) return;

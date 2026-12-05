@@ -23,6 +23,7 @@ import { Population } from '../systems/Population.js';
 import { Kingdoms } from '../systems/Kingdoms.js';
 import { Slavery } from '../systems/Slavery.js';
 import { Social } from '../systems/Social.js';
+import { Ambitions } from '../systems/Ambitions.js';
 import { Diplomacy } from '../systems/Diplomacy.js';
 import { Camp } from '../entities/Camp.js';
 import { rollJob } from '../entities/jobs.js';
@@ -65,6 +66,7 @@ export class Game {
     this.slavery = new Slavery(this);   // captures, chasses aux esclaves, destins
     this.diplomacy = new Diplomacy(this); // relations, guerres, conquêtes, duels, sécessions
     this.social = new Social(this);       // opinions, amour, mariages, liaisons, deuils
+    this.ambitions = new Ambitions(this); // rêves personnels (couronne, gloire, village…)
     this.camps = [];
     this.world = null;
     this.units = [];

@@ -304,6 +304,25 @@ Et pour le monde :
        enfant de roi déclenche parfois une guerre), ou sont pris (un souverain cruel les fait
        exécuter, sinon on les sépare et l'amour devient sans retour) ; un maître affranchit
        l'esclave qu'il aime ; deux peuples d'un même royaume finissent par se marier.
-   Prochaine idée retenue : ambitions personnelles, saisons et famines, religions qui
-   réagissent au dieu.
+6 quater. ✅ **Ambitions personnelles** (fait, `systems/Ambitions.js`) : chaque adulte peut
+   nourrir un rêve, tiré selon son tempérament, son rang et sa situation, qui pèse sur ses choix
+   et sur ceux des autres systèmes :
+   - **porter la couronne** (guerrier) : il défie le roi plus tôt, complote ; las d'attendre,
+     il soulève son village (sécession), poignarde le souverain ou le défie en duel ;
+   - **devenir une légende** (guerrier) : las d'attendre, il choisit le plus renommé des
+     ennemis proches comme ennemi juré ;
+   - **devenir chef du village** : favori au choix du chef ; sinon il évince le chef si le
+     village l'aime davantage ;
+   - **fonder son propre village** : il part en premier quand le village essaime ; sinon il
+     quitte tout avec son conjoint et ses enfants et fonde son propre royaume au loin ;
+   - **devenir maître de son métier** : après un long ouvrage, il devient « Maître bûcheron »,
+     « Maîtresse pêcheuse »… ;
+   - **fonder une grande famille** : il se marie plus vite, a plus d'enfants ; sans enfants,
+     il recueille un orphelin ;
+   - **recouvrer la liberté** (esclave) : il plie moins et s'évade plus ;
+   - **conquérir un voisin** (souverain) : il hait ce royaume, lui déclare la guerre ;
+     **faire prospérer le royaume** (souverain) : moins de guerres, des colonies.
+   Un rêve réalisé apporte renommée et chronique, puis un nouveau rêve ; un ancien qui n'y
+   arrive plus y renonce ; la chronique raconte ceux qui meurent sans l'avoir réalisé.
+   Prochaine idée retenue : saisons et famines, religions qui réagissent au dieu.
 7. **Mode gestion** (plus tard) : prendre le contrôle d'un royaume.

@@ -112,7 +112,11 @@ export class Diplomacy {
       r.opinion = Math.max(-100, Math.min(100, r.opinion));
       if (r.state === 'peace') {
         const att = Math.random() < 0.5 ? a : b, def = att === a ? b : a;
-        const aggr = 0.12 + (PEOPLE_AGGR[att.type.id] || 0) + (att.king ? AGGR[att.king.persona.temper] || 0 : 0);
+        // le rêve du souverain : conquérir ce voisin-là, ou faire prospérer son royaume en paix
+        const dream = att.king && att.king.ambition;
+        const aggr = 0.12 + (PEOPLE_AGGR[att.type.id] || 0) + (att.king ? AGGR[att.king.persona.temper] || 0 : 0)
+          + (dream && dream.kind === 'conquest' && dream.target === def ? 0.45 : 0) - (dream && dream.kind === 'prosper' ? 0.1 : 0);
+        for (const [x, y] of [[a, b], [b, a]]) if (x.king && x.king.ambition && x.king.ambition.kind === 'conquest' && x.king.ambition.target === y) r.opinion = Math.max(-100, r.opinion - 8);
         const strong = this.power(att) >= Math.max(1, this.power(def) * 0.8);
         if (Y >= r.truce && r.opinion < -25 && strong && Math.random() < aggr) this.declare(att, def, r);
         else if (r.opinion > 35 && Math.random() < 0.25 + (this.commonEnemy(a, b) ? 0.3 : 0)) { r.state = 'alliance'; r.since = Y; this.emit('alliance', { a, b }); }
@@ -317,7 +321,10 @@ export class Diplomacy {
       // duel pour le trône
       const king = k.king;
       if (king && king.alive && king.role === 'soldier' && !king.duel) {
-        const rival = k.captains.find((m) => ['brave', 'berserk', 'cruel'].includes(m.persona.temper) && (m.renown > king.renown + 25 || m.level >= king.level + 2));
+        // (l'ambitieux qui rêve de la couronne n'attend pas d'être bien plus renommé)
+        const A = g.ambitions, crave = (m) => A.wants(m, 'crown');
+        const rival = k.members().find((m) => m.role === 'soldier' && m !== king && crave(m) && m.alive && !m.duel && !m.raid && (m.renown > king.renown + 5 || m.level >= king.level + 1))
+          || k.captains.find((m) => ['brave', 'berserk', 'cruel'].includes(m.persona.temper) && (m.renown > king.renown + 25 || m.level >= king.level + 2));
         if (rival && Math.random() < 0.35) {
           rival.duel = king; king.duel = rival; rival.duelT = king.duelT = 45;
           rival.target = king; king.target = rival;
@@ -330,7 +337,7 @@ export class Diplomacy {
         const losing = this.relationsOf(k).some((r) => r.state === 'war' && r.attacker !== k && r.losses > 4);
         const p = 0.05 + (king.persona.temper === 'cruel' ? 0.06 : 0) + (losing ? 0.05 : 0);
         const plotters = k.members().filter((m) => m !== king && m.alive && !m.ko && m.ageGroup === 'adult' && !m.raid && ['cruel', 'coward'].includes(m.persona.temper)
-          && (k.captains.includes(m) || k.settlements.some((s) => s.chief === m)));
+          && (k.captains.includes(m) || k.settlements.some((s) => s.chief === m) || g.ambitions.wants(m, 'crown')));
         if (plotters.length && Math.random() < p) this.assassinate(pick(plotters), king, k);
       }
       // sécession d'un village lointain et peuplé

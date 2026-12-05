@@ -6,6 +6,7 @@ import { renownTier } from '../systems/Nemesis.js';
 // Chronique : les hauts faits du champ de bataille, sur des bandes de parchemin
 // qui apparaissent puis s'effacent (victimes, grâces, retours, vengeances, surnoms…).
 const MAX = 4;
+const VERB = { crown: 'porter la couronne', glory: 'devenir une légende', found: 'fonder son village', conquest: 'achever sa conquête', freedom: 'retrouver la liberté', chief: 'devenir chef', master: 'devenir maître de son métier', family: 'fonder une grande famille', prosper: 'voir son royaume prospérer' };
 
 export class Chronicle {
   constructor(game) {
@@ -87,6 +88,33 @@ export class Chronicle {
     const big = (u) => u && (u.ruler || (u.home && u.home.chief === u) || renownTier(u) >= 2 || u.parents.some((p) => p.ruler));
     const LINK = { spouse: ['son mari', 'sa femme'], child: ['son fils', 'sa fille'], parent: ['son père', 'sa mère'], sibling: ['son frère', 'sa sœur'], friend: ['son ami', 'son amie'] };
     const of = (link, v) => LINK[link][v.persona.sex === 'female' ? 1 : 0];
+    // ambitions : les rêves accomplis, les grands gestes, les vies inachevées
+    game.bus.on('ambition', (e) => {
+      const u = e.u, f = u.persona.sex === 'female';
+      const major = ['crown', 'found', 'conquest', 'freedom', 'glory'].includes(e.what) || big(u);
+      switch (e.kind) {
+        case 'done':
+          if (!major && e.what !== 'master') break;
+          this.add('star', [this.who(u), ` réalise le rêve de sa vie : ${e.label.charAt(0).toLowerCase() + e.label.slice(1)}${e.years >= 2 ? ` (après ${e.years} ans)` : ''}`]);
+          break;
+        case 'frustrated':
+          switch (e.what) {
+            case 'secede': this.add('crown', [this.who(u), ` rêvait de la couronne : ${f ? 'elle' : 'il'} soulève ${u.home ? u.home.name : 'son village'} contre `, this.realm(e.k)]); break;
+            case 'plot': this.add('skull', [this.who(u), ', las d\'attendre le trône, complote contre ', this.who(e.king)]); break;
+            case 'oust': this.add('home', [this.who(u), ' évince ', this.who(e.old), ` et devient chef${f ? 'fe' : ''} de ${e.c.name}`]); break;
+            case 'leave': this.add('home', [this.who(u), ` quitte ${e.c.name}${e.n ? ' avec les siens' : ''} pour fonder son propre village`]); break;
+            case 'adopt': this.add('baby', [this.who(u), ' recueille ', this.who(e.o, true), ', orphelin' + (e.o.persona.sex === 'female' ? 'e' : '')]); break;
+            case 'challenge': this.add('sword', [this.who(u), ' cherche la gloire : ', this.who(e.o), ' sera sa proie']); break;
+            case 'war': this.add('sword', [this.who(u), ' rêve de conquête et déclare la guerre à ', this.realm(e.t)]); break;
+          }
+          break;
+        case 'giveup': if (big(u)) this.add('skull', [this.who(u), ` renonce à son rêve : ${e.label.toLowerCase()}`]); break;
+        case 'unfulfilled':
+          if (!(major && (e.what === 'crown' || e.what === 'conquest' || e.what === 'found' || big(u)))) break;
+          this.add('skull', [this.who(u, true), ` meurt sans avoir pu ${VERB[e.what] || 'réaliser son rêve'}`]);
+          break;
+      }
+    });
     game.bus.on('family', (e) => {
       switch (e.kind) {
         case 'wedding':

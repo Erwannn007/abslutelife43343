@@ -335,6 +335,8 @@ button { -webkit-appearance: none; appearance: none; }
 /* famille et relations (noms cliquables) */
 .card-family { margin-top: 3px; line-height: 1.4; font-size: 8px; }
 .card-family:empty { display: none; }
+.card-dream { margin-top: 3px; font-size: 8px; color: #8a5a10; }
+.card-dream:empty { display: none; }
 .card-family b { color: #6b4a10; font-weight: normal; }
 .card-family .secret, .card-family .secret b { color: #a03a78; }
 .card-family .rival, .card-family .rival b { color: #8a1626; }

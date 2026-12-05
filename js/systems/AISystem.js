@@ -341,6 +341,7 @@ export class AISystem {
     if (arrived || r.t <= 0) {
       u.runTo = null;
       if (r.elope) { this.game.social.arrive(u, r.elope); return; } // amants en fuite
+      if (r.found || r.follow) { this.game.ambitions.arrive(u, r.follow || null); return; } // partis fonder un village
       if (r.camp && !r.camp.dead) { u.home = r.camp; r.camp.members.add(u); }
       else this.game.assignHome(u, u.isCivilian);
       return;

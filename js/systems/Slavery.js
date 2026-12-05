@@ -179,9 +179,10 @@ export class Slavery {
       if (!u.slave || !u.alive) continue;
       const s = u.slave, T = u.persona.temper;
       if (g.time - s.at < 45) continue; // capturé il y a peu : le temps de comprendre son sort
-      s.submission += (SUBMIT[T] ?? 0.15) * rand(0.6, 1.4) + (u.ageGroup === 'child' ? 0.25 : 0);
+      const longs = g.ambitions.wants(u, 'freedom'); // il ne rêve que de liberté : il plie moins, s'évade plus
+      s.submission += ((SUBMIT[T] ?? 0.15) * rand(0.6, 1.4) + (u.ageGroup === 'child' ? 0.25 : 0)) * (longs ? 0.5 : 1);
       if (s.submission >= 1) { this.submit(u); continue; }
-      if (u.ageGroup === 'adult' && Math.random() < (ESCAPE[T] ?? 0.1) + u.level * 0.015 + (u.renown > 40 ? 0.08 : 0)) {
+      if (u.ageGroup === 'adult' && Math.random() < (ESCAPE[T] ?? 0.1) + u.level * 0.015 + (u.renown > 40 ? 0.08 : 0) + (longs ? 0.12 : 0)) {
         this.free(u, 'escape');
         continue;
       }

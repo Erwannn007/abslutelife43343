@@ -197,6 +197,21 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   `sorrow faithful longing elope caught freed` ; `wedding` porte `sweet` et `mixed`.
 - Les opinions sont sauvegardées en liste plate (`$mu` dans `Save.js`).
 
+## 3 ter ter. Ambitions personnelles
+
+- **Système** `systems/Ambitions.js`, une fois par an (`newYear`) : registre `AMBITIONS`
+  (`label`, `weight(u)`, `done(u)`) — `crown glory chief found master family freedom conquest
+  prosper`. `u.ambition = { kind, since, tries, job?, from?, target?, goal?, won? }`,
+  `u.achieved` (rêves réalisés), `u.regrets`, `u.mastery` (titre « Maître … » dans `Unit.title`),
+  `u.deeds.work` (charges rapportées, `Work.deposit`), `u.adoptedBy`.
+- Frustration après `FRUSTRATION` ans (`pursue`) : sécession, assassinat, duel, chef évincé,
+  départ au loin (`setOff` → `runTo.found` / `runTo.follow`, arrivée `arrive` depuis
+  `AISystem.runHome`), adoption, défi, guerre.
+- Les autres systèmes lisent `game.ambitions.wants(u, kind)` : Diplomacy (duel, complot,
+  agressivité du roi), Kingdoms (chef, colons), Slavery (évasion), Social (cour), Population
+  (naissances). Un nouveau rêve : une entrée dans `AMBITIONS` + son geste dans `pursue`.
+- Événements `ambition` : `done frustrated giveup unfulfilled` (chronique).
+
 ## 3 quater. Sauvegardes (façon WorldBox)
 
 - **Encodeur** `systems/Save.js` : `serialize(game)` → paquet binaire (JSON + tableaux bruts de

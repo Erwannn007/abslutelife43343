@@ -422,7 +422,8 @@ export class Kingdoms {
       if (c.kingdom.capital === c && c.kingdom.king?.alive) c.chief = c.kingdom.king;
       else if (!c.chief || !c.chief.alive || c.chief.home !== c) {
         const all = [...c.members].filter((m) => m.alive && !m.slave && m.ageGroup !== 'child');
-        c.chief = all.sort((a, b) => this.score(b) - this.score(a))[0] || null;
+        const dream = (m) => (g.ambitions.wants(m, 'chief') ? 30 : 0);
+        c.chief = all.sort((a, b) => this.score(b) + dream(b) - this.score(a) - dream(a))[0] || null;
       }
       this.colonize(c);
     }
@@ -438,7 +439,9 @@ export class Kingdoms {
     if (!men.length || !women.length) return;
     const spot = this.colonySpot(c);
     if (!spot) return;
-    const founder = pick(men), wife = pick(women);
+    // un rêveur qui veut son propre village part le premier, avec son conjoint
+    const A = g.ambitions, dreamer = adults.find((m) => A.wants(m, 'found') && m.spouse && adults.includes(m.spouse));
+    const founder = dreamer || pick(men), wife = dreamer ? dreamer.spouse : founder.spouse && women.includes(founder.spouse) ? founder.spouse : pick(women);
     const nc = new Camp(c.type, spot.tx, spot.ty, founder);
     nc.settle(g.world);
     nc.kingdom = k;
@@ -458,6 +461,7 @@ export class Kingdoms {
     // un bâtisseur part avec eux si le village en a deux
     const builders = [...c.members].filter((m) => m.alive && m.job === 'builder');
     if (builders.length > 1) { const b = builders[1]; g.work.release(b); c.members.delete(b); nc.members.add(b); b.home = nc; }
+    if (dreamer) nc.chief = dreamer;
     this.claim(nc);
     g.bus.emit('realm', { kind: 'colony', k, c: nc, from: c, u: founder });
   }

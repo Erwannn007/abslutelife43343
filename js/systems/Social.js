@@ -179,7 +179,8 @@ export class Social {
     if (this.unrequited(u)) return;
     let best = null, bv = LOVE;
     for (const [o, v] of u.bonds) if (v > bv && this.canMarry(u, o) && this.opinion(o, u) >= LOVE * 0.6) { best = o; bv = v; }
-    if (best) { if (Math.random() < 0.06 + (bv - LOVE) * 0.004) this.marry(u, best); return; }
+    const eager = this.game.ambitions.wants(u, 'family') ? 1.8 : 1; // il rêve d'une grande famille
+    if (best) { if (Math.random() < (0.06 + (bv - LOVE) * 0.004) * eager) this.marry(u, best); return; }
     // personne en vue : on cherche quelqu'un de libre autour de soi (le flirt), de préférence
     // celui qu'on aime déjà un peu et dont le caractère s'accorde au sien
     const near = this.game.grid.query(u.x, u.y, 8, this.buf);
@@ -191,7 +192,7 @@ export class Social {
       if (sc > ps) { ps = sc; pick2 = o; }
     }
     if (!pick2) return;
-    const d = 2 + compat(u, pick2) * 0.5;
+    const d = (2 + compat(u, pick2) * 0.5) * eager;
     this.shift(u, pick2, d * rand(0.8, 1.6), true);
     this.shift(pick2, u, d * rand(0.5, 1.2), true);
   }

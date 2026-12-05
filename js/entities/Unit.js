@@ -141,7 +141,9 @@ export class Unit {
     if (this.role === 'soldier') return this.type.levels[this.level - 1].title;
     if (this.role === 'slave') return 'Esclave';
     if (this.ageGroup !== 'adult') return AGE_LABEL[this.ageGroup][f];
-    return JOBS[this.job] ? JOBS[this.job].label[f] : 'Villageois';
+    if (!JOBS[this.job]) return 'Villageois';
+    // maître de son métier (ambition réalisée)
+    return this.mastery === this.job ? `${f ? 'Maîtresse' : 'Maître'} ${JOBS[this.job].label[f].toLowerCase()}` : JOBS[this.job].label[f];
   }
   get moves() { return this.role === 'soldier' ? this.type.levels[this.level - 1].moves : ['brawl']; }
   get nextXp() { return this.level < MAX_LEVEL ? LEVEL_XP[this.level] : null; }

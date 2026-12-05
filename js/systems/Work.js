@@ -158,6 +158,7 @@ export class WorkSystem {
     // au bord du feu, ça suffit : on pose sa charge
     if (Math.hypot(u.x - c.x, u.y - c.y) > 1.5 && !this.goTo(u, p.x, p.y, 0.7)) return;
     c.deposit(this.game.world, u.load, u.loadN || 1);
+    u.deeds.work = (u.deeds.work || 0) + 1; // l'ouvrage d'une vie (ambition : maître de son métier)
     this.game.effects.bits(u.sx, u.sy - 6, BITS[u.load] || BITS.food, 5);
     u.setLoad(null);
     u.loadN = 0;

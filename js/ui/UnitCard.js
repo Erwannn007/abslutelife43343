@@ -5,11 +5,15 @@ import { MOVES } from '../systems/moves.js';
 import { RENOWN_TIERS, renownTier } from '../systems/Nemesis.js';
 import { SCAR_LABELS } from '../render/models/common.js';
 import { siblingsOf, FRIEND, RIVAL } from '../systems/Social.js';
+import { AMBITIONS } from '../systems/Ambitions.js';
 
 // Traits négatifs (pastille rouge), les autres sont positifs (verte).
 const BAD = new Set(['frail', 'clumsy', 'slow']);
 const UNIT_TYPES_PLURAL = (u) => u.type.plural.toLowerCase();
 const k0 = (u) => { const k = u.home && u.home.kingdom; return k ? `${k.id}${k.captains.includes(u) ? 'c' : ''}` : '-'; };
+
+// Rêves accomplis (fiche).
+const ACHIEVED = { crown: 'la couronne', glory: 'la légende', chief: 'chef du village', found: 'son propre village', master: 'maître de son métier', family: 'une grande famille', freedom: 'la liberté', conquest: 'la conquête', prosper: 'un royaume prospère' };
 
 // Souvenirs, racontés en une ligne.
 const MEMORY = {
@@ -42,6 +46,10 @@ const MEMORY = {
   eloped: (n) => `S'est enfui avec ${n}`,
   separated: (n) => `A été séparé de force de ${n}`,
   freed_for_love: (n) => `Affranchi par amour par ${n}`,
+  dream_done: () => 'A réalisé le rêve de sa vie',
+  dream_lost: () => 'A renoncé à son rêve',
+  ousted_by: (n) => `Chassé de sa place de chef par ${n}`,
+  adopted: (n) => `A recueilli ${n}, orphelin`,
 };
 
 // Fiche de l'individu sélectionné, sur parchemin : portrait, nom et surnom, grade,
@@ -66,6 +74,7 @@ export class UnitCard {
     this.info = el('div', { class: 'card-info' });
     this.bonds = el('div', { class: 'card-bonds' });
     this.family = el('div', { class: 'card-family' });
+    this.dream = el('div', { class: 'card-dream' });
     this.memory = el('div', { class: 'card-memory' });
     this.moves = el('div', { class: 'card-moves' });
     this.root = el('div', { class: 'parch unit-card hidden' }, [
@@ -80,6 +89,7 @@ export class UnitCard {
       el('div', { class: 'card-bar' }, [el('label', { text: 'Ren.' }), el('div', { class: 'bar' }, [this.rn]), this.rnText]),
       el('div', { class: 'card-info' }, [this.info, this.state]),
       this.bonds,
+      this.dream,
       this.family,
       this.memory,
       this.moves,
@@ -125,6 +135,10 @@ export class UnitCard {
     if (u.sparedBy && !u.nemesis) bonds.push(`Doit la vie à ${u.sparedBy.displayName}`);
     this.bonds.textContent = bonds.join(' · ');
     this.renderFamily(u);
+    // le rêve d'une vie
+    const a = u.ambition, Y = this.game.clock.year;
+    this.dream.textContent = a ? `Rêve : ${AMBITIONS[a.kind].label(u)}${Y - a.since >= 1 ? ` (depuis ${Y - a.since} an${Y - a.since > 1 ? 's' : ''})` : ''}`
+      : u.achieved && u.achieved.length ? `Rêve accompli : ${u.achieved.length > 1 ? `${u.achieved.length} rêves` : ACHIEVED[u.achieved[0]] || 'oui'}` : '';
     this.memory.replaceChildren(...u.memory.slice(0, 3).map((m) => el('div', { text: `· ${MEMORY[m.kind] ? MEMORY[m.kind](m.name) : m.kind}` })));
     if (u.isCivilian) {
       // villageois : famille et campement plutôt que des coups
@@ -182,7 +196,7 @@ export class UnitCard {
     const u = this.unit;
     if (!u) return;
     const c = u.home;
-    const sig = `${!!u.duel}|${k0(u)}|${u.slave ? Math.round(u.slave.submission * 20) : '-'}|${!!u.raid}|${u.role}|${u.job}|${!!u.ruler}|${c && c.chief === u}|${c && c.name}|${u.children.length}|${c ? Object.values(c.stock).join(',') + c.population : ''}|${u.level}|${u.age}|${u.epithet}|${u.scars.length}|${u.memory.length}|${u.memory[0] && u.memory[0].t}|${u.nemesis && u.nemesis.id}|${this.familySig(u)}`;
+    const sig = `${!!u.duel}|${k0(u)}|${u.slave ? Math.round(u.slave.submission * 20) : '-'}|${!!u.raid}|${u.role}|${u.job}|${!!u.ruler}|${c && c.chief === u}|${c && c.name}|${u.children.length}|${c ? Object.values(c.stock).join(',') + c.population : ''}|${u.level}|${u.age}|${u.epithet}|${u.scars.length}|${u.memory.length}|${u.memory[0] && u.memory[0].t}|${u.nemesis && u.nemesis.id}|${this.familySig(u)}|${u.ambition ? u.ambition.kind + u.ambition.since : '-'}|${u.achieved ? u.achieved.length : 0}`;
     if (sig !== this.sig) { this.sig = sig; this.renderStatic(u); }
     if (u.remove || (!u.alive && !u.ko)) {
       this.state.textContent = u.remove ? ' · Disparu' : ' · Tombé au combat';
