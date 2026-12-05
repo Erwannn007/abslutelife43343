@@ -2,6 +2,7 @@ import { OBJECTS, OBJ, HARVEST } from '../world/objects.js';
 import { TILES } from '../world/tiles.js';
 import { JOBS } from '../entities/jobs.js';
 import { rand, pick } from '../core/rng.js';
+import { SEASONS, WINTER } from './Time.js';
 
 // Le travail des villageois et le cycle de la nature.
 //  bûcheron → arbres (bois) ; mineur → rochers et filons (pierre, fer, or) ;
@@ -29,13 +30,16 @@ export class WorkSystem {
   clear() { this.growing.clear(); this.unreachable.clear(); }
 
   // ---------------------------------------------------------------- nature
+  // durée de pousse selon la saison (plus vite au printemps, plus lent à l'automne)
   grow(i, kind) {
-    const [a, b] = GROW[kind];
-    this.growing.set(i, this.game.time + rand(a, b));
+    const [a, b] = GROW[kind], k = SEASONS[this.game.clock.season].grow || 1;
+    this.growing.set(i, this.game.time + rand(a, b) * k);
   }
 
-  updateNature() {
+  updateNature(dt) {
     const g = this.game, w = g.world;
+    // l'hiver, la nature dort : rien ne pousse, les échéances reculent d'autant
+    if (g.clock.season === WINTER) { for (const [i, at] of this.growing) this.growing.set(i, at + dt); return; }
     for (const [i, at] of this.growing) {
       if (g.time < at) continue;
       this.growing.delete(i);
@@ -181,6 +185,9 @@ export class WorkSystem {
       }
       return { kind: 'build', x: c.x + rand(-1.6, 1.6), y: c.y + rand(-1.6, 1.6), anim: 'hammer' };
     }
+    // chasseur et berger : leurs tâches suivent des bêtes qui bougent (systems/Fauna.js)
+    if (job === 'hunter') return this.game.fauna.hunterTask(u);
+    if (job === 'herder') return this.game.fauna.herderTask(u);
     if (job === 'fisher') {
       const spot = this.shoreNear(c);
       return spot ? { kind: 'fish', x: spot.x, y: spot.y, face: spot.face, anim: 'fish' } : null;
@@ -188,6 +195,7 @@ export class WorkSystem {
     if (job === 'farmer') {
       const ripe = this.nearestObj(c.tx, c.ty, ['wheat3'], 4);
       if (ripe) return this.harvestTask(u, ripe, 'hoe');
+      if (this.game.clock.season === WINTER) return null; // on ne sème pas dans la neige
       const fields = this.countObj(c.tx, c.ty, ['wheat1', 'wheat2', 'wheat3'], 4);
       if (fields < 6 + Math.floor(c.population / 2)) {
         const spot = this.freeField(c);
@@ -223,6 +231,7 @@ export class WorkSystem {
   doTask(u, dt) {
     const T = u.task, g = this.game, w = g.world;
     if (u.state !== 'work') {
+      if (T.fauna && !g.fauna.track(u, T)) { this.release(u); return; }
       // au chantier, coincé contre un poteau mais à portée de marteau : ça suffit
       const atSite = T.site && (T.walk || 0) > 5 && Math.hypot(u.x - T.tx - 0.5, u.y - T.ty - 0.5) < 1.9;
       if (!atSite && !this.goTo(u, T.x, T.y, T.near || 0.25)) {
@@ -242,8 +251,10 @@ export class WorkSystem {
     u.vx = u.vy = 0;
     if (T.tx != null) u.face(T.tx + 0.5 - u.x, T.ty + 0.5 - u.y);
     else if (T.face) u.face(T.face[0], T.face[1]);
+    else if (T.animal) u.face(T.animal.x - u.x, T.animal.y - u.y);
     T.work += dt;
-    if (T.work < WORK_TIME[T.anim]) return;
+    // les chevaux du village tirent la charrue : le paysan va plus vite
+    if (T.work < (T.time ?? WORK_TIME[T.anim] * (T.anim === 'hoe' && u.home && u.home._horses ? 0.6 : 1))) return;
 
     // un cycle de travail terminé
     const sx = u.sx, sy = u.sy;
@@ -263,6 +274,10 @@ export class WorkSystem {
       this.release(u);
     } else if (T.kind === 'fish') {
       if (Math.random() < 0.65) { u.loadN = 3; this.release(u); u.setLoad('food'); g.effects.bits(sx, sy - 10, ['#8cc6ee', '#ffffff', '#b8c4d0'], 6); }
+      else this.release(u);
+    } else if (T.fauna) {
+      // épieu lancé, bête ramenée au village : la tâche continue ; sinon elle est finie
+      if (g.fauna.finish(u, T)) { u.state = 'idle'; u.setAnim('idle'); T.work = 0; T.walk = 0; }
       else this.release(u);
     } else if (T.kind === 'build') {
       u.home.built++;
@@ -353,6 +368,6 @@ export class WorkSystem {
 
   update(dt) {
     this.tick = (this.tick || 0) + dt;
-    if (this.tick > 1) { this.tick = 0; this.updateNature(); }
+    if (this.tick > 1) { this.updateNature(this.tick); this.tick = 0; }
   }
 }

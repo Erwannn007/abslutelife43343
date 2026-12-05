@@ -28,6 +28,7 @@ export class Terrain {
     this.land = new Map();
     this.water = new Map();
     this.art = new Map();
+    this.season = 1;
     this.ncx = Math.ceil(world.w / N);
     this.ncy = Math.ceil(world.h / N);
     // quels morceaux contiennent de l'eau
@@ -37,11 +38,19 @@ export class Terrain {
     }
   }
 
+  // cases de la saison en cours (celles des autres saisons sont oubliées au changement)
   tileArt(id, v, sideH) {
     const key = `${id}|${v}|${sideH}`;
     let c = this.art.get(key);
-    if (!c) { c = toCanvas(tileBuffer(TILES[id], v, sideH)); this.art.set(key, c); }
+    if (!c) { c = toCanvas(tileBuffer(TILES[id], v, sideH, this.season)); this.art.set(key, c); }
     return c;
+  }
+
+  setSeason(season) {
+    if (season === this.season) return;
+    this.season = season;
+    // les petites images de cases de l'ancienne saison : la mémoire est rendue (l'eau se garde)
+    for (const [k, c] of this.art) if (k.charCodeAt(0) !== 119) { c.width = 0; c.height = 0; this.art.delete(k); }
   }
 
   waterArt(id, v, f) {
@@ -74,8 +83,9 @@ export class Terrain {
     return c;
   }
 
-  draw(b, left, top, bw, bh, t) {
+  draw(b, left, top, bw, bh, t, season = 1) {
     this.builds = 0;
+    this.setSeason(season);
     const frame = Math.floor(t * 3) % WATER_FRAMES;
     const maxD = this.ncx + this.ncy - 2;
     const vis = [];
@@ -96,8 +106,13 @@ export class Terrain {
       if (!c) c = this.cached(this.water, base + frame, () => this.build(cx, cy, frame), true);
       b.drawImage(c, o.x, o.y);
     }
+    // la terre de la saison : un morceau pas encore refait garde son image d'une autre saison
+    // le temps d'être recuit (le changement de saison se propage ainsi en quelques images)
     for (const [cx, cy, o] of vis) {
-      const c = this.cached(this.land, cy * 4096 + cx, () => this.build(cx, cy, -1), true);
+      const base = (cy * 4096 + cx) * 4;
+      let c = this.cached(this.land, base + this.season, () => this.build(cx, cy, -1));
+      for (let s = 1; !c && s < 4; s++) c = this.land.get(base + ((this.season + s) & 3));
+      if (!c) c = this.cached(this.land, base + this.season, () => this.build(cx, cy, -1), true);
       b.drawImage(c, o.x, o.y);
     }
   }

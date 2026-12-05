@@ -2,7 +2,7 @@
 // usage : node tools/sheet.mjs <modèle> <sortie.png> [anims séparées par des virgules]
 //  CIVS=west|east : villageois (métiers, femme, enfant, ancien) ; SLAVES=1 : en esclaves
 //  - sans anims : les 8 niveaux, de face et de profil
-//  - avec anims : chaque anim image par image, au niveau 8, de profil
+//  - avec anims : chaque anim image par image, au niveau AL (8), direction D (1)
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { renderModel } from '../js/render/raster.js';
@@ -36,7 +36,7 @@ if (process.env.CIVS) {
 } else {
   animList.split(',').forEach((anim, row) => {
     const meta = M.anims[anim];
-    for (let f = 0; f < meta.frames; f++) cells.push({ row, L: M.looks[(+process.env.AL || 8) - 1], anim, t: meta.once ? f / (meta.frames - 1) : f / meta.frames, d: 1 });
+    for (let f = 0; f < meta.frames; f++) cells.push({ row, L: M.looks[(+process.env.AL || 8) - 1], anim, t: meta.once ? f / (meta.frames - 1) : f / meta.frames, d: +(process.env.D ?? 1) });
   });
 }
 const cols = Math.max(...Object.values(cells.reduce((a, c) => ((a[c.row] = (a[c.row] || 0) + 1), a), {})));

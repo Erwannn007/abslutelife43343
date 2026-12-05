@@ -118,7 +118,21 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   (grappes de sphères, 4 images de balancement au vent), buissons, baies, rochers moussus,
   filons de fer et d'or, cailloux. Les objets `solid` bloquent le passage.
 - Les personnages suivent le relief (`gz`), contournent l'eau et les obstacles (`World.steer`).
-- **Temps** (`systems/Time.js`) : jour / nuit (teinte du ciel, lucioles), jours, années, âge.
+- **Temps** (`systems/Time.js`) : jour / nuit (teinte du ciel, lucioles), jours, années, âge ;
+  **4 saisons** de 15 s (`SEASONS` avec `grow`, `time.season`, `isWinter`, événement `newSeason`).
+  Visuels de saison : sol (`tileBuffer(…, season)`, morceaux de terrain par saison), herbe
+  (`SEASON_COLS`), arbres / buissons / rochers (`objectArt` + `SeasonArt` qui cuit la saison
+  suivante petit à petit), teinte du ciel et météo (neige, feuilles, pétales) dans `Renderer`.
+- **Faune** (`entities/Animal.js` registre `SPECIES`, `systems/Fauna.js`) : les animaux ne sont
+  pas des `Unit` (liste `game.animals`, grille à part) mais se dessinent comme elles. Modèles
+  quadrupèdes et poule dans `render/models/beasts.js` (`quadPose` / `quad`, `animalLook`,
+  drapeaux `sexed` / `seeded` / `harness` qui réduisent les sprites à cuire). Sauvages en
+  troupeaux (meneur), fuite, prédation (loups, chiens), petits au printemps (`spring`),
+  vieillesse (`year`). Métiers `hunter` (épieu, projectile `spear` avec `onLand`) et `herder`
+  (dresser, soigner, abattre, garder) via `fauna.hunterTask` / `herderTask` / `track` /
+  `finish` appelés par `Work`. Produits : laine (`wool`), lait et œufs (`food`) ; chevaux
+  (`c._horses`) : labours et campagnes plus rapides. Sauvegarde `fauna.encode` / `decode`.
+  Outil `animalTool` ; chronique `fauna`. Bêtes au plus : `MAX_ANIMALS`.
 - Touffes d'herbe au vent (`render/Grass.js`, `Wind.js`), scène triée par diagonales.
 - Aperçu d'un monde sans navigateur : `node tools/worldview.mjs <taille> out.png [graine] [zoom]`.
 
@@ -269,7 +283,8 @@ Toute nouvelle interface réutilise ces matières (`.wood`, `.parch`, `.slot`, `
 3. Ajouter ses coups dans `js/systems/moves.js` (impacts, recharges, projectiles, effets).
 4. **Vérifier en image** avant de pousser :
    - `node tools/sheet.mjs <modèle> out.png` (8 niveaux × 4 directions ; `LV=1,4,8` pour filtrer)
-   - `node tools/sheet.mjs <modèle> out.png walk,attack,special` (animations image par image,
+   - `node tools/sheet.mjs <modèle> out.png walk,attack,special` (animations image par image ;
+     `D=` direction,
      niveau `AL=8`, échelle `S=4`)
    - puis ouvrir le PNG et comparer aux planches de BRAINLESS.
    (lancer depuis une copie avec un `package.json` `{"type":"module"}`)

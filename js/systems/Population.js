@@ -56,21 +56,26 @@ export class Population {
     if (civ.length < 2) return;
     const count = (...js) => civ.filter((m) => js.includes(m.job)).length;
     const pop = c.population, S = c.stock;
-    const food = count('farmer', 'gatherer', 'fisher');
+    const food = count('farmer', 'gatherer', 'fisher', 'hunter', 'herder');
     let want = null;
-    if (S.food < 4 + pop && food < Math.max(1, Math.ceil(civ.length / 3))) want = count('farmer') ? 'gatherer' : 'farmer';
+    // l'hiver, les champs dorment : on chasse ; sinon on sème et on cueille
+    if (S.food < 4 + pop && food < Math.max(1, Math.ceil(civ.length / 3))) want = g.clock.isWinter ? (count('hunter') ? 'fisher' : 'hunter') : count('farmer') ? 'gatherer' : 'farmer';
     else if (S.wood < 12 && !count('lumberjack')) want = 'lumberjack';
     else if (S.stone < 6 && !count('miner')) want = 'miner';
+    // un village qui grandit veut son chasseur et son berger (bêtes à dresser alentour)
+    let spare = false; // pas urgent : on ne prend que dans un métier où l'on est plusieurs
+    if (!want && pop >= 6 && !count('hunter') && Math.random() < 0.3) { want = 'hunter'; spare = true; }
+    else if (!want && pop >= 8 && !count('herder') && Math.random() < 0.3) { want = 'herder'; spare = true; }
     if (!want) return;
     // on prend quelqu'un d'un métier où l'on est nombreux (jamais le dernier bâtisseur)
     const by = {};
     for (const m of civ) by[m.job] = (by[m.job] || 0) + 1;
-    const FOOD = ['farmer', 'gatherer', 'fisher'], forFood = FOOD.includes(want);
+    const FOOD = ['farmer', 'gatherer', 'fisher', 'hunter', 'herder'], forFood = FOOD.includes(want);
     const ok = (m) => {
       if (m.job === want) return false;
       if (m.job === 'builder') return by.builder > 1;                  // jamais le dernier bâtisseur
       if (FOOD.includes(m.job)) return !forFood && food >= 2 && S.food > pop; // on mange assez
-      return forFood || by[m.job] >= 2;                                // on ne vide pas un métier pour du bois
+      return (forFood && !spare) || by[m.job] >= 2;                    // on ne vide pas un métier pour du bois
     };
     const u = civ.filter(ok).sort((a, b) => (by[b.job] || 0) - (by[a.job] || 0))[0];
     if (!u) return;
@@ -98,7 +103,9 @@ export class Population {
     const A = this.game.ambitions, many = (w) => (A.wants(w, 'family') || (w.spouse && A.wants(w.spouse, 'family')) ? 1.4 : 1);
     const ws = women.map((w) => { const k = wed(w) ? many(w) : w.faithfulTo || w.longing || w.forbidden ? 0 : single || w.lover ? 0.2 : 0; weight += k; return k; });
     if (!weight) return;
-    const p = Math.min(0.5, BIRTH_RATE * (FERTILITY[c.type.id] || 1) * weight) * (hungry ? 0.3 : 1);
+    // l'hiver, sans laine pour vêtir les petits, on attend le printemps (moins de naissances)
+    const cold = this.game.clock.isWinter && !(c.stock.wool > 0);
+    const p = Math.min(0.5, BIRTH_RATE * (FERTILITY[c.type.id] || 1) * weight) * (hungry ? 0.3 : 1) * (cold ? 0.5 : 1);
     if (Math.random() >= p) return;
     let r = Math.random() * weight, i = 0;
     while (i < women.length - 1 && (r -= ws[i]) > 0) i++;
@@ -119,6 +126,7 @@ export class Population {
   birth(c, mother, father, trueFather = null) {
     const g = this.game;
     c.stock.food = Math.max(0, c.stock.food - BIRTH_FOOD);
+    if (g.clock.isWinter && c.stock.wool > 0) c.stock.wool--; // langes de laine
     mother.lastBirth = g.time;
     // un peu plus souvent du sexe qui manque au village
     let men = 0, women = 0;

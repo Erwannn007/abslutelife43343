@@ -153,7 +153,8 @@ export class Unit {
 
   // Multiplicateurs du moment (fureur, rage).
   get damageMul() { return (this.buff ? this.buff.damage : 1) * (this.raging ? 1.35 : 1) * this.morale; }
-  get speedMul() { return (this.buff ? this.buff.speed : 1) * (this.raging ? 1.15 : 1); }
+  // en campagne, les chevaux de la colonie portent les guerriers (systems/Fauna.js recense _horses)
+  get speedMul() { return (this.buff ? this.buff.speed : 1) * (this.raging ? 1.15 : 1) * (this.raid && this.home && this.home._horses ? 1.2 : 1); }
 
   setLevel(level) {
     const ratio = this.maxHp ? this.hp / this.maxHp : 1;

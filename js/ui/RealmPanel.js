@@ -62,7 +62,7 @@ export class RealmPanel {
     if (this.open !== k) return box;
     const towns = k.settlements.map((c) => el('div', { class: 'realm-town', onclick: (e) => { e.stopPropagation(); this.goTo(c); } }, [
       el('b', { text: `${c === k.capital ? '♛ ' : ''}${c.name}` }),
-      el('span', { text: ` ${c.population}/${c.cap}${c.chief && c.chief.alive && c.chief !== k.king ? ` · chef ${c.chief.name}` : ''} · ${c.count('house')} maisons${c.site ? ' · chantier' : ''} · bois ${c.stock.wood} · pierre ${c.stock.stone} · vivres ${c.stock.food}` }),
+      el('span', { text: ` ${c.population}/${c.cap}${c.chief && c.chief.alive && c.chief !== k.king ? ` · chef ${c.chief.name}` : ''} · ${c.count('house')} maisons${c.site ? ' · chantier' : ''} · bois ${c.stock.wood} · pierre ${c.stock.stone} · vivres ${c.stock.food}${c.stock.wool ? ` · laine ${c.stock.wool}` : ''}${c._herd ? ` · ${this.game.fauna.herdLabel(c)}` : ''}` }),
     ]));
     // tableau de hiérarchie : souverain, capitaines (avec leurs rivalités), chefs de village
     const face = (u, title, big = false) => {

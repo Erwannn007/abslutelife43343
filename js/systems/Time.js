@@ -1,7 +1,18 @@
-// Le temps qui passe : jours (cycle jour / nuit) et années (âge des habitants).
+// Le temps qui passe : jours (cycle jour / nuit), saisons et années (âge des habitants).
 // Le temps suit la vitesse du jeu (x1, x2, x3) et s'arrête en pause.
 export const DAY = 120;          // secondes de jeu pour un jour complet (jour / nuit)
 export const YEAR = 60;          // secondes de jeu pour une année (âge, naissances)
+const START = DAY * 0.3;         // la partie commence le matin, au premier jour du printemps
+
+// Quatre saisons par an (15 s chacune). Pas de famine : l'hiver ralentit la nature
+// (rien ne pousse, les champs dorment), le printemps la relance et fait naître les petits.
+export const SEASONS = [
+  { key: 'spring', name: 'Printemps', grow: 0.6 },   // pousse plus vite
+  { key: 'summer', name: 'Été', grow: 1 },
+  { key: 'autumn', name: 'Automne', grow: 1.3 },
+  { key: 'winter', name: 'Hiver', grow: 0 },        // rien ne pousse
+];
+export const WINTER = 3, SPRING = 0, AUTUMN = 2;
 
 // Teinte du ciel au fil de la journée (0 = minuit, 0.5 = midi), multipliée sur la scène.
 const SKY = [
@@ -33,24 +44,30 @@ export class Time {
   }
 
   reset() {
-    this.t = DAY * 0.3; // on commence le matin
+    this.t = START; // on commence le matin, au printemps
     this.day = 1;
     this.year = 1;
   }
 
   get dayFrac() { return (this.t % DAY) / DAY; }
+  // avancée dans l'année (0 = premier jour du printemps) et saison en cours
+  get yearFrac() { const y = (this.t - START) % YEAR; return (y < 0 ? y + YEAR : y) / YEAR; }
+  get season() { return Math.min(3, (this.yearFrac * 4) | 0); }
+  get seasonFrac() { return this.yearFrac * 4 - this.season; }
+  get isWinter() { return this.season === WINTER; }
   get isNight() { const f = this.dayFrac; return f < 0.25 || f > 0.8; }
 
   update(dt) {
-    const d0 = Math.floor(this.t / DAY), y0 = Math.floor(this.t / YEAR);
+    const d0 = Math.floor(this.t / DAY), y0 = Math.floor((this.t - START) / YEAR), s0 = this.season;
     this.t += dt;
     if (Math.floor(this.t / DAY) > d0) { this.day++; this.game.bus.emit('newDay', this.day); }
-    if (Math.floor(this.t / YEAR) > y0) {
+    if (this.season !== s0) this.game.bus.emit('newSeason', this.season);
+    if (Math.floor((this.t - START) / YEAR) > y0) {
       this.year++;
       for (const u of this.game.units) if (u.alive || u.ko) u.age++;
       this.game.bus.emit('newYear', this.year);
     }
   }
 
-  label() { return `An ${this.year}`; }
+  label() { return `An ${this.year} · ${SEASONS[this.season].name}`; }
 }

@@ -10,6 +10,7 @@
 //  - Les défunts dont un vivant se souvient (parents, ennemi juré, ancien maître) restent en
 //    « fantôme » réduit : nom, clan, peuple. Les ancêtres plus lointains ne sont pas gardés,
 //    sinon les sauvegardes grossiraient à chaque génération.
+//  - Les animaux sont écrits à part (systems/Fauna.js : espèce, position, âge, robe, colonie).
 //  - Les nombres à virgule sont arrondis au millième et les valeurs vides omises, puis le
 //    tout est compressé (gzip) : un grand monde bien peuplé tient en quelques dizaines de Ko.
 import { Unit, reserveUnitIds } from '../entities/Unit.js';
@@ -187,6 +188,7 @@ function encodeDoc(game, E) {
     rels: [...game.diplomacy.rels.values()].map((r) => E.val(r)),
     returning: game.nemesis.returning.map((r) => E.val(r)),
     growing: E.val(new Map(game.work.growing)),
+    fauna: game.fauna.encode(E), // troupeaux, meutes, bêtes des villages
     timers: { pop: round(game.population.t), popN: game.population.n || 0, king: round(game.kingdoms.t), dip: round(game.diplomacy.t), sl: round(game.slavery.t) },
     speed: game.speed,
   };
@@ -340,6 +342,7 @@ export function deserialize(game, bytes) {
   for (const r of rels) if (r && r.a && r.b) game.diplomacy.rels.set(r.a.id < r.b.id ? r.a.id * 65536 + r.b.id : r.b.id * 65536 + r.a.id, r);
   game.nemesis.returning = returning.filter((r) => r && r.u);
   game.work.growing = growing instanceof Map ? growing : new Map();
+  game.fauna.decode(doc.fauna, D);
   const T = doc.timers || {};
   game.population.t = T.pop || 0; game.population.n = T.popN || 0;
   game.kingdoms.t = T.king || 0; game.diplomacy.t = T.dip || 0; game.slavery.t = T.sl || 0;

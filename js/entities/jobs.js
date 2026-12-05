@@ -6,6 +6,8 @@ export const JOBS = {
   miner: { label: ['Mineur', 'Mineuse'], anim: 'mine', weight: 15 },
   fisher: { label: ['Pêcheur', 'Pêcheuse'], anim: 'fish', weight: 12 },
   builder: { label: ['Bâtisseur', 'Bâtisseuse'], anim: 'hammer', weight: 15 },
+  hunter: { label: ['Chasseur', 'Chasseuse'], anim: 'attack', weight: 10 },   // épieu : cerfs et sangliers
+  herder: { label: ['Berger', 'Bergère'], anim: 'gather', weight: 12 },       // dresse, soigne et garde les bêtes
 };
 
 export const AGE_LABEL = { child: ['Enfant', 'Enfant'], elder: ['Ancien', 'Ancienne'] };

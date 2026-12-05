@@ -44,7 +44,7 @@ export class Projectiles {
       if (p.kind === 'bomb' && Math.random() < 0.5) g.effects.ember(sx, sy - p.z + 12, '#ffd34a');
       let done = false;
       if (p.spec.arc) {
-        if (p.vz < 0 && p.z <= g.world.groundZ(p.x, p.y)) { this.explode(p); done = true; }
+        if (p.vz < 0 && p.z <= g.world.groundZ(p.x, p.y)) { if (p.spec.onLand) p.spec.onLand(p); else this.explode(p); done = true; }
       } else {
         // tir droit : touche le premier ennemi frôlé
         for (const o of g.grid.query(p.x, p.y, 0.6)) {
@@ -83,6 +83,18 @@ export class Projectiles {
         b.fillStyle = '#3a3448'; b.fillRect(x - 1, y - 1, 3, 3);
         b.fillStyle = '#8a8498'; b.fillRect(x - 1, y - 1, 1, 1);
         b.fillStyle = Math.floor(t * 20) % 2 ? '#ffe07a' : '#ff6a3a'; b.fillRect(x + 1, y - 3, 1, 1);
+      } else if (p.kind === 'spear') {
+        // épieu du chasseur : hampe dans le sens du vol, pointe de fer
+        let dx = (p.vx - p.vy) * 16, dy = (p.vx + p.vy) * 8 - p.vz;
+        const l = Math.hypot(dx, dy) || 1;
+        dx /= l; dy /= l;
+        b.fillStyle = '#2a1a0e';
+        for (let i = -4; i <= 3; i++) b.fillRect(Math.round(x + dx * i) - 1, Math.round(y + dy * i) - 1, 2, 2);
+        b.fillStyle = '#a87a52';
+        for (let i = -4; i <= 2; i++) b.fillRect(Math.round(x + dx * i), Math.round(y + dy * i), 1, 1);
+        b.fillStyle = '#dfe5ee';
+        b.fillRect(Math.round(x + dx * 3), Math.round(y + dy * 3), 1, 1);
+        b.fillRect(Math.round(x + dx * 4), Math.round(y + dy * 4), 1, 1);
       } else if (p.kind === 'axe') {
         // hache qui tournoie : manche + fer, 4 orientations
         const k = Math.floor(p.t * 16) % 4, dx = [1, 1, 0, -1][k], dy = [0, 1, 1, 1][k];

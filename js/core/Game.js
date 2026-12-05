@@ -24,6 +24,7 @@ import { Kingdoms } from '../systems/Kingdoms.js';
 import { Slavery } from '../systems/Slavery.js';
 import { Social } from '../systems/Social.js';
 import { Ambitions } from '../systems/Ambitions.js';
+import { Fauna } from '../systems/Fauna.js';
 import { Diplomacy } from '../systems/Diplomacy.js';
 import { Camp } from '../entities/Camp.js';
 import { rollJob } from '../entities/jobs.js';
@@ -67,6 +68,8 @@ export class Game {
     this.diplomacy = new Diplomacy(this); // relations, guerres, conquêtes, duels, sécessions
     this.social = new Social(this);       // opinions, amour, mariages, liaisons, deuils
     this.ambitions = new Ambitions(this); // rêves personnels (couronne, gloire, village…)
+    this.fauna = new Fauna(this);         // animaux sauvages et domestiques, chasse, élevage
+    this.animals = [];
     this.camps = [];
     this.world = null;
     this.units = [];
@@ -123,6 +126,8 @@ export class Game {
     this.nemesis.clear();
     this.renderer.setWorld(world);
     this.grid.resize(world.w, world.h);
+    this.fauna.reset(world);
+    this.fauna.populate();
     // limites de la caméra = boîte du losange du monde (en pixels iso)
     this.camera.setBounds({ x0: -world.h * 16, x1: world.w * 16, y0: -MAX_HEIGHT * 8, y1: (world.w + world.h) * 8 + 16 });
     this.clock.reset();
@@ -266,6 +271,7 @@ export class Game {
 
   eraseAt(x, y, r) {
     for (const u of this.units) if (Math.hypot(u.x - x, u.y - y) < r) u.remove = true;
+    for (const a of this.animals) if (Math.hypot(a.x - x, a.y - y) < r) a.remove = true;
   }
 
   useTool(phase, sx, sy) {
@@ -328,6 +334,7 @@ export class Game {
     this.effects.update(dt);
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 30);
     this.work.update(dt);
+    this.fauna.update(dt);
     this.kingdoms.update(dt);
     this.population.update(dt);
     this.slavery.update(dt);

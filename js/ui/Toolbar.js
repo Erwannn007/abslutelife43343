@@ -50,6 +50,11 @@ export class Toolbar {
   }
 
   select(tool) {
+    // l'outil des animaux, touché une seconde fois : l'espèce suivante
+    if (this.game.tool === tool && tool.cycle) {
+      tool.cycle();
+      for (const [t, img] of this.imgs) if (t === tool) img.src = tool.icon(this.game);
+    }
     this.game.tool = tool;
     for (const b of this.buttons) b.classList.toggle('on', b.dataset.tool === tool.id);
     this.renderTag();

@@ -13,6 +13,14 @@ const MOSS = ramp('#2b4a23', '#3e6a2c', '#5a8c3a', '#86b356');
 const IRON = [[110, 52, 30], [150, 74, 40], [190, 104, 58], [222, 140, 90]];
 const GOLD = [[150, 110, 20], [210, 160, 40], [245, 205, 70], [255, 240, 150]];
 const BERRY = [[120, 10, 30], [180, 20, 40], [225, 50, 60], [255, 120, 120]];
+// saisons : 0 printemps, 1 été (sprites de base), 2 automne, 3 hiver
+const SNOW = ramp('#8e9ab4', '#bcc6da', '#dde4f0', '#fbfdff');
+const LEAF_SPRING = ramp('#245a2c', '#3a8038', '#5aa846', '#8cd264');
+const AUTUMN = [ramp('#5a2a0e', '#94461a', '#c86a24', '#ec9a3c'), ramp('#4a1010', '#7e1e18', '#b03424', '#dc5a3a'), ramp('#5a4a10', '#947a1c', '#c8a42c', '#ecd05a')];
+const BLOSSOM = [[255, 214, 226], [255, 240, 246], [246, 170, 196]];
+const BUSH_AUTUMN = ramp('#4a2a10', '#7a4418', '#a86424', '#d08a3a');
+// neige posée sur le dessus des formes (normale vers le haut), avec un bord irrégulier
+const snowy = (t0, k = 0.45) => (p) => (p.nz * 0.9 - p.ny * 0.5 > k + hash(p.x, p.y, 97) * 0.25 ? SNOW[Math.min(3, p.shade + 1)] : t0 ? t0(p) : p.shade);
 
 export const VARIANTS = 3;
 export const SWAY = 4; // images de balancement
@@ -30,60 +38,79 @@ function toSprite({ buf, ox, oy }) {
 const grain = (seed) => (p) => (hash(p.x, p.y, seed) < 0.15 ? Math.max(0, p.shade - 1) : hash(p.x, p.y, seed + 1) > 0.94 ? Math.min(3, p.shade + 1) : p.shade);
 
 // ---- chêne : tronc effilé + houppier en grappe de 5 à 7 sphères
-function oak(v, f) {
+function oak(v, f, season = 1) {
   const s = (f - 1) * 0.7, parts = [];
   const H = 14 + v * 2;
+  if (season === 3) {
+    // hiver : branches nues, neige sur le dessus
+    const bark = snowy(grain(3), 0.55);
+    parts.push({ a: [0, 0, 0], b: [s * 0.2, 0, H + 2], r1: 1.9, r2: 1, ramp: BARK, group: 1, tex: grain(3) });
+    const n = 5 + v;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + v, z0 = H - 3 + hash(i, v, 2) * 5, rr = 5 + hash(i, v, 1) * 2.5;
+      const end = [Math.cos(a) * rr + s * 0.6, Math.sin(a) * rr * 0.8, z0 + 5 + hash(i, v, 4) * 4];
+      parts.push({ a: [s * 0.15, 0, z0], b: end, r1: 0.75, r2: 0.35, ramp: BARK, group: 2, tex: bark });
+      const a2 = a + (hash(i, v, 5) - 0.5) * 1.4;
+      parts.push({ a: end, b: [end[0] + Math.cos(a2) * 2.4, end[1] + Math.sin(a2) * 2, end[2] + 2.4], r1: 0.35, r2: 0.2, ramp: BARK, group: 2, tex: bark });
+    }
+    return raw(renderModel(parts, { w: 100, h: 124, ox: 50, oy: 114, scale: 1.6 }), 50, 114);
+  }
   parts.push({ a: [0, 0, 0], b: [s * 0.2, 0, H], r1: 1.9, r2: 1.2, ramp: BARK, group: 1, tex: grain(3) });
   const n = 5 + v;
+  // printemps : vert tendre et fleurs ; automne : chaque grappe roussit à sa façon
+  const leaf = (i) => (season === 2 ? AUTUMN[(hash(i, v, 8) * 3 + v) % 3 | 0] : season === 0 ? LEAF_SPRING : LEAF);
+  const tex = season === 0 ? (p) => (hash(p.x, p.y, 9) < 0.1 ? BLOSSOM[(hash(p.x, p.y, 10) * 3) | 0] : grain(5)(p)) : grain(5);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + v, rr = 3.6 + hash(i, v, 1) * 1.6;
     const z = H + 2 + hash(i, v, 2) * 5;
-    parts.push({ a: [Math.cos(a) * rr + s * (z / H), Math.sin(a) * rr * 0.8, z], r1: 4 + hash(i, v, 3) * 1.6, ramp: LEAF, group: 2, tex: grain(5) });
+    parts.push({ a: [Math.cos(a) * rr + s * (z / H), Math.sin(a) * rr * 0.8, z], r1: (4 + hash(i, v, 3) * 1.6) * (season === 2 ? 0.92 : 1), ramp: leaf(i), group: 2, tex });
   }
-  parts.push({ a: [s * 1.3, 0, H + 7], r1: 4.6, ramp: LEAF, group: 2, tex: grain(5) });
+  parts.push({ a: [s * 1.3, 0, H + 7], r1: 4.6, ramp: leaf(n), group: 2, tex });
   return raw(renderModel(parts, { w: 100, h: 124, ox: 50, oy: 114, scale: 1.6 }), 50, 114);
 }
 
 // ---- sapin : tronc et 5 étages de rameaux tombants, plus sombres dessous
-function pine(v, f) {
-  const s = (f - 1) * 0.6, parts = [];
+function pine(v, f, season = 1) {
+  const s = (f - 1) * 0.6, parts = [], sn = season === 3;
   const H = 26 + v * 3;
   parts.push({ a: [0, 0, 0], b: [0, 0, 6], r1: 1.4, ramp: BARK, group: 1 });
   for (let k = 0; k < 5; k++) {
     const z = 5 + k * (H - 6) / 5, R = 7.5 - k * 1.3, sw = s * (z / H);
-    parts.push({ a: [sw, 0, z + 2.2], r1: R * 0.55, ramp: PINE, group: 2, tex: (p) => Math.max(0, grain(7)(p) - 1) });
+    parts.push({ a: [sw, 0, z + 2.2], r1: R * 0.55, ramp: PINE, group: 2, tex: sn ? snowy((p) => Math.max(0, grain(7)(p) - 1), 0.5) : (p) => Math.max(0, grain(7)(p) - 1) });
     const m = 7 - Math.floor(k / 2);
     for (let i = 0; i < m; i++) {
       const a = (i / m) * Math.PI * 2 + k * 0.5 + v;
-      parts.push({ a: [sw, 0, z + 2.6], b: [Math.cos(a) * R + sw, Math.sin(a) * R * 0.85, z], r1: 1.3, r2: 0.7, ramp: PINE, group: 2,
-        tex: (p) => (p.t > 0.75 ? Math.min(3, p.shade + 1) : grain(7)(p)) });
+      const t0 = (p) => (p.t > 0.75 ? Math.min(3, p.shade + 1) : grain(7)(p));
+      parts.push({ a: [sw, 0, z + 2.6], b: [Math.cos(a) * R + sw, Math.sin(a) * R * 0.85, z], r1: 1.3, r2: 0.7, ramp: PINE, group: 2, tex: sn ? snowy(t0, 0.3) : t0 });
     }
   }
-  parts.push({ a: [s, 0, H], b: [s * 1.2, 0, H + 3.5], r1: 1.3, r2: 0.3, ramp: PINE, group: 2 });
+  parts.push({ a: [s, 0, H], b: [s * 1.2, 0, H + 3.5], r1: 1.3, r2: 0.3, ramp: PINE, group: 2, tex: sn ? snowy(null, 0.3) : undefined });
   return raw(renderModel(parts, { w: 96, h: 140, ox: 48, oy: 130, scale: 1.5 }), 48, 130);
 }
 
 // ---- buisson (avec ou sans baies)
-function bush(v, f, berries) {
-  const s = (f - 1) * 0.3, parts = [];
+function bush(v, f, berries, season = 1) {
+  const s = (f - 1) * 0.3, parts = [], C0 = season === 2 ? BUSH_AUTUMN : BUSH;
+  const t0 = (p) => (berries && hash(p.x, p.y, 13) < 0.09 ? BERRY[p.shade > 1 ? 3 : 2] : season === 0 && hash(p.x, p.y, 14) < 0.06 ? BLOSSOM[1] : grain(11)(p));
+  const tex = season === 3 ? snowy(t0, 0.35) : t0;
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + v;
-    parts.push({ a: [Math.cos(a) * 2 + s, Math.sin(a) * 1.6, 2.4 + (i % 2)], r1: 2.6 + hash(i, v, 9) * 0.8, ramp: BUSH, group: 1,
-      tex: (p) => (berries && hash(p.x, p.y, 13) < 0.09 ? BERRY[p.shade > 1 ? 3 : 2] : grain(11)(p)) });
+    parts.push({ a: [Math.cos(a) * 2 + s, Math.sin(a) * 1.6, 2.4 + (i % 2)], r1: 2.6 + hash(i, v, 9) * 0.8, ramp: C0, group: 1, tex });
   }
-  parts.push({ a: [s, 0, 4.2], r1: 2.8, ramp: BUSH, group: 1, tex: (p) => (berries && hash(p.x, p.y, 13) < 0.09 ? BERRY[3] : grain(11)(p)) });
+  parts.push({ a: [s, 0, 4.2], r1: 2.8, ramp: C0, group: 1, tex });
   return raw(renderModel(parts, { w: 44, h: 38, ox: 22, oy: 30, scale: 1.25 }), 22, 30);
 }
 
 // ---- rocher (avec mousse, ou veines de minerai)
-function rock(v, vein) {
-  const parts = [];
+function rock(v, vein, season = 1) {
+  const parts = [], sn = season === 3;
   const n = 2 + (v % 3);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + v * 2;
     parts.push({ a: [Math.cos(a) * 2.2, Math.sin(a) * 1.8, 2.2 + hash(i, v, 21) * 1.5], r1: 3 + hash(i, v, 22) * 1.4, ramp: ROCK, group: i,
       tex: (p) => {
         if (vein && hash(p.x >> 1, p.y >> 1, 31 + v) < 0.22) return vein[Math.min(3, p.shade + (hash(p.x, p.y, 3) > 0.7 ? 1 : 0))];
+        if (sn && p.nz > 0.55 && p.ny < 0.3) return SNOW[Math.min(3, p.shade + 1)];
         if (!vein && p.nz > 0.6 && p.ny < 0.2 && hash(p.x, p.y, 23) < 0.6) return MOSS[Math.min(3, p.shade)];
         return grain(25)(p);
       } });
@@ -107,10 +134,11 @@ function stump(v) {
     tex: (p) => (p.nz > 0.7 ? (Math.hypot(p.ex, p.ey) / p.r > 0.5 ? 3 : 2) : grain(3)(p)) }]; // cernes du bois
   return raw(renderModel(parts, { w: 24, h: 20, ox: 12, oy: 15, scale: 1.4 }), 12, 15);
 }
-function sapling(v, f) {
-  const s = (f - 1) * 0.3;
-  const parts = [{ a: [0, 0, 0], b: [s, 0, 6], r1: 0.6, r2: 0.4, ramp: BARK, group: 1 },
-    { a: [s - 1, 0, 6.5], r1: 1.8, ramp: LEAF, group: 2, tex: grain(5) }, { a: [s + 1.2, 0.3, 7.4], r1: 1.6, ramp: LEAF, group: 2, tex: grain(5) }];
+function sapling(v, f, season = 1) {
+  const s = (f - 1) * 0.3, L = season === 2 ? AUTUMN[v % 3] : season === 0 ? LEAF_SPRING : LEAF;
+  const parts = [{ a: [0, 0, 0], b: [s, 0, 6], r1: 0.6, r2: 0.4, ramp: BARK, group: 1 }];
+  if (season === 3) parts.push({ a: [s, 0, 6], b: [s + 1.4, 0, 7.6], r1: 0.35, r2: 0.2, ramp: BARK, group: 1, tex: snowy(null, 0.4) }, { a: [s, 0, 5], b: [s - 1.4, 0.3, 6.6], r1: 0.3, r2: 0.2, ramp: BARK, group: 1, tex: snowy(null, 0.4) });
+  else parts.push({ a: [s - 1, 0, 6.5], r1: 1.8, ramp: L, group: 2, tex: grain(5) }, { a: [s + 1.2, 0.3, 7.4], r1: 1.6, ramp: L, group: 2, tex: grain(5) });
   return raw(renderModel(parts, { w: 30, h: 34, ox: 15, oy: 28, scale: 1.4 }), 15, 28);
 }
 
@@ -196,6 +224,62 @@ export function buildObjectArt() {
   S.stonepile = set((v) => stonepile(v));
   S.foodpile = set((v) => foodpile(v));
   return S;
+}
+
+// ---- saisons : les sprites qui changent (le reste vient de buildObjectArt, l'été)
+// Chaque saison est cuite par petits morceaux (quelques ms par image) pendant la précédente,
+// puis on bascule d'un coup ; seules deux saisons sont en mémoire à la fois.
+const SEASONAL = {
+  0: { oak: [oak, SWAY], bush: [(v, f, s) => bush(v, f, false, s), SWAY], berries: [(v, f, s) => bush(v, f, true, s), SWAY], sapling: [sapling, SWAY] },
+  1: {},
+  2: { oak: [oak, SWAY], bush: [(v, f, s) => bush(v, f, false, s), SWAY], berries: [(v, f, s) => bush(v, f, true, s), SWAY], sapling: [sapling, SWAY] },
+  3: {
+    oak: [oak, SWAY], pine: [pine, SWAY], bush: [(v, f, s) => bush(v, f, false, s), SWAY], berries: [(v, f, s) => bush(v, f, true, s), SWAY], sapling: [sapling, SWAY],
+    rock: [(v, f, s) => rock(v, null, s), 1], iron: [(v, f, s) => rock(v, IRON, s), 1], gold: [(v, f, s) => rock(v, GOLD, s), 1],
+  },
+};
+
+function seasonSet(season) {
+  const jobs = [], arts = {};
+  for (const [art, [fn, frames]] of Object.entries(SEASONAL[season])) {
+    arts[art] = Array.from({ length: VARIANTS }, () => new Array(frames));
+    for (let v = 0; v < VARIANTS; v++) for (let f = 0; f < frames; f++) jobs.push([art, v, f, fn]);
+  }
+  return { season, jobs, arts, done: !jobs.length };
+}
+
+function stepSet(set, ms) {
+  const end = performance.now() + ms;
+  while (set.jobs.length && performance.now() < end) {
+    const [art, v, f, fn] = set.jobs.pop();
+    set.arts[art][v][f] = toSprite(fn(v, f, set.season));
+  }
+  set.done = !set.jobs.length;
+}
+
+function releaseSet(set) {
+  if (!set) return;
+  for (const a of Object.values(set.arts)) for (const fr of a) for (const s of fr) if (s) { s.img.width = 0; s.img.height = 0; }
+}
+
+export class SeasonArt {
+  constructor(base) { this.base = base; this.cur = null; this.next = null; }
+
+  // À chaque image : la saison voulue ; on bascule quand elle est prête et on prépare la suivante.
+  update(season, ms = 3) {
+    if (!this.cur) { this.cur = seasonSet(season); stepSet(this.cur, 1e9); }
+    if (this.cur.season !== season) {
+      if (!this.next || this.next.season !== season) { releaseSet(this.next); this.next = seasonSet(season); }
+      stepSet(this.next, ms * 2);
+      if (this.next.done) { releaseSet(this.cur); this.cur = this.next; this.next = null; }
+      return;
+    }
+    const ns = (season + 1) & 3;
+    if (!this.next || this.next.season !== ns) { releaseSet(this.next); this.next = seasonSet(ns); }
+    if (!this.next.done) stepSet(this.next, ms);
+  }
+
+  get(art) { return (this.cur && this.cur.arts[art]) || this.base[art]; }
 }
 
 // Bâtiments : lourds à cuire, donc faits à la demande, la première fois qu'on en voit un.

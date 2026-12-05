@@ -20,6 +20,8 @@ const TOOLS = {
   farmer: { kind: 'hoe', len: 7, blade: C.IRON },
   builder: { kind: 'hammer', len: 3.5, blade: C.IRON },
   fisher: { kind: 'rod', len: 11 },
+  hunter: { kind: 'spear', len: 8, blade: C.IRON },
+  herder: { kind: 'staff', len: 8, orb: C.WOOD },
   gatherer: null,
 };
 

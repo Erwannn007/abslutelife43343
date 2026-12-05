@@ -4,7 +4,7 @@ import { Grass } from './Grass.js';
 import { Wind } from './Wind.js';
 import { makeBuffer } from './raster.js';
 import { headHeightOf, drawSprite } from './sprites/SpriteCache.js';
-import { buildObjectArt, buildingArt, VARIANTS as OBJ_VARIANTS, SWAY } from './objectArt.js';
+import { buildObjectArt, buildingArt, SeasonArt, VARIANTS as OBJ_VARIANTS, SWAY } from './objectArt.js';
 import { OBJECTS } from '../world/objects.js';
 import { hash } from './raster.js';
 import { skyAt } from '../systems/Time.js';
@@ -27,6 +27,7 @@ export class Renderer {
     this.dead = [];
     this.shadow = makeShadow();
     this.objArt = buildObjectArt();
+    this.seasonArt = new SeasonArt(this.objArt); // arbres fleuris, roux, nus et enneigés
   }
 
   resize() {
@@ -59,8 +60,11 @@ export class Renderer {
     b.fillStyle = CONFIG.COLORS.void;
     b.fillRect(0, 0, bw, bh);
     if (this.world) {
+      const season = game.clock ? game.clock.season : 1;
+      this.seasonArt.update(season);
+      this.grass.setSeason(season);
       b.setTransform(1, 0, 0, 1, -ix, -iy);
-      this.terrain.draw(b, ix, iy, bw, bh, bw * bh > CONFIG.GRASS.maxPixels ? 0 : t);
+      this.terrain.draw(b, ix, iy, bw, bh, bw * bh > CONFIG.GRASS.maxPixels ? 0 : t, season);
       if (game.kingdoms && game.mode === 'play') this.drawBorders(b, game);
       this.drawScene(b, game, ix, iy, bw, bh, t);
       game.projectiles.draw(b, t);
@@ -110,13 +114,17 @@ export class Renderer {
 
   // Jour et nuit : teinte multipliée sur toute la scène, puis lucioles la nuit.
   drawSky(ctx, game, left, top, z, t) {
-    const sky = skyAt(game.clock.dayFrac);
-    if (sky.tint) {
+    const sky = skyAt(game.clock.dayFrac), season = game.clock.season;
+    // lumière froide de l'hiver, dorée de l'automne
+    const seasonTint = season === 3 ? '#dfe6f6' : season === 2 ? '#fff1dc' : null;
+    for (const tint of [seasonTint, sky.tint]) {
+      if (!tint) continue;
       ctx.globalCompositeOperation = 'multiply';
-      ctx.fillStyle = sky.tint;
+      ctx.fillStyle = tint;
       ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
       ctx.globalCompositeOperation = 'source-over';
     }
+    this.drawWeather(ctx, game, left, top, z, t);
     if (sky.night > 0.05) {
       // lueur des feux de camp
       ctx.globalCompositeOperation = 'lighter';
@@ -165,6 +173,27 @@ export class Renderer {
     }
   }
 
+  // Flocons de neige l'hiver, feuilles mortes à l'automne, pétales au printemps : des grains
+  // accrochés au monde (ils suivent la caméra), qui tombent en dérivant avec le vent.
+  drawWeather(ctx, game, left, top, z, t) {
+    const season = game.clock.season, W = this.canvas.width / z, H = this.canvas.height / z;
+    const fr = game.clock.seasonFrac, ramp = Math.min(1, fr * 5, (1 - fr) * 5 + (season === 3 ? 0.4 : 0)); // ça commence et finit en douceur
+    const n = Math.round((season === 3 ? 170 : season === 2 ? 26 : season === 0 ? 22 : 0) * ramp * Math.min(1.6, (W * H) / 180000));
+    if (!n) return;
+    const span = 1024, cols = season === 3 ? ['#ffffff', '#eef4ff', '#dfe8f8'] : season === 2 ? ['#d8752a', '#c84a22', '#e8b43a', '#a85a20'] : ['#ffd6e2', '#fff0f6', '#f6aac4'];
+    const fall = season === 3 ? 22 : 14, drift = season === 3 ? 8 : 18;
+    for (let i = 0; i < n; i++) {
+      const h1 = hash(i, 1, 601), h2 = hash(i, 2, 601), h3 = hash(i, 3, 601), sp = 0.6 + h3 * 0.8;
+      const wx = h1 * span + t * drift * sp + Math.sin(t * 1.3 + i) * (season === 3 ? 3 : 7);
+      const wy = h2 * span + t * fall * sp;
+      const x = ((((wx - left) % span) + span) % span), y = ((((wy - top) % span) + span) % span);
+      if (x > W || y > H) continue;
+      ctx.fillStyle = cols[i % cols.length];
+      const big = season === 3 ? (h3 > 0.75 ? 2 : 1) : (Math.sin(t * 4 + i) > 0 ? 2 : 1); // les feuilles tournoient
+      ctx.fillRect(Math.round(x) * z, Math.round(y) * z, big * z, (season === 3 ? big : 1) * z);
+    }
+  }
+
   // Ordre de dessin : diagonale par diagonale (x + y), touffes puis unités.
   drawScene(b, game, ix, iy, bw, bh, t) {
     const w = this.world, live = this.live, dead = this.dead;
@@ -174,6 +203,12 @@ export class Renderer {
       const sx = u.sx, sy = u.sy;
       if (sx < ix - 40 || sx > ix + bw + 40 || sy < iy - 20 || sy > iy + bh + 60) continue;
       (u.alive ? live : dead).push(u);
+    }
+    // les animaux, triés avec les gens
+    if (game.animals) for (const a of game.animals) {
+      const sx = a.sx, sy = a.sy;
+      if (sx < ix - 40 || sx > ix + bw + 40 || sy < iy - 20 || sy > iy + bh + 60) continue;
+      (a.alive ? live : dead).push(a);
     }
     live.sort((a, c) => a.x + a.y - (c.x + c.y));
     dead.sort((a, c) => a.x + a.y - (c.x + c.y));
@@ -190,7 +225,10 @@ export class Renderer {
     }
     const sel = game.selected;
     if (sel && sel.alive) this.drawSelection(b, sel, t);
-    for (const u of live) b.drawImage(this.shadow, Math.round(u.sx) - 8, Math.round(u.sy) - 3);
+    for (const u of live) {
+      if (u.animal) { const k = u.shadow; b.drawImage(this.shadow, Math.round(u.sx - 8 * k), Math.round(u.sy - 3 * k), Math.round(16 * k), Math.round(7 * k)); }
+      else b.drawImage(this.shadow, Math.round(u.sx) - 8, Math.round(u.sy) - 3);
+    }
 
     const tufts = bw * bh < CONFIG.GRASS.maxPixels;
     // les objets hauts (arbres) dépassent vers le haut : on commence quelques diagonales plus tôt
@@ -211,7 +249,7 @@ export class Renderer {
 
   // Objet du monde (arbre, rocher…) au centre de sa case, balancé par le vent.
   drawObject(b, tx, ty, t) {
-    const o = OBJECTS[this.world.obj(tx, ty)], art = this.objArt[o.art] || (this.objArt[o.art] = buildingArt(o.art));
+    const o = OBJECTS[this.world.obj(tx, ty)], art = this.seasonArt.get(o.art) || (this.objArt[o.art] = buildingArt(o.art));
     const frames = art[(hash(tx, ty, 77) * OBJ_VARIANTS) | 0];
     const sx = (tx - ty) * 16, sy = (tx + ty + 1) * 8 - this.world.level(tx, ty) * 8;
     let f = 0;
@@ -249,10 +287,11 @@ export class Renderer {
   drawBars(b, game) {
     const zoomedOut = this.camera.zoom < Math.min(this.camera.vw, this.camera.vh) / 420;
     for (const u of this.live) {
+      if (u.animal && u.hp >= u.maxHp) continue; // un animal : juste sa vie quand il est blessé
       const headH = headHeightOf(u);
       const x = Math.round(u.sx) - 7, y = Math.round(u.sy - u.z) - headH - 6;
       // étoiles de niveau (1 à 5), toujours visibles
-      if (!zoomedOut || u === game.selected) {
+      if (!u.animal && (!zoomedOut || u === game.selected)) {
         // niveaux 1-5 : pastilles dorées ; 6-8 : pastilles rouges (rangs de légende)
         const legend = u.level > 5, n = legend ? u.level - 5 : u.level;
         const x0 = Math.round(u.sx) - Math.round(n * 2.5) + 1;

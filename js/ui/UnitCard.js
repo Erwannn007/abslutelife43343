@@ -144,7 +144,8 @@ export class UnitCard {
       // villageois : famille et campement plutôt que des coups
       const fam = [];
       const c = u.home;
-      if (c) fam.push(`${c.name} · ${c.population}/${c.cap} hab. · bois ${c.stock.wood} · pierre ${c.stock.stone} · fer ${c.stock.iron} · or ${c.stock.gold} · nourriture ${c.stock.food}`);
+      if (c) fam.push(`${c.name} · ${c.population}/${c.cap} hab. · bois ${c.stock.wood} · pierre ${c.stock.stone} · fer ${c.stock.iron} · or ${c.stock.gold} · nourriture ${c.stock.food}${c.stock.wool ? ` · laine ${c.stock.wool}` : ''}`);
+      if (c && c._herd) fam.push(`Troupeau : ${this.game.fauna.herdLabel(c)}`);
       this.moves.textContent = fam.join(' — ');
     } else this.moves.textContent = u.moves.map((m) => MOVES[m].name).join(' · ');
   }

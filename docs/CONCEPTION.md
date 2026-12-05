@@ -79,7 +79,7 @@ Attribués par ses exploits et affichés partout (fiche, chronique) :
   terres cultivables.
 - Terrain plus varié à terme (forêts, collines, eau, montagnes) — toujours dans le style
   BRAINLESS (tuiles iso à hauteurs, flancs de terre).
-- Le temps passe : jour / nuit, saisons possibles, années (âges des habitants).
+- Le temps passe : jour / nuit, quatre saisons, années (âges des habitants) ; faune sauvage et domestique.
 
 ---
 
@@ -324,5 +324,20 @@ Et pour le monde :
      **faire prospérer le royaume** (souverain) : moins de guerres, des colonies.
    Un rêve réalisé apporte renommée et chronique, puis un nouveau rêve ; un ancien qui n'y
    arrive plus y renonce ; la chronique raconte ceux qui meurent sans l'avoir réalisé.
-   Prochaine idée retenue : saisons et famines, religions qui réagissent au dieu.
+6 quinquies. ✅ **Saisons et animaux** (fait, `systems/Time.js`, `systems/Fauna.js`) :
+   - **Quatre saisons** par an (15 s chacune) : printemps fleuri (pétales), été, automne roux
+     (feuilles qui tombent), hiver enneigé (chênes nus, sapins et rochers sous la neige, sol
+     blanc, flocons). La nature pousse selon la saison et s'arrête l'hiver, on ne sème plus ;
+     **pas de famine** : l'hiver se passe à chasser, pêcher et vivre du troupeau.
+   - **Faune sauvage** : cerfs et sangliers (gibier), loups en meutes (chassent le gibier et
+     les bêtes mal gardées), moutons, vaches, chevaux et poules sauvages. Troupeaux qui suivent
+     un meneur, fuite devant les gens, sangliers qui chargent, petits au printemps, vieillesse.
+   - **Chasseurs** : épieu lancé, gibier dépecé et rapporté (viande), chien qui les accompagne.
+   - **Bergers** : dressent les bêtes sauvages (un loup devient chien), les soignent, les
+     gardent et en abattent à l'automne (salaison) ; le troupeau se reproduit au printemps.
+     Usages : **laine** (moutons, plus de naissances l'hiver), **lait** (vaches), **œufs**
+     (poules), **chevaux** (labours plus rapides, guerriers en campagne plus rapides), chiens
+     qui gardent le troupeau contre les loups.
+   - Outil « animaux » (toucher à nouveau change d'espèce), chronique des bêtes.
+   Prochaines idées : cavalerie montée, religions qui réagissent au dieu.
 7. **Mode gestion** (plus tard) : prendre le contrôle d'un royaume.

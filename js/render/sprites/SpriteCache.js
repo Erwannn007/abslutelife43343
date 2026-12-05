@@ -273,6 +273,18 @@ export class SpriteCache {
     step();
   }
 
+  // Portrait d'un animal (outil de la barre), vu de trois quarts.
+  animalIcon(species) {
+    const key = `a|${species}`;
+    let url = this.icons.get(key);
+    if (!url) {
+      const look = MODELS[species].animalLook({ coat: 0, male: true, seed: 1 });
+      url = cropToContent(spriteCanvas(this.get({ model: species, look, key: `icon|${species}`, scale: look.scale }, 'idle', 1, 0))).toDataURL();
+      this.icons.set(key, url);
+    }
+    return url;
+  }
+
   // Portrait : soldat d'un niveau, ou villageois (level = 0).
   icon(type, level = 1) {
     const key = `${type.id}|${level}`;

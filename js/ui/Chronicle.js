@@ -88,6 +88,15 @@ export class Chronicle {
     const big = (u) => u && (u.ruler || (u.home && u.home.chief === u) || renownTier(u) >= 2 || u.parents.some((p) => p.ruler));
     const LINK = { spouse: ['son mari', 'sa femme'], child: ['son fils', 'sa fille'], parent: ['son père', 'sa mère'], sibling: ['son frère', 'sa sœur'], friend: ['son ami', 'son amie'] };
     const of = (link, v) => LINK[link][v.persona.sex === 'female' ? 1 : 0];
+    // la faune : premières bêtes dressées, loups au village, petits du printemps
+    game.bus.on('fauna', (e) => {
+      const P = { horse: 'ses premiers chevaux', cow: 'ses premières vaches', sheep: 'ses premiers moutons', chicken: 'ses premières poules', dog: 'son premier chien' };
+      switch (e.kind) {
+        case 'tamed': this.add('paw', [`${e.c.name} élève ${P[e.species] || 'ses premières bêtes'}`]); break;
+        case 'wolves': this.add('paw', [`Des loups ont égorgé ${e.art} ${e.what} à ${e.c.name}`]); break;
+        case 'spring': this.add('paw', [`Printemps : ${e.n} petit${e.n > 1 ? 's' : ''} dans les prés et les forêts`]); break;
+      }
+    });
     // ambitions : les rêves accomplis, les grands gestes, les vies inachevées
     game.bus.on('ambition', (e) => {
       const u = e.u, f = u.persona.sex === 'female';

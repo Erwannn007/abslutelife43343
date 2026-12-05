@@ -229,6 +229,7 @@ function parts(P, L) {
 const ORC_TOOLS = {
   lumberjack: { kind: 'axe', len: 7, blade: C.IRON }, miner: { kind: 'pickaxe', len: 7, blade: C.IRON },
   farmer: { kind: 'hoe', len: 8, blade: C.IRON }, builder: { kind: 'hammer', len: 4.5, blade: C.IRON }, fisher: { kind: 'rod', len: 12 },
+  hunter: { kind: 'spear', len: 8, blade: C.IRON }, herder: { kind: 'staff', len: 8, orb: C.WOOD },
 };
 export function slaveLook(L) { return Object.assign(L, { cloth: C.RAGS, bracers: null, topknot: false }); }
 

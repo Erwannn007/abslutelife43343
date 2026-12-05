@@ -5,6 +5,13 @@ import { TILES } from '../world/tiles.js';
 // Chaque touffe a une image par inclinaison (-1..3) et une version "rafale" (pointes claires).
 const COLS = ramp('#2f6b2c', '#468a37', '#5fa843', '#85c95a');
 const GUST = ramp('#2f6b2c', '#56993f', '#7cbf55', '#b4e27a');
+// saisons : [couleurs, rafale, longueur des brins] (hiver : tiges sèches qui percent la neige)
+const SEASON_COLS = [
+  [ramp('#347a2e', '#4c9a3a', '#68b848', '#92d460'), ramp('#347a2e', '#5aa842', '#86cc5c', '#bcec82'), 1],
+  [COLS, GUST, 1],
+  [ramp('#5e5220', '#7c6c2a', '#9c8a36', '#c0aa50'), ramp('#5e5220', '#8a782e', '#b09a40', '#dcc464'), 0.9],
+  [ramp('#3e3424', '#5a4c36', '#7a6a4e', '#a0906e'), ramp('#3e3424', '#625440', '#86765a', '#b0a07e'), 0.55],
+];
 const SWAY_MIN = -1, SWAY_MAX = 3;
 
 const SHAPES = [
@@ -13,10 +20,11 @@ const SHAPES = [
   [[-4, 5, 0], [-2, 7, 1], [0, 9, 1], [2, 6, 2], [4, 7, 1]],
 ];
 
-function tuft(shape, sway, gust) {
-  const cols = gust ? GUST : COLS;
+function tuft(shape, sway, gust, season = 1) {
+  const [base, gc, k] = SEASON_COLS[season], cols = gust ? gc : base;
   const b = makeBuffer(22, 18);
-  for (const [bx, len, c] of shape) {
+  for (const [bx, len0, c] of shape) {
+    const len = Math.max(2, Math.round(len0 * k));
     for (let i = 0; i < len; i++) {
       const k = i / len;
       const x = 11 + bx + Math.round(sway * k * k * 2 + (bx > 0 ? k * 1.5 : -k * 1.5));
@@ -37,11 +45,19 @@ function toCanvas(buf) {
 export class Grass {
   constructor(wind) {
     this.wind = wind;
-    this.frames = SHAPES.map((s) => {
+    this.sets = [];
+    this.setSeason(1);
+  }
+
+  // touffes de la saison (faites une fois, petites : on garde les quatre)
+  setSeason(season) {
+    if (season === this.season) return;
+    this.season = season;
+    this.frames = this.sets[season] || (this.sets[season] = SHAPES.map((s) => {
       const row = [];
-      for (let k = SWAY_MIN; k <= SWAY_MAX; k++) row.push([toCanvas(tuft(s, k, false)), toCanvas(tuft(s, k, true))]);
+      for (let k = SWAY_MIN; k <= SWAY_MAX; k++) row.push([toCanvas(tuft(s, k, false, season)), toCanvas(tuft(s, k, true, season))]);
       return row;
-    });
+    }));
   }
 
   // Une touffe au plus par tuile : [présente, du, dv, forme + phase].

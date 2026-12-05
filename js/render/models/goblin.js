@@ -218,6 +218,7 @@ const GOB_CLOTH = [C.LEATHER, C.RUST, C.BROWN || C.LEATHER];
 const GOB_TOOLS = {
   lumberjack: { kind: 'axe', len: 4.5, blade: C.IRON }, miner: { kind: 'pickaxe', len: 4.5, blade: C.IRON },
   farmer: { kind: 'hoe', len: 5, blade: C.IRON }, builder: { kind: 'hammer', len: 3, blade: C.IRON }, fisher: { kind: 'rod', len: 8 },
+  hunter: { kind: 'spear', len: 8, blade: C.IRON }, herder: { kind: 'staff', len: 8, orb: C.WOOD },
 };
 export function slaveLook(L) { return Object.assign(L, { cloth: C.RAGS, vest: null, hood: null }); }
 
