@@ -1,3 +1,4 @@
+import { CONFIG } from '../config.js';
 import { Unit } from '../entities/Unit.js';
 import { ADULT_AT, ELDER_AT, rollJob } from '../entities/jobs.js';
 import { pick, rand } from '../core/rng.js';
@@ -42,6 +43,12 @@ export class Population {
     if (this.t < CHECK) return;
     this.t = 0;
     this.n = (this.n || 0) + 1;
+    // monde plein : les naissances ralentissent à partir de 70 % de CONFIG.POP_BUDGET
+    let alive = 0;
+    for (const u of this.game.units) if (u.alive) alive++;
+    const B = CONFIG.POP_BUDGET;
+    this.game.crowd = alive / B;
+    this.crowdK = Math.max(0, Math.min(1, (B - alive) / (B * 0.3)));
     for (const c of this.game.camps) if (!c.dead) {
       this.births(c);
       this.enlist(c);
@@ -109,7 +116,7 @@ export class Population {
     if (!weight) return;
     // l'hiver, sans laine pour vêtir les petits, on attend le printemps (moins de naissances)
     const cold = this.game.clock.isWinter && !(c.stock.wool > 0);
-    const p = Math.min(0.5, BIRTH_RATE * (FERTILITY[c.type.id] || 1) * weight * (c.kingdom ? c.kingdom.bonus.births : 1)) * (hungry ? 0.3 : 1) * (cold ? 0.5 : 1);
+    const p = Math.min(0.5, BIRTH_RATE * (FERTILITY[c.type.id] || 1) * weight * (c.kingdom ? c.kingdom.bonus.births : 1)) * (hungry ? 0.3 : 1) * (cold ? 0.5 : 1) * (this.crowdK ?? 1);
     if (Math.random() >= p) return;
     let r = Math.random() * weight, i = 0;
     while (i < women.length - 1 && (r -= ws[i]) > 0) i++;

@@ -54,10 +54,13 @@ export class Kingdoms {
   // ---------------------------------------------------------------- boucle
   update(dt) {
     this.t += dt;
-    this.ct = (this.ct || 0) + dt;
-    if (this.ct >= COLONIZE_EVERY) {
-      this.ct = 0;
-      for (const c of this.game.camps) if (!c.dead && c.kingdom) this.colonize(c);
+    // chaque colonie a son propre tour (décalé au hasard) : jamais toutes dans le même pas
+    for (const c of this.game.camps) {
+      if (c.dead || !c.kingdom) continue;
+      if (c._ct === undefined) c._ct = Math.random() * COLONIZE_EVERY;
+      if ((c._ct -= dt) > 0) continue;
+      c._ct = COLONIZE_EVERY;
+      this.colonize(c);
     }
     if (this.t < PLAN_EVERY) return;
     this.t = 0;
@@ -488,10 +491,14 @@ export class Kingdoms {
   // restent chez eux, gobelins et orcs n'attendent même pas d'avoir leur grande salle.
   colonize(c) {
     const k = c.kingdom, g = this.game, D = driveOf(c.type);
-    if (k.settlements.length >= D.max || c.stock.food < 6) return;
+    // aucun plafond : un royaume s'étend tant qu'il trouve de la place (jusqu'à ses voisins) ;
+    // un village enclavé (aucune place autour) ne recherche plus qu'une fois par an
+    if (c.stock.food < 6 || (c._full && g.time < c._full)) return;
     if (!c.isVillage && !(D.early && c.population >= 9)) return;
     // pas besoin d'être plein : un peuple conquérant part dès que le village prend de l'ampleur
-    const want = Math.max(7, Math.round(14 / D.expand)); // Romains dès 8 habitants, hommes-ours vers 23
+    let want = Math.max(7, Math.round(14 / D.expand)); // Romains dès 8 habitants, hommes-ours vers 23
+    // monde bien peuplé (Population : g.crowd) : de petits villages essaiment quand même
+    if (g.crowd > 0.6) want = Math.max(5, Math.round(want * 0.6));
     if (c.population < want) return;
     // un royaume en guerre garde ses gens ; sinon une chance par passage selon l'envie
     if (Math.random() > 0.22 * D.expand * (g.diplomacy.relationsOf(k).some((r) => r.state === 'war') ? 0.4 : 1)) return;
@@ -499,7 +506,7 @@ export class Kingdoms {
     const men = adults.filter((m) => m.persona.sex === 'male'), women = adults.filter((m) => m.persona.sex === 'female');
     if (!men.length || !women.length) return;
     const spot = this.colonySpot(c);
-    if (!spot) return;
+    if (!spot) { c._full = g.time + 60; return; }
     // un rêveur qui veut son propre village part le premier, avec son conjoint
     const A = g.ambitions, dreamer = adults.find((m) => A.wants(m, 'found') && m.spouse && adults.includes(m.spouse));
     const founder = dreamer || pick(men), wife = dreamer ? dreamer.spouse : founder.spouse && women.includes(founder.spouse) ? founder.spouse : pick(women);
@@ -531,6 +538,21 @@ export class Kingdoms {
     g.bus.emit('realm', { kind: 'colony', k, c: nc, from: c, u: founder });
   }
 
+  // colonies vivantes rangées par carrés de 16 cases (refait au plus une fois par pas)
+  campsNear(tx, ty, r) {
+    const g = this.game;
+    if (this._cgT !== g.time) {
+      this._cgT = g.time;
+      const m = (this._cg = new Map());
+      for (const o of g.camps) if (!o.dead) { const key = (o.tx >> 4) * 4096 + (o.ty >> 4); let l = m.get(key); if (!l) m.set(key, (l = [])); l.push(o); }
+    }
+    for (let gx = (tx - r) >> 4; gx <= (tx + r) >> 4; gx++) for (let gy = (ty - r) >> 4; gy <= (ty + r) >> 4; gy++) {
+      const l = this._cg.get(gx * 4096 + gy);
+      if (l) for (const o of l) if (Math.hypot(o.tx - tx, o.ty - ty) < r) return true;
+    }
+    return false;
+  }
+
   colonySpot(c) {
     const w = this.game.world, N = this.game.navy, home = N.isleAt(c.x, c.y);
     for (let tries = 0; tries < 90; tries++) {
@@ -541,7 +563,10 @@ export class Kingdoms {
       const i = w.idx(tx, ty);
       if (w.objs[i] || !w.walkable(tx + 0.5, ty + 0.5) || !TILES[w.tiles[i]].grassy) continue;
       if (far && w.isle && (w.isle[i] === home || !c.kingdom || !N.canSail(c.kingdom, home, tx + 0.5, ty + 0.5))) continue;
-      if (this.game.camps.some((o) => !o.dead && Math.hypot(o.tx - tx, o.ty - ty) < Math.min(11, R[0]))) continue;
+      // jamais chez un autre royaume : on s'étend jusqu'à sa frontière
+      const own = w.owner[i], oc = own && this.byId.get(own);
+      if (oc && !oc.dead && oc.kingdom !== c.kingdom) continue;
+      if (this.campsNear(tx, ty, Math.min(11, R[0]))) continue;
       // assez de place autour pour bâtir
       let free = 0;
       for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (w.walkable(tx + dx + 0.5, ty + dy + 0.5)) free++;

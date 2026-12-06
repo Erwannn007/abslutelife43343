@@ -13,6 +13,7 @@ import { Overview } from './Overview.js';
 
 // au-delà de ce nombre de pixels de jeu à l'écran, on passe à la vue de carte
 const OVERVIEW_PIXELS = 2800000;
+const BORDER_CHUNK = 24; // frontières : morceaux de carte refaits et dessinés séparément
 const OVERVIEW_TILE = 12; // pixels (CSS) de large d'une case à l'écran
 
 const SEASON_TINT = [[255, 255, 255], [255, 255, 255], [255, 241, 220], [223, 230, 246]];
@@ -78,7 +79,7 @@ export class Renderer {
       this.grass.setSeason(this.mix);
       b.setTransform(1, 0, 0, 1, -ix, -iy);
       this.terrain.draw(b, ix, iy, bw, bh, bw * bh > CONFIG.GRASS.maxPixels ? 0 : t);
-      if (game.kingdoms && game.mode === 'play') this.drawBorders(b, game);
+      if (game.kingdoms && game.mode === 'play') this.drawBorders(b, game, ix, iy, bw, bh);
       game.effects.drawGround(b);
       this.drawScene(b, game, ix, iy, bw, bh, t);
       if (game.routeView && game.mode === 'play') this.drawRoutes(b, game, t);
@@ -111,52 +112,69 @@ export class Renderer {
   // Territoires des royaumes : voile de la couleur du royaume, plus soutenu le long de la
   // frontière (deux bandes de cases), et frontière épaisse en escalier de pixels (2:1) avec un
   // liseré sombre qui la détache de n'importe quel sol. Recalculés quand le territoire change.
-  drawBorders(b, game) {
-    const w = this.world;
-    if (this.bordersV !== w.ownerVersion || this.bordersW !== w) {
+  drawBorders(b, game, ix, iy, bw, bh) {
+    const w = this.world, W = w.w, H = w.h, N = W * H, CS = BORDER_CHUNK, CW = Math.ceil(W / CS), CH = Math.ceil(H / CS);
+    if (this.bordersW !== w) { this.bordersW = w; this.bordersV = -1; this.bkid = null; this.bchunks = new Map(); }
+    const now = performance.now();
+    // refait au plus toutes les 0,4 s, et seulement les morceaux de carte qui ont changé
+    if (this.bordersV !== w.ownerVersion && (!this.bkid || now - this.bordersT > 400)) {
       this.bordersV = w.ownerVersion;
-      this.bordersW = w;
-      const byK = new Map(), K = (tx, ty) => game.kingdoms.kingdomAt(tx, ty);
+      this.bordersT = now;
+      const K = game.kingdoms, kid = new Array(N).fill(null), old = this.bkid;
+      for (let i = 0; i < N; i++) if (w.owner[i]) kid[i] = K.kingdomAt(i % W, (i / W) | 0);
+      const dirty = new Uint8Array(CW * CH);
+      for (let i = 0; i < N; i++) {
+        if (old && old[i] === kid[i]) continue;
+        const tx = i % W, ty = (i / W) | 0; // une case touche aussi les bandes de ses voisines (2 cases)
+        for (let cy = Math.max(0, (ty - 2) / CS | 0); cy <= Math.min(CH - 1, ((ty + 2) / CS) | 0); cy++)
+          for (let cx = Math.max(0, (tx - 2) / CS | 0); cx <= Math.min(CW - 1, ((tx + 2) / CS) | 0); cx++) dirty[cy * CW + cx] = 1;
+      }
+      this.bkid = kid;
       // distance à la frontière (1 = case du bord, 2 = juste derrière)
-      const W = w.w, band = new Uint8Array(W * w.h), kid = new Array(W * w.h);
-      for (let ty = 0; ty < w.h; ty++) for (let tx = 0; tx < W; tx++) if (w.owner[ty * W + tx]) kid[ty * W + tx] = K(tx, ty);
-      const at = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= w.h ? null : kid[ty * W + tx] || null);
-      for (let ty = 0; ty < w.h; ty++) for (let tx = 0; tx < W; tx++) {
+      const band = new Uint8Array(N);
+      const at = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= H ? null : kid[ty * W + tx]);
+      for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
         const k = kid[ty * W + tx];
         if (k && (at(tx, ty - 1) !== k || at(tx + 1, ty) !== k || at(tx, ty + 1) !== k || at(tx - 1, ty) !== k)) band[ty * W + tx] = 1;
       }
-      for (let ty = 0; ty < w.h; ty++) for (let tx = 0; tx < W; tx++) {
-        const i = ty * W + tx;
-        if (kid[i] && !band[i] && (band[i - W] === 1 || band[i + 1] === 1 || band[i + W] === 1 || band[i - 1] === 1)) band[i] = 2;
-      }
+      for (let i = 0; i < N; i++) if (kid[i] && !band[i] && (band[i - W] === 1 || band[i + 1] === 1 || band[i + W] === 1 || band[i - 1] === 1)) band[i] = 2;
       const tile = (P, sx, sy) => { P.moveTo(sx, sy); P.lineTo(sx + 16, sy + 8); P.lineTo(sx, sy + 16); P.lineTo(sx - 16, sy + 8); P.closePath(); };
-      for (let ty = 0; ty < w.h; ty++) for (let tx = 0; tx < W; tx++) {
-        const k = kid[ty * W + tx];
-        if (!k) continue;
-        let e = byK.get(k);
-        if (!e) byK.set(k, (e = { k, fill: new Path2D(), b1: new Path2D(), b2: new Path2D(), line: new Path2D() }));
-        const sx = (tx - ty) * 16, sy = (tx + ty) * 8 - w.level(tx, ty) * 8;
-        tile(e.fill, sx, sy);
-        const bd = band[ty * W + tx];
-        if (bd === 1) tile(e.b1, sx, sy); else if (bd === 2) tile(e.b2, sx, sy);
-        // bords : haut-droite (ty-1), bas-droite (tx+1), bas-gauche (ty+1), haut-gauche (tx-1)
-        if (at(tx, ty - 1) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx + i, sy + i / 2 + 1, 2, 2);
-        if (at(tx + 1, ty) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx + 14 - i, sy + 7 + i / 2, 2, 2);
-        if (at(tx, ty + 1) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx - i - 2, sy + 13 - i / 2, 2, 2);
-        if (at(tx - 1, ty) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx - 16 + i, sy + 9 - i / 2, 2, 2);
+      for (let ci = 0; ci < CW * CH; ci++) {
+        if (!dirty[ci]) continue;
+        const cx0 = (ci % CW) * CS, cy0 = ((ci / CW) | 0) * CS, byK = new Map();
+        for (let ty = cy0; ty < Math.min(H, cy0 + CS); ty++) for (let tx = cx0; tx < Math.min(W, cx0 + CS); tx++) {
+          const k = kid[ty * W + tx];
+          if (!k) continue;
+          let e = byK.get(k);
+          if (!e) byK.set(k, (e = { k, fill: new Path2D(), b1: new Path2D(), b2: new Path2D(), line: new Path2D() }));
+          const sx = (tx - ty) * 16, sy = (tx + ty) * 8 - w.level(tx, ty) * 8;
+          tile(e.fill, sx, sy);
+          const bd = band[ty * W + tx];
+          if (bd === 1) tile(e.b1, sx, sy); else if (bd === 2) tile(e.b2, sx, sy);
+          // bords : haut-droite (ty-1), bas-droite (tx+1), bas-gauche (ty+1), haut-gauche (tx-1)
+          if (at(tx, ty - 1) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx + i, sy + i / 2 + 1, 2, 2);
+          if (at(tx + 1, ty) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx + 14 - i, sy + 7 + i / 2, 2, 2);
+          if (at(tx, ty + 1) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx - i - 2, sy + 13 - i / 2, 2, 2);
+          if (at(tx - 1, ty) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx - 16 + i, sy + 9 - i / 2, 2, 2);
+        }
+        if (byK.size) this.bchunks.set(ci, [...byK.values()]); else this.bchunks.delete(ci);
       }
-      this.borders = [...byK.values()];
     }
-    for (const e of this.borders) {
-      b.fillStyle = e.k.color;
-      b.globalAlpha = 0.2; b.fill(e.fill);
-      b.globalAlpha = 0.14; b.fill(e.b2);
-      b.globalAlpha = 0.28; b.fill(e.b1);
-      // liseré sombre (un pixel plus bas), puis la frontière elle-même
-      b.globalAlpha = 0.7; b.fillStyle = e.k.banner[0];
-      b.translate(0, 1); b.fill(e.line); b.translate(0, -1);
-      b.globalAlpha = 1; b.fillStyle = e.k.color;
-      b.fill(e.line);
+    // seuls les morceaux à l'écran sont dessinés (bornes du losange d'un carré de CS cases)
+    for (const [ci, list] of this.bchunks) {
+      const cx0 = (ci % CW) * CS, cy0 = ((ci / CW) | 0) * CS, cx1 = cx0 + CS, cy1 = cy0 + CS;
+      if ((cx1 - cy0) * 16 + 16 < ix || (cx0 - cy1) * 16 - 16 > ix + bw || (cx1 + cy1) * 8 + 16 < iy || (cx0 + cy0) * 8 - 40 > iy + bh) continue;
+      for (const e of list) {
+        b.fillStyle = e.k.color;
+        b.globalAlpha = 0.2; b.fill(e.fill);
+        b.globalAlpha = 0.14; b.fill(e.b2);
+        b.globalAlpha = 0.28; b.fill(e.b1);
+        // liseré sombre (un pixel plus bas), puis la frontière elle-même
+        b.globalAlpha = 0.7; b.fillStyle = e.k.banner[0];
+        b.translate(0, 1); b.fill(e.line); b.translate(0, -1);
+        b.globalAlpha = 1; b.fillStyle = e.k.color;
+        b.fill(e.line);
+      }
     }
     b.globalAlpha = 1;
   }

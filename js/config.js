@@ -26,6 +26,10 @@ export const CONFIG = {
 
   SIM: { step: 1 / 60, maxSteps: 6, speeds: [1, 2, 3] },
 
+  // habitants du monde au-delà desquels les naissances ralentissent (iPhone) ; les colonies
+  // partent alors de villages plus petits : la carte se remplit quand même jusqu'aux frontières
+  POP_BUDGET: 1100,
+
   UNITS: { corpseTime: 40, separation: 0.42, spawnHeight: 40 },
 
   COLORS: { void: '#0b1310' },

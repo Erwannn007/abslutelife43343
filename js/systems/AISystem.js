@@ -9,7 +9,7 @@ import { renownTier } from './Nemesis.js';
 //  - courageux : ne fuit jamais ; calme : ne fuit qu'au tout dernier moment
 // Puis il choisit un coup selon son niveau (coups débloqués, recharges, ennemis autour).
 export class AISystem {
-  constructor(game) { this.game = game; this.qa = []; this.qb = []; this.qc = []; }
+  constructor(game) { this.game = game; this.qa = []; this.qb = []; this.qc = []; this.frame = 0; }
 
   // un esclave n'est la cible de personne (ses maîtres le gardent, les siens veulent le libérer)
   // (sauf l'esclave qu'on envoie en première ligne : lui, on le frappe)
@@ -28,7 +28,7 @@ export class AISystem {
     const home = u.home, grid = this.game.grid;
     // on ne regarde que là où un ennemi peut compter (grille spatiale) : autour du village
     // visé pour une chasse, dans un rayon de 10 à 12 cases sinon ; seul un soldat sans village
-    // fouille tout le monde, et seulement s'il ne trouve personne près de lui
+    // regarde plus loin (32 cases), et seulement s'il ne trouve personne près de lui
     let pool;
     if (u.raid) {
       const tg = u.raid.target;
@@ -44,7 +44,7 @@ export class AISystem {
       pool = grid.query(u.x, u.y, u.rebel ? 12 : home ? 10 : 12, this.qa);
     }
     let best = this.pickEnemy(u, pool);
-    if (!best && !u.raid && !u.rebel && !home) best = this.pickEnemy(u, this.game.units);
+    if (!best && !u.raid && !u.rebel && !home) best = this.pickEnemy(u, grid.query(u.x, u.y, 32, this.qa)); // (jamais tout le monde)
     return best;
   }
 
@@ -138,6 +138,8 @@ export class AISystem {
 
   update(dt) {
     this.dt = dt;
+    this.frame = (this.frame + 1) | 0;
+    const odd = this.frame & 1;
     for (const u of this.game.units) {
       if (!u.alive || u.z > 0 || u.aboard) continue; // à bord : le navire le porte
       u.cooldown -= dt;
@@ -151,6 +153,10 @@ export class AISystem {
       if (u.mission) { this.game.contacts.step(u, dt); continue; }
       // ---- villageois : fuir le danger, sinon travailler
       if (u.isCivilian && !u.front) {
+        // hors danger, un villageois ne réfléchit qu'un pas sur deux (avec un pas double) : il
+        // garde sa vitesse entre-temps, le mouvement reste fluide, l'IA coûte moitié moins
+        if ((u.id & 1) === odd && !(u.feared > 0)) continue;
+        const dt2 = dt * 2;
         if (u.feared > 0 && u.fearFrom && u.fearFrom.alive) {
           const dx = u.x - u.fearFrom.x, dy = u.y - u.fearFrom.y, d = Math.hypot(dx, dy) || 1;
           u.vx = (dx / d) * u.stats.speed * 1.1;
@@ -161,10 +167,12 @@ export class AISystem {
         }
         if (u.feared <= 0 && u.retarget <= 0) {
           u.retarget = rand(0.3, 0.6);
-          const e = this.findEnemy(u);
+          // un villageois ne fuit qu'un ennemi à moins de 5 cases : inutile de passer tout le
+          // village en revue (le coût grandissait avec le carré de la population)
+          const e = this.pickEnemy(u, this.game.grid.query(u.x, u.y, 5, this.qa));
           if (e && Math.hypot(e.x - u.x, e.y - u.y) < 5) { u.feared = 1.5; u.fearFrom = e; this.game.work.release(u); continue; }
         }
-        this.game.work.think(u, dt);
+        this.game.work.think(u, u.feared > 0 ? dt : dt2);
         continue;
       }
       // un vaincu à ses pieds : l'achever ou l'épargner
@@ -262,7 +270,9 @@ export class AISystem {
       }
 
       // ---- cible
-      if (!u.target || !u.target.alive || u.retarget <= 0) {
+      // sans adversaire, on ne regarde autour qu'au rythme de `retarget` (pas à chaque pas :
+      // des dizaines de gardes au repos coûtaient plus cher que toute une bataille)
+      if (u.retarget <= 0 || (u.target && !u.target.alive)) {
         u.target = this.findEnemy(u);
         u.retarget = rand(0.4, 0.8);
         // déjà au contact : il garde son adversaire un peu plus longtemps avant de regarder ailleurs
@@ -311,10 +321,15 @@ export class AISystem {
   }
 
   // Un obstacle entre lui et sa cible ? (quelques points sur la ligne droite)
+  // (regardé au plus 4 fois par seconde : la réponse change peu d'un pas à l'autre)
   blocked(u, t, d) {
+    const now = this.game.time;
+    if (u._blkT > now && u._blkO === t) return u._blk;
+    u._blkT = now + 0.25;
+    u._blkO = t;
     const w = this.game.world, n = Math.min(8, Math.ceil(d * 2));
-    for (let i = 1; i < n; i++) { const k = i / n; if (!w.walkable(u.x + (t.x - u.x) * k, u.y + (t.y - u.y) * k)) return true; }
-    return false;
+    for (let i = 1; i < n; i++) { const k = i / n; if (!w.walkable(u.x + (t.x - u.x) * k, u.y + (t.y - u.y) * k)) return (u._blk = true); }
+    return (u._blk = false);
   }
 
   // Siège : remparts fermés, l'assaillant va cogner le pan le plus proche (ou la porte).
@@ -322,8 +337,12 @@ export class AISystem {
     const T = u.raid.target, K = this.game.kingdoms;
     if (!T.walls || !T.walls.sealed || K.inside(u, T)) { u.siegeOn = null; return false; }
     let s = u.siegeOn;
-    if (!s || s.c !== T || !K.wallStands(s)) s = u.siegeOn = K.siegeSpot(T, u);
-    if (!s) return false;
+    if (!s || s.c !== T || !K.wallStands(s)) {
+      // aucun pan à attaquer : on ne refait pas le tour du rempart à chaque pas (1 s)
+      if (u._siegeNo > this.game.time) return false;
+      s = u.siegeOn = K.siegeSpot(T, u);
+      if (!s) { u._siegeNo = this.game.time + 1; return false; }
+    }
     const d = Math.hypot(s.x - u.x, s.y - u.y);
     if (d > 0.5) { this.game.work.goTo(u, s.x, s.y, 0.4); return true; }
     u.vx = u.vy = 0;

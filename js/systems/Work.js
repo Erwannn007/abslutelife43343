@@ -13,6 +13,7 @@ import { SEASONS, WINTER } from './Time.js';
 // campement, puis recommence. La nuit, tout le monde se rassemble autour du feu.
 const WORK_TIME = { chop: 3.2, mine: 3.6, gather: 2.4, hoe: 3, fish: 7, hammer: 3.4 };
 const SEARCH = 16;          // rayon de recherche autour du campement (cases)
+const SEARCH_FAR = 28;      // ... et plus loin quand il n'y a rien autour
 const GROW = {              // durées de pousse (secondes de jeu)
   stump: [60, 120], sapling: [90, 150], bush: [70, 110], wheat1: [22, 30], wheat2: [22, 30],
 };
@@ -58,7 +59,7 @@ export class WorkSystem {
   // ---------------------------------------------------------------- villageois
   think(u, dt) {
     const g = this.game;
-    if (!u.home || !g.camps.includes(u.home)) g.assignHome(u);
+    if (!u.home || u.home.dead) g.assignHome(u); // (jamais camps.includes : coût habitants × villages)
     if (!u.home) { g.ai.wander(u, dt); return; }
     // un marchand en voyage continue sa route, même la nuit
     if (u.task && u.task.trade && u.ageGroup === 'adult') { this.doTask(u, dt); return; }
@@ -195,6 +196,12 @@ export class WorkSystem {
         const p = ok[Math.random() < 0.7 ? 0 : Math.min(1, ok.length - 1)];
         if (p) return { kind: 'build', site: true, tx: s.tx, ty: s.ty, x: p.x, y: p.y, anim: 'hammer', near: 0.55 };
       }
+      // pas de chantier : il va chercher le bois de la prochaine maison (sinon les petites
+      // colonies restaient sans bois, plafonnées, avec un bâtisseur les bras croisés)
+      if ((c.stock.wood || 0) < 24) {
+        const t = this.nearestObj(c.tx, c.ty, HARVEST.lumberjack, SEARCH) || this.nearestObj(c.tx, c.ty, HARVEST.lumberjack, SEARCH_FAR, null, SEARCH);
+        if (t) return this.harvestTask(u, t, 'chop');
+      }
       return { kind: 'build', x: c.x + rand(-1.6, 1.6), y: c.y + rand(-1.6, 1.6), anim: 'hammer' };
     }
     // chasseur et berger : leurs tâches suivent des bêtes qui bougent (systems/Fauna.js)
@@ -218,7 +225,9 @@ export class WorkSystem {
     }
     const keys = HARVEST[job];
     if (!keys) return null;
-    const t = this.nearestObj(c.tx, c.ty, keys, SEARCH, job === 'miner' && Math.random() < 0.4 ? ['iron', 'gold'] : null);
+    const pref = job === 'miner' && Math.random() < 0.4 ? ['iron', 'gold'] : null;
+    // rien autour du village : on va plus loin (steppe, côte, forêt toute coupée)
+    const t = this.nearestObj(c.tx, c.ty, keys, SEARCH, pref) || this.nearestObj(c.tx, c.ty, keys, SEARCH_FAR, pref, SEARCH);
     return t ? this.harvestTask(u, t, JOBS[job].anim) : null;
   }
 
@@ -320,13 +329,14 @@ export class WorkSystem {
   }
 
   // ---- recherches autour du campement
-  nearestObj(cx, cy, keys, R, prefer = null) {
+  nearestObj(cx, cy, keys, R, prefer = null, from = 1) {
     const w = this.game.world, ids = new Set(keys.map((k) => OBJ[k])), pref = prefer ? new Set(prefer.map((k) => OBJ[k])) : null;
     let fallback = null;
-    for (let r = 1; r <= R; r++) {
+    for (let r = from; r <= R; r++) {
       for (let dy = -r; dy <= r; dy++) {
-        for (let dx = -r; dx <= r; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        // le tour du carré seulement (les rangées du milieu : deux cases)
+        const edge = dy === -r || dy === r;
+        for (let dx = -r; dx <= r; dx += edge ? 1 : 2 * r) {
           const tx = cx + dx, ty = cy + dy;
           if (tx < 0 || ty < 0 || tx >= w.w || ty >= w.h) continue;
           const i = ty * w.w + tx;

@@ -251,13 +251,19 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   des villages (la capitale porte le nom du royaume ; très dézoomé, capitales seules).
 - **Envies des peuples** (`entities/drives.js`, `DRIVES` / `driveOf(type)`) : `expand` (fréquence des
   colonies), `build` (maisons plus tôt, chantiers plus rapides), `army` (part de l'armée en paix),
-  `reach` (distance des colonies), `max` (colonies au plus), `early` (essaime avant la grande salle),
-  `desc` (affiché dans `RealmPanel`). Romains, gobelins et Ottomans très expansionnistes, hommes-ours
-  casaniers. `Kingdoms` tente une colonie toutes les `COLONIZE_EVERY` (8 s) par colonie
-  (population voulue `max(7, 14 / expand)`) ; maisons en bois seul, grande salle `{ wood: 14, stone: 4 }` ;
-  `findSpot` cherche d'abord un terrain plat puis, à défaut, sur le relief (rayon 10). En paix, l'armée
+  `reach` (distance des colonies), `early` (essaime avant la grande salle), `desc` (affiché dans
+  `RealmPanel`). Romains, gobelins et Ottomans très expansionnistes, hommes-ours casaniers.
+  **Aucun plafond de colonies** : un royaume s'étend jusqu'à toucher ses voisins (`colonySpot`
+  refuse les cases d'un autre royaume, espacement via `campsNear`, grille de carrés de 16 cases),
+  puis outre-mer s'il a un port. Chaque colonie tente sa chance toutes les `COLONIZE_EVERY` (8 s,
+  tours décalés `c._ct`) ; population voulue `max(7, 14 / expand)` (moins quand le monde est
+  peuplé, `game.crowd`) ; un village enclavé ne cherche plus qu'une fois par an (`c._full`).
+  Maisons en bois seul, grande salle `{ wood: 14, stone: 4 }` ; `findSpot` cherche d'abord un
+  terrain plat puis le relief (rayon 10). Sans chantier, le bâtisseur coupe du bois ; les ouvriers
+  cherchent jusqu'à `SEARCH_FAR` quand il n'y a rien autour (`Work.findTask`). En paix, l'armée
   suit le développement du village (`Population.armyTarget`) et les gardes patrouillent tout le
-  territoire (`AISystem.wander`).
+  territoire (`AISystem.wander`). **Plafond doux** `CONFIG.POP_BUDGET` (1100 habitants) : au-delà
+  de 70 %, les naissances ralentissent (`Population.crowdK`).
 - **Esclavage** `systems/Slavery.js` : capture (choix `capture` dans `Nemesis.decide`), chasses
   aux esclaves (`u.raid`), destins annuels, libération, révolte (`u.rebel`), retour au village
   (`u.runTo`). Un esclave a `role: 'slave'`, `u.slave = { master, origin… }` et prend la faction
@@ -391,6 +397,13 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   gardés ; particules (1400) et textes (40) plafonnés ; halos de nuit précalculés.
 - Les corps immobiles ne sont plus simulés (`u.still`) ; les défunts quittent
   `camp.members` chaque année.
+- Grille spatiale en listes chaînées par case (`head` / `next`, cases touchées vidées au pas
+  suivant) : reconstruite en temps proportionnel aux individus, pas à la taille du monde.
+- Un soldat sans adversaire ne cherche qu'au rythme de `u.retarget` ; un villageois hors danger
+  ne réfléchit qu'un pas sur deux (pas double, `AISystem.frame`) et ne regarde qu'à 5 cases ;
+  `blocked` gardé 0,25 s, `siegeSpot` raté gardé 1 s ; jamais `camps.includes` par individu.
+- Frontières (`Renderer.drawBorders`) découpées en morceaux de `BORDER_CHUNK` cases : seuls les
+  morceaux changés sont refaits (0,4 s au plus), seuls ceux à l'écran sont dessinés.
 - Mesurer avant d'optimiser : grande bataille en x3 dans Chromium (Playwright), temps par
   système et profil CPU.
 
