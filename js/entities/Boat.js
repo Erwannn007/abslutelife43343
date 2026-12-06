@@ -41,11 +41,13 @@ export class Boat {
   get name() { return BOAT_KINDS[this.kind].name; }
 
   // usage : voile, cargaison et solidité de la coque
-  setKind(kind) {
+  // cannon : canons de fer aux bords (navires de guerre d'un royaume qui a la poudre)
+  setKind(kind, cannon = this.cannon) {
     this.kind = kind;
-    const key = `boat|${kind}|${this.banner.join()}`;
+    this.cannon = !!cannon && kind === 'war';
+    const key = `boat|${kind}|${this.banner.join()}|${this.cannon ? 1 : 0}`;
     let look = LOOKS.get(key);
-    if (!look) { look = MODELS.boat.boatLook({ kind, banner: this.banner }); LOOKS.set(key, look); }
+    if (!look) { look = MODELS.boat.boatLook({ kind, banner: this.banner, cannon: this.cannon }); LOOKS.set(key, look); }
     this.gfx = { model: 'boat', look, key, scale: look.scale };
     const r = this.maxHp ? this.hp / this.maxHp : 1;
     this.maxHp = BOAT_KINDS[kind].hp;

@@ -34,6 +34,7 @@ export const TECHS = {
   steel: { age: 3, name: 'Acier', cost: 76, needs: ['iron'], desc: "Lames d'acier : +20 % de dégâts, +10 % de vie, recrues de niveau 4.", fx: { atk: 1.2, hp: 1.1, recruit: 4 } },
   cartography: { age: 3, name: 'Cartographie', cost: 66, desc: 'Caravanes et colons vont 60 % plus loin.', fx: { range: 1.6 } },
   banking: { age: 3, name: 'Banque', cost: 70, needs: ['coinage'], desc: "L'or des coffres nourrit le savoir.", fx: { bank: 1 } },
+  gunpowder: { age: 3, name: 'Poudre à canon', cost: 80, needs: ['iron'], desc: 'Canons : les navires de guerre tirent des boulets, les ports se défendent seuls.', fx: { guns: 1 } },
   engineering: { age: 3, name: 'Génie', cost: 70, needs: ['fortify'], desc: 'Béliers : les remparts ennemis tombent deux fois plus vite.', fx: { siege: 2 } },
   // ---- âge d'or
   legend: { age: 4, name: 'Légendes', cost: 120, needs: ['steel'], desc: 'Héros : recrues de niveau 5, +10 % de dégâts.', fx: { atk: 1.1, recruit: 5 } },
@@ -45,24 +46,24 @@ export const TECH_KEYS = Object.keys(TECHS);
 // Goûts des peuples (poids de choix des recherches) : les orcs forgent, les humains
 // commercent, les gobelins bricolent, les hommes-ours élèvent et bâtissent.
 export const CULTURE = {
-  knight: { market: 1.6, wheel: 1.4, writing: 1.4, coinage: 1.5, roads: 1.3, fortify: 1.3, banking: 1.4 },
+  knight: { gunpowder: 1.2, market: 1.6, wheel: 1.4, writing: 1.4, coinage: 1.5, roads: 1.3, fortify: 1.3, banking: 1.4 },
   samurai: { bronze: 1.4, iron: 1.5, steel: 1.8, writing: 1.5, masonry: 1.3, legend: 1.5 },
-  goblin: { wheel: 1.8, market: 1.5, coinage: 1.5, engineering: 1.6, cartography: 1.4 },
+  goblin: { gunpowder: 1.7, wheel: 1.8, market: 1.5, coinage: 1.5, engineering: 1.6, cartography: 1.4 },
   orc: { bronze: 1.8, iron: 1.8, steel: 1.6, engineering: 1.5, husbandry: 1.3, writing: 0.6, banking: 0.6 },
   roman: { roads: 2, masonry: 1.6, engineering: 1.8, fortify: 1.5, writing: 1.4, iron: 1.3, steel: 1.2 },
-  ottoman: { market: 1.6, coinage: 1.6, banking: 1.4, steel: 1.5, engineering: 1.5, medicine: 1.4, cartography: 1.3 },
+  ottoman: { gunpowder: 2, market: 1.6, coinage: 1.6, banking: 1.4, steel: 1.5, engineering: 1.5, medicine: 1.4, cartography: 1.3 },
   bear: { husbandry: 1.8, agriculture: 1.5, masonry: 1.4, fortify: 1.4, medicine: 1.4 },
 };
 
 // Bonus cumulés d'un ensemble de techniques
 export function bonusOf(techs) {
-  const b = { atk: 1, hp: 1, grow: 1, herd: 1, build: 1, lore: 1, wall: 1, gold: 1, range: 1, siege: 1, births: 1, life: 0, recruit: 1, bank: 0 };
+  const b = { atk: 1, hp: 1, grow: 1, herd: 1, build: 1, lore: 1, wall: 1, gold: 1, range: 1, siege: 1, births: 1, life: 0, recruit: 1, bank: 0, guns: 0 };
   for (const key of techs) {
     const fx = TECHS[key] && TECHS[key].fx;
     if (!fx) continue;
     for (const [k, v] of Object.entries(fx)) {
       if (k === 'recruit') b.recruit = Math.max(b.recruit, v);
-      else if (k === 'life' || k === 'bank') b[k] += v;
+      else if (k === 'life' || k === 'bank' || k === 'guns') b[k] += v;
       else b[k] *= v;
     }
   }

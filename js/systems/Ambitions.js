@@ -121,9 +121,9 @@ export class Ambitions {
     const g = this.game;
     let best = null, bs = Infinity;
     for (const o of g.kingdoms.alive) {
-      if (o === k || !o.capital || !k.capital) continue;
+      if (o === k || !o.capital || !k.capital || !g.contacts.knows(k, o)) continue; // un royaume connu
+      if (!g.navy.reaches(k, o.capital.x, o.capital.y)) continue; // et qu'on peut atteindre
       const d = Math.hypot(o.capital.x - k.capital.x, o.capital.y - k.capital.y);
-      if (d > 70) continue;
       const s = g.diplomacy.power(o) * 3 + d * 0.3 - (g.diplomacy.rel(k, o).state === 'alliance' ? -50 : 0);
       if (s < bs) { bs = s; best = o; }
     }

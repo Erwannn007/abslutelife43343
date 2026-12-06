@@ -72,7 +72,7 @@ export class RealmPanel {
       flag,
       el('div', { class: 'realm-body' }, [
         name, king,
-        el('div', { class: 'realm-stats', text: `${k.settlements.length} ${k.settlements.length > 1 ? 'colonies' : 'colonie'} · ${members.length} hab. · ${soldiers} soldats${slaves ? ` · ${slaves} esclaves` : ''}` }),
+        el('div', { class: 'realm-stats', text: `${k.settlements.length} ${k.settlements.length > 1 ? 'colonies' : 'colonie'} · ${members.length} hab. · ${soldiers} soldats${slaves ? ` · ${slaves} esclaves` : ''} · connaît ${[...(k.known || [])].filter((o) => !o.fallen).length} royaume${[...(k.known || [])].filter((o) => !o.fallen).length > 1 ? 's' : ''}` }),
         this.researchBar(k, true),
       ]),
     ]);

@@ -147,6 +147,8 @@ export class AISystem {
       if (u.escaping) { this.escape(u); continue; }
       // libéré ou évadé : il rentre chez les siens (en évitant ses anciens maîtres)
       if (u.runTo) { this.runHome(u); continue; }
+      // explorateur, émissaire : en mission au loin (systems/Contacts.js)
+      if (u.mission) { this.game.contacts.step(u, dt); continue; }
       // ---- villageois : fuir le danger, sinon travailler
       if (u.isCivilian && !u.front) {
         if (u.feared > 0 && u.fearFrom && u.fearFrom.alive) {

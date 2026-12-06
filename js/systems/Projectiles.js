@@ -49,6 +49,7 @@ export class Projectiles {
       const sx = (p.x - p.y) * 16, sy = (p.x + p.y) * 8;
       if (p.kind === 'bolt' && Math.random() < 0.7) g.effects.ember(sx, sy - p.z + 10, '#c87aff');
       if (p.kind === 'bomb' && Math.random() < 0.5) g.effects.ember(sx, sy - p.z + 12, '#ffd34a');
+      if (p.kind === 'ball' && Math.random() < 0.35) g.effects.ember(sx, sy - p.z + 10, '#6a6480');
       let done = false;
       if (p.spec.arc) {
         if (p.vz < 0 && p.z <= g.world.groundZ(p.x, p.y)) { if (p.spec.onLand) p.spec.onLand(p); else this.explode(p); done = true; }
@@ -85,7 +86,12 @@ export class Projectiles {
     for (const p of this.list) {
       if (p.delay > 0) continue;
       const x = Math.round((p.x - p.y) * 16), y = Math.round((p.x + p.y) * 8 - p.z) - 10;
-      if (p.kind === 'bomb') {
+      if (p.kind === 'ball') {
+        // boulet de canon : sphère de fer, reflet en haut à gauche
+        b.fillStyle = '#0c0e12'; b.fillRect(x - 2, y - 2, 4, 4);
+        b.fillStyle = '#262a34'; b.fillRect(x - 1, y - 1, 2, 2);
+        b.fillStyle = '#5e6678'; b.fillRect(x - 1, y - 1, 1, 1);
+      } else if (p.kind === 'bomb') {
         b.fillStyle = '#14101c'; b.fillRect(x - 2, y - 2, 5, 5);
         b.fillStyle = '#3a3448'; b.fillRect(x - 1, y - 1, 3, 3);
         b.fillStyle = '#8a8498'; b.fillRect(x - 1, y - 1, 1, 1);

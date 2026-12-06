@@ -88,13 +88,48 @@ export class Kingdoms {
     if (!c.isVillage && pop >= 4 && c.canAfford('hall')) kind = 'hall';
     else if (c.isVillage && pop >= 8 && !c.count('market') && this.game.tech.has(c.kingdom, 'market') && c.canAfford('market')) kind = 'market'; // un marché pour le commerce
     else if (houses < MAX_HOUSES && c.canAfford('house') && !saving && (houses < Math.ceil(pop / 3) + 1 || pop >= c.cap - 4)) kind = 'house';
+    // un port pour prendre la mer : village côtier, ou royaume qui n'en a encore aucun
+    let spot = null;
+    if (!kind && (c.isVillage || (c.kingdom && c === c.kingdom.capital && pop >= 10)) && pop >= 6 && !c.count('port') && c.canAfford('port') && c.kingdom && (c._portT || 0) <= this.game.time) {
+      const ports = this.game.navy.portsOf(c.kingdom).length;
+      if (ports < 3 && (spot = this.findPortSpot(c))) kind = 'port';
+      else c._portT = this.game.time + 40; // pas de rive utile : on réessaiera plus tard
+    }
     if (!kind) { this.planWalls(c); return; }
-    const spot = this.findSpot(c, kind);
+    spot = spot || this.findSpot(c, kind);
     if (!spot) { if (kind === 'house') this.planWalls(c); return; }
     c.pay(kind);
     this.game.world.setObj(spot.tx, spot.ty, OBJ.site);
     c.site = { kind, tx: spot.tx, ty: spot.ty, work: 0, need: BUILDINGS[kind].work };
+    if (kind === 'port') c.site.o = spot.o;
     this.ensureBuilder(c);
+  }
+
+  // Une case de rive dans le territoire, au bord d'une vraie mer (pas une mare), assez basse,
+  // avec la terre derrière (pour embarquer) ; la jetée s'avance sur l'eau (o : vers +x -x +y -y).
+  findPortSpot(c) {
+    const w = this.game.world, N = this.game.navy;
+    if (!w.sea || !N.seaSize) return null;
+    const R = Math.ceil(c.radius) + 5, D = [[1, 0], [-1, 0], [0, 1], [0, -1]], cands = [];
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      const tx = c.tx + dx, ty = c.ty + dy;
+      if (tx < 3 || ty < 3 || tx >= w.w - 3 || ty >= w.h - 3) continue;
+      const i = w.idx(tx, ty), t = TILES[w.tiles[i]];
+      if (t.liquid || !t.walk || w.objs[i] || w.reserved.has(i) || w.levels[i] > 1 || c.badSpots?.has(i)) continue;
+      const own = w.owner[i];
+      if (own && own !== c.id) continue;
+      for (let o = 0; o < 4; o++) {
+        const [ox, oy] = D[o], j = w.idx(tx + ox, ty + oy), j2 = w.idx(tx + ox * 2, ty + oy * 2);
+        if (!w.sea[j] || N.seaSize[w.sea[j]] < 40 || !w.sea[j2]) continue;
+        if (!w.walkable(tx - ox + 0.5, ty - oy + 0.5)) continue;
+        if (OBJECTS[w.objs[w.idx(tx - ox, ty - oy)]]?.building) continue;
+        if (this.someoneOn(tx, ty)) continue;
+        cands.push({ tx, ty, o, d: Math.hypot(dx, dy) });
+      }
+    }
+    if (!cands.length) return null;
+    cands.sort((a, b) => a.d - b.d);
+    return pick(cands.slice(0, 4));
   }
 
   // Une case libre et plate autour du feu, sans coller un autre bâtiment (on garde des rues).
@@ -160,8 +195,13 @@ export class Kingdoms {
     if (s.work < s.need) return;
     const g = this.game, w = g.world;
     if (s.kind === 'wall' || s.kind === 'gate') { this.wallDone(c, s); return; }
-    w.setObj(s.tx, s.ty, OBJ[`${s.kind}_${c.type.id}`] || OBJ[`${s.kind}_knight`]);
-    c.buildings.push({ kind: s.kind, tx: s.tx, ty: s.ty });
+    if (s.kind === 'port') {
+      w.setObj(s.tx, s.ty, OBJ[`port_${c.type.id}_${s.o}`] || OBJ[`port_knight_${s.o}`]);
+      c.buildings.push({ kind: 'port', tx: s.tx, ty: s.ty, o: s.o });
+    } else {
+      w.setObj(s.tx, s.ty, OBJ[`${s.kind}_${c.type.id}`] || OBJ[`${s.kind}_knight`]);
+      c.buildings.push({ kind: s.kind, tx: s.tx, ty: s.ty });
+    }
     c.site = null;
     if (s.kind !== 'wall' && s.kind !== 'gate') g.roads.street(c, s.tx, s.ty); // une rue jusqu'au feu
     const sx = (s.tx - s.ty) * 16, sy = (s.tx + s.ty + 1) * 8 - w.level(s.tx, s.ty) * 8;
@@ -169,6 +209,7 @@ export class Kingdoms {
     g.effects.sparkle(sx, sy - 20, ['#ffe07a', '#ffffff', '#e0b23a'], 14);
     this.claim(c);
     if (s.kind === 'hall') g.bus.emit('realm', { kind: 'village', c, k: c.kingdom });
+    if (s.kind === 'port') { g.navy.dockFleet(); g.bus.emit('realm', { kind: 'port', c, k: c.kingdom }); }
   }
 
   // ---------------------------------------------------------------- remparts
@@ -478,7 +519,7 @@ export class Kingdoms {
       if (tx < 4 || ty < 4 || tx >= w.w - 4 || ty >= w.h - 4) continue;
       const i = w.idx(tx, ty);
       if (w.objs[i] || !w.walkable(tx + 0.5, ty + 0.5) || !TILES[w.tiles[i]].grassy) continue;
-      if (far && w.isle && (w.isle[i] === home || !N.trip(home, tx + 0.5, ty + 0.5, w.isle[i]))) continue;
+      if (far && w.isle && (w.isle[i] === home || !c.kingdom || !N.canSail(c.kingdom, home, tx + 0.5, ty + 0.5))) continue;
       if (this.game.camps.some((o) => !o.dead && Math.hypot(o.tx - tx, o.ty - ty) < 11)) continue;
       // assez de place autour pour bâtir
       let free = 0;

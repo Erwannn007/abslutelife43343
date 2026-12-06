@@ -20,6 +20,10 @@ export const CAP = 14;          // passagers au plus
 const MAX_FLEET = 6;            // navires d'un royaume à la fois
 const SPEED = 2.6;              // cases par seconde
 const TRIP_TTL = 60;            // un trajet calculé sert une minute
+const PORT_DIR = [[1, 0], [-1, 0], [0, 1], [0, -1]]; // jetée du port vers +x, -x, +y, -y
+const GUN_RANGE = 5.5;          // portée des canons d'un navire
+const PORT_RANGE = 6.5;         // portée de la batterie d'un port
+const BALL_SPEED = 7;           // cases par seconde
 const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 export class Navy {
@@ -32,6 +36,8 @@ export class Navy {
     this.fightT = 0;
     this.rescueT = 0;
     this.q = null; this.prev = null; this.stamp = null; this.pass = 0;
+    this.guns = new Map();      // port "tx,ty" → recharge de sa batterie
+    this.qa = [];
   }
 
   // ---------------------------------------------------------------- îles et mers
@@ -40,6 +46,7 @@ export class Navy {
     this.boats.length = 0;
     this.scan(world);
     this.rescueAll();
+    if (this.game.kingdoms) this.dockFleet();
   }
 
   // Composantes de terre (îles) et d'eau (mers), et rives de chaque île.
@@ -66,7 +73,11 @@ export class Navy {
       }
     }
     world.isle = isle; world.sea = sea;
+    const size = new Uint32Array(ns + 1);
+    for (let i = 0; i < n; i++) if (sea[i]) size[sea[i]]++;
+    this.seaSize = size;
     this.coast.clear();
+    this.isleSeas = new Map(); // île → Set des mers qui la baignent
     for (let i = 0; i < n; i++) {
       if (!isle[i]) continue;
       const x = i % w, y = (i - x) / w;
@@ -78,6 +89,9 @@ export class Navy {
         let list = this.coast.get(isle[i]);
         if (!list) this.coast.set(isle[i], (list = []));
         list.push({ i, w: j, s: sea[j] });
+        let ss = this.isleSeas.get(isle[i]);
+        if (!ss) this.isleSeas.set(isle[i], (ss = new Set()));
+        ss.add(sea[j]);
         break;
       }
     }
@@ -92,8 +106,9 @@ export class Navy {
   }
 
   // Trajet de l'île a vers le point (x, y) de l'île b : port d'embarquement, rive d'arrivée.
-  trip(a, x, y, b) {
-    const W = this.game.world, key = `${a}>${(x | 0) >> 2},${(y | 0) >> 2}`, now = this.game.time;
+  // Avec un port (P), on embarque au bout de sa jetée et l'on rentre y mouiller.
+  trip(a, x, y, b, P = null) {
+    const W = this.game.world, key = `${P ? `p${P.tx},${P.ty}` : a}>${(x | 0) >> 2},${(y | 0) >> 2}`, now = this.game.time;
     const old = this.trips.get(key);
     if (old !== undefined && now - old.t < TRIP_TTL) return old.v;
     const dist = (i, px, py) => { const cx = i % W.w, cy = (i - cx) / W.w; return Math.hypot(cx + 0.5 - px, cy + 0.5 - py); };
@@ -103,7 +118,19 @@ export class Navy {
       if (d < bd && W.walkGrid()[c.i]) { bd = d; land = c; }
     }
     let v = null;
-    if (land) {
+    if (land && P) {
+      // case de rive dans la même mer que le port
+      land = null; bd = 1e9;
+      for (const c of this.coast.get(b) || []) {
+        if (c.s !== P.sea || !W.walkGrid()[c.i]) continue;
+        const d = dist(c.i, x, y);
+        if (d < bd) { bd = d; land = c; }
+      }
+      if (land) {
+        const cx = (i) => (i % W.w) + 0.5, cy = (i) => Math.floor(i / W.w) + 0.5;
+        v = { key, a, b, port: P, ex: P.ex, ey: P.ey, ew: P.w, wx: P.bx, wy: P.by, lx: cx(land.i), ly: cy(land.i), lw: land.w, lwx: cx(land.w), lwy: cy(land.w) };
+      }
+    } else if (land) {
       const lx = (land.i % W.w) + 0.5, ly = Math.floor(land.i / W.w) + 0.5;
       let emb = null; bd = 1e9;
       for (const c of this.coast.get(a) || []) {
@@ -132,28 +159,114 @@ export class Navy {
     // on ne prend la mer que pour un vrai voyage : guerre, chasse aux esclaves, commerce,
     // fuite ou départ au loin, ou rejoindre sa maison (colons) ; jamais pour un arbre d'en face
     const home = u.home && !u.home.dead && this.isleAt(u.home.x, u.home.y) === b;
-    if (!u.raid && !u.runTo && !(u.task && u.task.trade) && !home) return undefined;
-    const T = this.trip(a, x, y, b);
+    if (!u.raid && !u.runTo && !u.mission && !(u.task && u.task.trade) && !home) return undefined;
+    // un royaume prend la mer depuis ses ports ; sans port, seuls les fuyards et les colons
+    // qui rentrent chez eux bricolent une embarcation sur la rive
+    const P = this.portFor(this.kingdomOf(u), a, x, y, u);
+    if (!P && !u.runTo && !home) return undefined;
+    const T = this.trip(a, x, y, b, P);
     if (!T) return undefined;
-    if (Math.hypot(T.ex - u.x, T.ey - u.y) > 1) { this.game.work.walk(u, T.ex, T.ey, 0.8); return false; }
+    if (Math.hypot(T.ex - u.x, T.ey - u.y) > (P ? 1.2 : 1)) { this.game.work.walk(u, T.ex, T.ey, 0.8); return false; }
     this.board(u, T);
     return false;
   }
 
-  kingdomOf(u) { return (u.home && u.home.kingdom) || (u.raid && u.raid.k) || null; }
+  kingdomOf(u) { return (u.raid && u.raid.k) || (u.mission && u.mission.k) || (u.home && u.home.kingdom) || null; }
+
+  // ---------------------------------------------------------------- ports
+  // Ports d'un royaume (gardés 2 s) : { c, tx, ty, o, isle, sea, w (case d'eau), bx, by
+  // (mouillage au bout de la jetée), ex, ey (embarquement, sur la terre derrière) }.
+  portsOf(k) {
+    if (!k) return [];
+    const now = this.game.time;
+    if (k._ports && now - k._ports.t < 2) return k._ports.list;
+    const W = this.game.world, list = [];
+    for (const c of k.settlements) {
+      if (c.dead) continue;
+      for (const b of c.buildings) {
+        if (b.kind !== 'port') continue;
+        const P = this.portInfo(b.tx, b.ty, b.o, c);
+        if (P) list.push(P);
+      }
+    }
+    k._ports = { t: now, list };
+    return list;
+  }
+
+  portInfo(tx, ty, o, c = null) {
+    const W = this.game.world;
+    if (!W.sea) return null;
+    const [dx, dy] = PORT_DIR[o | 0];
+    const wx = tx + dx, wy = ty + dy;
+    if (wx < 0 || wy < 0 || wx >= W.w || wy >= W.h) return null;
+    const w = W.idx(wx, wy), sea = W.sea[w];
+    if (!sea) return null; // la mer a été comblée
+    // mouillage au bout de la jetée (encore dans l'eau), embarquement sur la case derrière
+    const fx = wx + 0.5 + dx * 0.45, fy = wy + 0.5 + dy * 0.45;
+    const deep = TILES[W.tiles[W.idx(fx | 0, fy | 0)]].liquid;
+    const ex = tx + 0.5 - dx, ey = ty + 0.5 - dy;
+    return { c, tx, ty, o, isle: this.isleAt(ex, ey), sea, w, bx: deep ? fx : wx + 0.5, by: deep ? fy : wy + 0.5, ex, ey };
+  }
+
+  // Un port de k sur l'île a d'où l'on peut atteindre (x, y) : le plus proche de u.
+  portFor(k, a, x, y, u = null) {
+    const b = this.isleAt(x, y), seas = this.isleSeas && this.isleSeas.get(b);
+    if (!seas) return null;
+    let best = null, bd = 1e9;
+    for (const P of this.portsOf(k)) {
+      if (P.isle !== a || !seas.has(P.sea)) continue;
+      const d = u ? Math.hypot(P.ex - u.x, P.ey - u.y) : 0;
+      if (d < bd) { bd = d; best = P; }
+    }
+    return best;
+  }
+
+  // k peut-il gagner (x, y) depuis l'île `isle` ? (même île, ou un port qui y mène)
+  canSail(k, isle, x, y) {
+    const b = this.isleAt(x, y);
+    if (!b) return false;
+    if (b === isle) return true;
+    return !!this.portFor(k, isle, x, y);
+  }
+
+  // Depuis n'importe laquelle de ses îles (pour la guerre et le commerce lointain).
+  reaches(k, x, y) {
+    const b = this.isleAt(x, y);
+    if (!k || !b) return false;
+    for (const c of k.settlements) if (!c.dead && this.isleAt(c.x, c.y) === b) return true;
+    const seas = this.isleSeas && this.isleSeas.get(b);
+    return !!seas && this.portsOf(k).some((P) => seas.has(P.sea));
+  }
+
+  // Une flotte mouille à chaque port (un navire au moins, même sans passager).
+  dockFleet() {
+    for (const k of this.game.kingdoms.alive) {
+      k._ports = null;
+      for (const P of this.portsOf(k)) {
+        if (this.boats.some((o) => o.state === 'dock' && Math.hypot(o.x - P.bx, o.y - P.by) < 1.2)) continue;
+        if (this.boats.filter((o) => o.kingdom === k).length >= MAX_FLEET) break;
+        const b = new Boat(P.bx, P.by, null, k, k.faction, k.banner);
+        b.setKind('war', this.game.tech.has(k, 'gunpowder')); // la flotte du port garde la rade
+        b.port = P;
+        b.face(P.bx - P.ex, P.by - P.ey);
+        this.boats.push(b);
+      }
+    }
+  }
 
   board(u, T) {
     const g = this.game, k = this.kingdomOf(u);
-    let boat = this.boats.find((o) => o.state === 'dock' && o.kingdom === k && o.faction === (k ? o.faction : u.faction) && o.trip.key === T.key && o.passengers.length < CAP);
+    let boat = this.boats.find((o) => o.state === 'dock' && o.kingdom === k && o.faction === (k ? o.faction : u.faction) && o.trip && o.trip.key === T.key && o.passengers.length < CAP);
     if (!boat) {
       // un navire à quai, libre, dans ce même port
       boat = this.boats.find((o) => o.state === 'dock' && o.kingdom === k && !o.passengers.length && Math.hypot(o.x - T.wx, o.y - T.wy) < 3);
-      if (boat) boat.trip = T;
+      if (boat) { boat.trip = T; boat.x = T.wx; boat.y = T.wy; }
     }
     if (!boat) {
       if (this.boats.filter((o) => o.kingdom === k).length >= MAX_FLEET) { u.vx = u.vy = 0; u.setState('idle'); return; } // il attend un navire
       const banner = k ? k.banner : FACTIONS[u.faction].banner;
-      boat = new Boat(T.wx + rand(-0.2, 0.2), T.wy + rand(-0.2, 0.2), T, k, u.faction, banner);
+      boat = new Boat(T.wx + (T.port ? 0 : rand(-0.2, 0.2)), T.wy + (T.port ? 0 : rand(-0.2, 0.2)), T, k, u.faction, banner);
+      boat.port = T.port || null;
       boat.face(T.lwx - T.wx, T.lwy - T.wy);
       this.boats.push(boat);
       g.effects.bits(boat.sx, boat.sy - 4, ['#946036', '#6e4424', '#cc9e68'], 8);
@@ -189,7 +302,7 @@ export class Navy {
         if (b.passengers.length) {
           b.wait -= dt;
           if (b.wait <= 0 || b.passengers.length >= CAP) this.depart(b);
-        } else if ((b.idleT += dt) > 90) { this.boats.splice(i, 1); g.effects.bits(b.sx, b.sy - 4, ['#946036', '#6e4424'], 6); }
+        } else if ((b.idleT += dt) > 90 && !this.moored(b)) { this.boats.splice(i, 1); g.effects.bits(b.sx, b.sy - 4, ['#946036', '#6e4424'], 6); }
         continue;
       }
       // en mer : il suit son chemin d'eau, l'écume jaillit à la proue
@@ -204,10 +317,18 @@ export class Navy {
     if ((this.rescueT -= dt) <= 0) { this.rescueT = 3; this.rescueAll(); }
   }
 
+  // Un navire à quai dans un port de son royaume y reste (le premier de chaque port).
+  moored(b) {
+    if (!b.port || !b.kingdom || b.kingdom.fallen) return false;
+    const P = this.portsOf(b.kingdom).find((p) => p.tx === b.port.tx && p.ty === b.port.ty);
+    if (!P) return false;
+    return this.boats.find((o) => o.state === 'dock' && o.port && o.port.tx === P.tx && o.port.ty === P.ty) === b;
+  }
+
   depart(b) {
     const P = b.passengers;
     const war = P.filter((u) => u.raid && u.role === 'soldier').length, merch = P.some((u) => u.job === 'merchant');
-    b.setKind(war ? 'war' : merch ? 'trade' : P.some((u) => u.role === 'soldier') && P.every((u) => u.role === 'soldier') ? 'war' : 'colony');
+    b.setKind(war ? 'war' : merch ? 'trade' : P.some((u) => u.role === 'soldier') && P.every((u) => u.role === 'soldier') ? 'war' : 'colony', this.game.tech.has(b.kingdom, 'gunpowder'));
     b.path = this.waterPath(b.x, b.y, b.trip.lw);
     if (!b.path) { // plus de chemin (carte retouchée) : tout le monde redescend
       for (const u of P) this.drop(u, b.trip.ex, b.trip.ey);
@@ -242,6 +363,7 @@ export class Navy {
     P.length = 0;
     b.state = 'back';
     b.path = this.waterPath(b.x, b.y, T.ew) || [];
+    if (T.port) { b.path.push({ x: T.port.bx, y: T.port.by }); b.port = T.port; }
   }
 
   drop(u, x, y) {
@@ -346,9 +468,123 @@ export class Navy {
       if (!a._fought || a._fought !== t) { a._fought = t; t._fought = t._fought || a; if (!a._told) { a._told = true; g.bus.emit('war', { kind: 'sea_battle', a: a.kingdom, b: t.kingdom }); } }
       if (t.hp <= 0) this.sink(t, crew[0]);
     }
+    this.cannons(0.6);
   }
 
-  sink(b, by) {
+  // ---------------------------------------------------------------- canons
+  // Galions (poudre à canon) : une bordée vers un navire ennemi, ou vers les ennemis sur la
+  // rive (débarquement, côtes) ; ports : la batterie tire sur les navires des royaumes en guerre.
+  cannons(dt) {
+    const g = this.game, D = g.diplomacy;
+    for (const a of this.boats) {
+      // la poudre vient d'être découverte : la flotte au port reçoit ses canons
+      if (a.state === 'dock' && a.kind === 'war' && !a.cannon && !a.passengers.length && g.tech.has(a.kingdom, 'gunpowder')) a.setKind('war', true);
+      if (!a.cannon || (a.state !== 'sail' && a.state !== 'back')) continue;
+      if ((a.gunT = (a.gunT || 0) - dt) > 0) continue;
+      const crew = this.crew(a);
+      if (!crew.length) continue;
+      let t = null, bd = GUN_RANGE;
+      for (const o of this.boats) {
+        if (o === a || o.state === 'sink' || !o.passengers.length) continue;
+        const d = Math.hypot(o.x - a.x, o.y - a.y);
+        if (d < bd && this.hostileBoats(a, o)) { bd = d; t = o; }
+      }
+      if (t) { this.broadside(a, t, crew[0], 2); a.gunT = 2.6; continue; }
+      // à défaut, ceux qui attendent sur la rive
+      let u = null; bd = GUN_RANGE;
+      for (const o of g.grid.query(a.x, a.y, GUN_RANGE, this.qa)) {
+        if (!o.alive || o.aboard || o.ko) continue;
+        const d = Math.hypot(o.x - a.x, o.y - a.y);
+        if (d < bd && d > 1.2 && D.hostile(crew[0], o)) { bd = d; u = o; }
+      }
+      if (u) { this.broadside(a, u, crew[0], 2); a.gunT = 3.2; }
+    }
+    // batteries des ports
+    for (const k of g.kingdoms.alive) {
+      if (!g.tech.has(k, 'gunpowder')) continue;
+      for (const P of this.portsOf(k)) {
+        const key = P.ty * 4096 + P.tx, cd = (this.guns.get(key) || 0) - dt;
+        this.guns.set(key, cd);
+        if (cd > 0) continue;
+        let t = null, bd = PORT_RANGE;
+        for (const o of this.boats) {
+          if (o.state === 'sink' || o.kingdom === k) continue;
+          const d = Math.hypot(o.x - P.bx, o.y - P.by);
+          if (d >= bd) continue;
+          const foe = o.kingdom ? D.atWar(k, o.kingdom) : o.passengers.some((u) => u.raid && u.raid.target && u.raid.target.kingdom === k);
+          if (foe) { bd = d; t = o; }
+        }
+        if (!t) continue;
+        this.guns.set(key, 3);
+        this.broadside({ x: P.bx - (P.bx - P.ex) * 0.4, y: P.by - (P.by - P.ey) * 0.4, kingdom: k, port: true }, t, null, 2);
+      }
+    }
+  }
+
+  // Bordée de n boulets de `from` (navire, ou point d'un port) vers `t` (navire ou guerrier) ;
+  // le boulet vole en cloche et frappe à l'arrivée (on vise là où sera un navire en route).
+  broadside(from, t, by, n) {
+    const g = this.game, fx = g.effects, P = g.projectiles;
+    const T = Math.hypot(t.x - from.x, t.y - from.y) / BALL_SPEED;
+    let ax = t.x, ay = t.y;
+    if (t.boat && t.state !== 'dock' && t.path && t.path.length) {
+      const p = t.path[0], dx = p.x - t.x, dy = p.y - t.y, d = Math.hypot(dx, dy) || 1, s = Math.min(d, SPEED * T);
+      ax += (dx / d) * s; ay += (dy / d) * s;
+    }
+    const sx = (from.x - from.y) * 16, sy = (from.x + from.y) * 8;
+    fx.smoke(sx, sy - 6);
+    fx.sparks(sx, sy - 10, 6);
+    fx.ring(sx, sy, 14, '#fff3b0', 0.2);
+    g.shake(1.2);
+    if (from.boat) from.flash = 0.06;
+    for (let i = 0; i < n; i++) {
+      const spec = { kind: 'ball', speed: BALL_SPEED, arc: true, onLand: (p) => this.impact(p, from, t, by) };
+      P.launch({ x: from.x + (i - 0.5) * 0.3, y: from.y - (i - 0.5) * 0.3, faction: by ? by.faction : from.faction }, { x: ax + rand(-0.5, 0.5), y: ay + rand(-0.5, 0.5) }, spec);
+      P.list[P.list.length - 1].delay = i * 0.18;
+    }
+  }
+
+  // Impact d'un boulet : coque fracassée, gerbe d'eau, ou explosion sur la terre ferme.
+  impact(p, from, t, by) {
+    const g = this.game, fx = g.effects, W = g.world;
+    const sx = (p.x - p.y) * 16, sy = (p.x + p.y) * 8 - W.groundZ(p.x, p.y);
+    // un navire touché (la cible, ou un autre navire ennemi au point d'impact)
+    for (const o of this.boats) {
+      if (o.state === 'sink' || Math.hypot(o.x - p.x, o.y - p.y) > 0.9) continue;
+      if (o !== t && (o.kingdom === from.kingdom || (from.kingdom && o.kingdom && !g.diplomacy.atWar(from.kingdom, o.kingdom)))) continue;
+      const dmg = Math.round((from.port ? 26 : 22) * (from.kingdom ? from.kingdom.bonus.atk || 1 : 1));
+      o.hp -= dmg;
+      o.flash = 0.15;
+      fx.bits(o.sx, o.sy - 8, ['#946036', '#6e4424', '#cc9e68', '#2a170c'], 10);
+      fx.sparks(o.sx, o.sy - 10, 8);
+      fx.smoke(o.sx, o.sy - 8);
+      fx.text(o.sx, o.sy - 30, `-${dmg}`, '#ffb347');
+      if (!o._shelled) { o._shelled = true; g.bus.emit('war', { kind: 'cannon', a: from.kingdom, b: o.kingdom, port: !!from.port }); }
+      if (o.hp <= 0) this.sink(o, by && by.alive ? by : null, from.kingdom);
+      return;
+    }
+    const i = W.idx(p.x | 0, p.y | 0);
+    if (TILES[W.tiles[i]] && TILES[W.tiles[i]].liquid) {
+      // gerbe d'eau
+      fx.ring(sx, sy, 12, '#cfe6f6', 0.35);
+      for (let k = 0; k < 10; k++) fx.parts.push({ x: sx + rand(-3, 3), y: sy + rand(-1, 1), z: 0, vx: rand(-14, 14), vy: rand(-4, 4), vz: rand(40, 80), life: rand(0.4, 0.7), max: 0.7, color: ['#ffffff', '#cfe6f6', '#8cc6ee'][k % 3], size: 1, stain: false, g: 220 });
+      return;
+    }
+    // sur la terre : explosion, les ennemis alentour sont frappés
+    fx.ring(sx, sy, 22, '#ffb347', 0.4);
+    fx.sparks(sx, sy - 4, 12);
+    fx.dust(sx, sy, 10);
+    fx.smoke(sx, sy - 4);
+    g.shake(2.5);
+    if (!by || !by.alive) return;
+    for (const o of g.grid.query(p.x, p.y, 1.2, this.qa)) {
+      if (!o.alive || o.aboard || Math.hypot(o.x - p.x, o.y - p.y) > 1.2 || !g.diplomacy.hostile(by, o)) continue;
+      g.combat.strike(by, o, { mult: 2.2, aoe: 1.2, knock: 8, shock: true });
+      if (o.target === by) o.target = null; // le canonnier est en mer : on ne le poursuit pas
+    }
+  }
+
+  sink(b, by, byK = by && this.kingdomOf(by)) {
     const g = this.game;
     const n = b.passengers.length;
     for (const u of b.passengers) {
@@ -362,6 +598,6 @@ export class Navy {
     b.setAnim('sink', true);
     g.effects.ring(b.sx, b.sy, 30, '#8cc6ee', 0.8);
     g.effects.smoke(b.sx, b.sy - 10);
-    g.bus.emit('war', { kind: 'sunk', k: by && this.kingdomOf(by), lost: b.kingdom, n, what: b.name });
+    g.bus.emit('war', { kind: 'sunk', k: byK || null, lost: b.kingdom, n, what: b.name });
   }
 }

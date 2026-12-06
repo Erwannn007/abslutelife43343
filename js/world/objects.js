@@ -54,6 +54,8 @@ for (const people of FIRST) addBase(people);
 for (const people of FIRST) addMarket(people); // marchés : ajoutés après coup
 // nouveaux peuples (Romains, Ottomans…) : toujours en fin de liste
 for (const people of PEOPLES.slice(FIRST.length)) { addBase(people); addMarket(people); }
+// ports (ponton tourné vers l'eau : 0 +x, 1 -x, 2 +y, 3 -y) : ajoutés après tout le reste
+for (const people of PEOPLES) for (let o = 0; o < 4; o++) OBJECTS.push({ id: OBJECTS.length, key: `port_${people}_${o}`, name: 'Port', art: `port_${people}_${o}`, solid: true, building: true, kind: 'port', people, res: {} });
 
 // Ce que chaque métier récolte (clés d'objets), et ce que ça rapporte.
 export const HARVEST = {

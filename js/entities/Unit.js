@@ -141,6 +141,7 @@ export class Unit {
     if (this.role === 'soldier') return this.type.levels[this.level - 1].title;
     if (this.role === 'slave') return 'Esclave';
     if (this.ageGroup !== 'adult') return AGE_LABEL[this.ageGroup][f];
+    if (this.mission) return this.mission.kind === 'envoy' ? 'Émissaire' : f ? 'Exploratrice' : 'Explorateur';
     if (!JOBS[this.job]) return 'Villageois';
     // maître de son métier (ambition réalisée)
     return this.mastery === this.job ? `${f ? 'Maîtresse' : 'Maître'} ${JOBS[this.job].label[f].toLowerCase()}` : JOBS[this.job].label[f];

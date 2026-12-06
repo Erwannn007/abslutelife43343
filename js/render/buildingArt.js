@@ -327,6 +327,39 @@ function market(people) {
   ];
 }
 
+// Port : un ponton de planches sur pilotis qui part de la rive vers l'eau (o = 0 : +u, 1 : -u,
+// 2 : +v, 3 : -v), une cabane du peuple au toit de sa couleur, bittes d'amarrage, cordages,
+// une grue de bois et quelques caisses. La rive est à z = 0, l'eau une marche plus bas.
+function port(people, o) {
+  const A = AWNING[people] || BLUE, du = [1, -1, 0, 0][o], dv = [0, 0, 1, -1][o];
+  // repère du ponton : a = le long (vers l'eau), w = en travers
+  const P = (a, w, z) => [a * du + w * (dv ? 1 : 0), a * dv + w * (du ? 1 : 0), z];
+  const bx = (a0, a1, w0, w1, z0, z1, R, mat) => {
+    const [u0, v0] = P(a0, w0, 0), [u1, v1] = P(a1, w1, 0);
+    return box(Math.min(u0, u1), Math.max(u0, u1), Math.min(v0, v1), Math.max(v0, v1), z0, z1, R, mat);
+  };
+  const planks = (q) => ((((dv ? q.v : q.u) + 40) / 1.6) | 0) % 2 ? q.shade : Math.max(0, q.shade - 1);
+  const out = [
+    bx(2, 27, -3.2, 3.2, -1, 0, WOOD, (q) => (q.face === 't' ? planks(q) : Math.max(0, q.shade - 1))), // tablier
+  ];
+  for (const a of [6, 12, 18, 24]) for (const w of [-3, 3]) out.push(capsule(P(a, w, -13), P(a, w, 1.2), 0.75, DARKWOOD)); // pilotis
+  for (const a of [10, 22]) out.push(capsule(P(a, -2.6, 0), P(a, -2.6, 2), 0.9, DARKWOOD), capsule(P(a, -2.6, 1), P(a - 3, 3.4, -9), 0.25, ramp('#4a3a22', '#6e5a36', '#94804e', '#b8a46c'))); // bittes et amarres
+  // cabane du port, côté terre
+  const H = 6.5, roof = A;
+  out.push(bx(-7, -1, -6, 1, 0, H, WOOD, wall('planks', 3, H, { door: null })));
+  out.push(bx(-7.8, -0.2, -6.8, 1.8, H, H + 1.2, roof, (q) => (q.face === 't' ? q.shade : Math.max(0, q.shade - 1))));
+  out.push(bx(-6.6, -1.4, -5.6, 0.6, H + 1.2, H + 3, roof));
+  // grue : mât et bras au-dessus de l'eau, une charge suspendue
+  out.push(capsule(P(1, 4.5, 0), P(1, 4.5, 15), 0.7, WOOD), capsule(P(-1, 4.5, 14), P(9, 4.5, 15.5), 0.5, WOOD));
+  out.push(capsule(P(8.5, 4.5, 15), P(8.5, 4.5, 7), 0.2, ramp('#4a3a22', '#6e5a36', '#94804e', '#b8a46c')), bx(7.2, 9.8, 3.3, 5.7, 4.5, 7, CRATE));
+  // caisses et tonneau sur le quai
+  out.push(bx(3, 5.6, -2.8, -0.2, 0, 2.6, CRATE, (q) => (Math.abs(q.z - 1.3) < 0.35 ? Math.max(0, q.shade - 1) : q.shade)));
+  out.push(cylinder(...P(5, 1.6, 0).slice(0, 2), 1.2, 0, 2.8, WOOD, (q) => (Math.abs(q.z - 0.9) < 0.3 || Math.abs(q.z - 2) < 0.3 ? Math.max(0, q.shade - 1) : q.shade)));
+  out.push(...flag(...P(-6.5, 1, 0).slice(0, 2), H + 2, A));
+  return out;
+}
+const CRATE = ramp('#3a2410', '#664220', '#8e6434', '#b48650');
+
 // Chantier commun : poteaux, planches à mi-hauteur, échafaudage.
 function site() {
   const W = 6.5, prims = [box(-W, W, -W, W, 0, 0.6, WOOD)];
@@ -535,6 +568,7 @@ export function buildingSprite(art, v = 0) {
   if (art === 'site') return site();
   const [kind, people, o] = art.split('_');
   if (kind === 'market') return solid(market(people));
+  if (kind === 'port') return solid(port(people, +o));
   if (kind === 'wall' || kind === 'gate' || kind === 'gatec') return wallSprite(people, o, kind !== 'wall', kind === 'gatec');
   return solid(BUILD[people][kind](v));
 }

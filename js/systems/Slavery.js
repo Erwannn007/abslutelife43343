@@ -211,6 +211,7 @@ export class Slavery {
       if (o.dead || !o.kingdom || o.kingdom === c.kingdom) continue;
       const st = g.diplomacy.rel(c.kingdom, o.kingdom).state;
       if (st === 'alliance' || (o.faction === c.faction && st !== 'war')) continue;
+      if (!g.contacts.linked(c.kingdom, o.kingdom) || !g.navy.canSail(c.kingdom, g.navy.isleAt(c.x, c.y), o.x, o.y)) continue;
       const d = Math.hypot(o.x - c.x, o.y - c.y);
       if (d < bd) { bd = d; target = o; }
     }

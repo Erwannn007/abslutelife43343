@@ -163,6 +163,21 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
 - **Navire** `entities/Boat.js` (dessiné comme une unité) : usage `war` / `trade` / `colony`
   selon les passagers, modèle `render/models/boat.js` (`boatLook({ kind, banner })`, animations
   `idle sail sink`). Planche : `CW=70 CH=60 node tools/sheet.mjs boat out.png`.
+- **Ports** : bâtiment `port` (`BUILDINGS.port`, objets `port_<peuple>_<o>`, jetée vers +x -x +y
+  -y, art `port()` dans `buildingArt.js`, planche `PORTS=1 node tools/buildings.mjs out.png`),
+  bâti par `Kingdoms.findPortSpot` (rive d'une vraie mer, `navy.seaSize`) ; `c.buildings`
+  garde `o`. Marine : `portsOf(k)` (gardé 2 s : `{ c, tx, ty, o, isle, sea, bx, by, ex, ey }`),
+  `portFor`, `canSail(k, île, x, y)`, `reaches(k, x, y)`, `trip(…, P)` (on embarque en `ex ey`,
+  le navire mouille en `bx by`), flotte au port (`dockFleet`, `moored` : jamais démontée).
+  **Sans port, pas de mer** (sauf fuyards `runTo` et colons qui rentrent) : guerre
+  (`maybeMarch`), commerce (`Trade.partner`), chasses aux esclaves, colonies lointaines,
+  proies des rois conquérants, explorateurs et émissaires le vérifient. Événement `realm` `port`.
+- **Canons** : technique `gunpowder` (âge 3, `k.bonus.guns`). Navire de guerre `cannon`
+  (`setKind(kind, cannon)`, `boatLook({ cannon })` : trois canons par bord, plus de rames).
+  `Navy.cannons` (appelé par `battles`) : bordée (`broadside`) vers un navire ennemi
+  (`GUN_RANGE`) ou des ennemis sur la rive ; batterie des ports (`PORT_RANGE`, royaumes en
+  guerre). Boulet = projectile `ball` en cloche avec `onLand` → `impact` (coque, gerbe d'eau,
+  explosion sur la terre). Événement `war` `cannon`.
 - **Guerre sur mer** : colonies au-delà de la mer (`Kingdoms.colonySpot` cherche plus loin quand
   l'île est pleine), campagnes allongées (`raid.sea`), batailles navales (`battles`, un navire
   de guerre attaque aussi marchands et colons ennemis), naufrage (`sink` : noyés). Chronique :
@@ -226,6 +241,21 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   `wall_<peuple>_<u|v|c0..c3>`, `gate_…` / `gatec_…` (porte fermée pendant `c.siege`),
   sprites dans `buildingArt.js` (`WALLS`). Siège : `AISystem.siege` + coup `siege` →
   `Kingdoms.hitWall`. Planche : `node tools/walls.mjs out.png [zoom] [rayon]`.
+
+## 3 ter-bis-0. Connaissance des royaumes
+
+- **Système** `systems/Contacts.js` : `k.known` (Set, sauvegardé), `knows(a, b)`, `linked(a, b)`,
+  `learn(a, b, how)`, `meet` (réciproque). **Aucune limite de distance** : la diplomatie
+  (`Diplomacy.year`, `relationsOf`) ne lit que les paires liées ; une déclaration de guerre fait
+  se connaître les deux royaumes.
+- Découverte (`how`) : `border` (villages proches sur la même île, chaque année), `explorer`
+  (`sendExplorer` : `u.mission = { kind: 'explore', k, x, y, t, stops, leg, found }`, étapes
+  `waypoint`, rive de son île sans port, voit à `SIGHT`), `trade` (`traded` appelé par la vente,
+  `rumor` : un royaume que le client connaît), `envoy` (`sendEnvoy`, `embassy` : opinion,
+  paix, alliance, refus, outrage), `war`.
+- `AISystem` appelle `contacts.step(u, dt)` pour un individu en mission ; `Unit.title` :
+  Explorateur·rice, Émissaire. Événements `realm` `contact explorer explored envoy envoy_go`.
+  Le commerce va chercher loin un royaume connu (`range * 2.5`), un inconnu seulement tout près.
 
 ## 3 ter bis. Relations, amour et familles
 

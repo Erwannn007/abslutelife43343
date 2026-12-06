@@ -6,6 +6,7 @@ import { Input } from './Input.js';
 import { rand } from './rng.js';
 import { generateWorld, WORLD_KINDS } from '../world/generator.js';
 import { Navy } from '../systems/Navy.js';
+import { Contacts } from '../systems/Contacts.js';
 import { Renderer } from '../render/Renderer.js';
 import { SpriteCache } from '../render/sprites/SpriteCache.js';
 import { Effects } from '../fx/Effects.js';
@@ -75,6 +76,7 @@ export class Game {
     this.fauna = new Fauna(this);
     this.tech = new Tech(this);       // âges et techniques des royaumes
     this.trade = new Trade(this);     // marchands et caravanes
+    this.contacts = new Contacts(this); // explorateurs, émissaires : qui connaît qui
     this.navy = new Navy(this);       // îles, ports, navires, batailles navales
     this.roads = new Roads(this);     // usure et pavage des routes         // animaux sauvages et domestiques, chasse, élevage
     this.animals = [];

@@ -59,7 +59,7 @@ export class Diplomacy {
 
   relationsOf(k) {
     const out = [];
-    for (const r of this.rels.values()) if ((r.a === k || r.b === k) && !r.a.fallen && !r.b.fallen) out.push({ other: r.a === k ? r.b : r.a, ...r });
+    for (const r of this.rels.values()) if ((r.a === k || r.b === k) && !r.a.fallen && !r.b.fallen && this.game.contacts.linked(r.a, r.b)) out.push({ other: r.a === k ? r.b : r.a, ...r });
     return out;
   }
 
@@ -106,7 +106,7 @@ export class Diplomacy {
     for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) {
       const a = ks[i], b = ks[j];
       const d = Math.hypot(a.capital.x - b.capital.x, a.capital.y - b.capital.y);
-      if (d > 70) continue; // trop loin pour se connaître
+      if (!g.contacts.linked(a, b)) continue; // ils ne se connaissent pas (explorateurs, émissaires, commerce)
       const r = this.rel(a, b);
       // le temps et le voisinage
       r.opinion += r.state === 'alliance' ? 3 : r.state === 'war' ? -2 : a.faction === b.faction ? 4 : -3;
@@ -139,6 +139,8 @@ export class Diplomacy {
   }
 
   declare(att, def, r = this.rel(att, def)) {
+    // une guerre (complot, querelle royale) : chacun sait désormais qui est l'autre
+    this.game.contacts.learn(att, def, 'war', null, true); this.game.contacts.learn(def, att, 'war', null, true);
     r.state = 'war';
     r.since = this.game.clock.year;
     r.startT = this.game.time;
@@ -197,6 +199,7 @@ export class Diplomacy {
     if (army.length < 2) return;
     let target = null, bd = Infinity;
     for (const s of enemy.settlements) {
+      if (s.dead || !g.navy.reaches(k, s.x, s.y)) continue; // au-delà de la mer : il faut un port
       const d = Math.hypot(s.x - k.capital.x, s.y - k.capital.y);
       if (d < bd) { bd = d; target = s; }
     }
@@ -388,6 +391,9 @@ export class Diplomacy {
     c.kingdom = k;
     g.kingdoms.list.push(k);
     if (c.chief && c.chief.alive) g.kingdoms.setRuler(k, c.chief);
+    // le royaume né de la sécession connaît son ancien maître et tout ce qu'il connaissait
+    k.known = new Set([old, ...(old.known || [])].filter((o) => o !== k));
+    g.contacts.learn(old, k, 'border', null, true);
     const r = this.rel(k, old);
     r.opinion = -40;
     g.world.ownerVersion++;

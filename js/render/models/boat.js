@@ -3,7 +3,8 @@
 //   war    : voile aux couleurs du royaume, boucliers le long du bord, rames, château arrière ;
 //   trade  : voile de toile à bande colorée, caisses et ballots sur le pont ;
 //   colony : voile de toile, tonneaux, sacs et une petite cabane de colons.
-// Apparence : M.boatLook({ kind, banner }) (banner = rampe hex du royaume).
+//   cannon : (poudre à canon) deux canons de fer de chaque bord, sabords cerclés de laiton.
+// Apparence : M.boatLook({ kind, banner, cannon }) (banner = rampe hex du royaume).
 import { ramp, hex } from '../raster.js';
 import { TAU } from './common.js';
 
@@ -16,6 +17,8 @@ const R = {
   STEEL: ramp('#353b48', '#626b7c', '#9aa3b4', '#dfe5ee'),
   CRATE: ramp('#3a2410', '#664220', '#8e6434', '#b48650'),
   CLOTH: ramp('#3a1e2e', '#5e3048', '#864a68', '#ac6a8a'),
+  IRON: ramp('#14161c', '#262a34', '#3e4452', '#5e6678'),
+  GOLDEN: ramp('#6b4a10', '#b0851e', '#e0b23a', '#ffe07a'),
 };
 
 export const boat = {
@@ -27,8 +30,8 @@ export const boat = {
   looks: [], // apparence faite à la demande (boatLook)
   headHeight: 30,
 
-  boatLook({ kind = 'trade', banner = ['#14213c', '#2a4474', '#3d62a0', '#5d88c8'] }) {
-    return { kind, sail: ramp(...banner), flagC: hex(banner[2]), scale: 1.2 };
+  boatLook({ kind = 'trade', banner = ['#14213c', '#2a4474', '#3d62a0', '#5d88c8'], cannon = false }) {
+    return { kind, sail: ramp(...banner), flagC: hex(banner[2]), scale: 1.2, cannon };
   },
 
   pose(anim, t) {
@@ -80,11 +83,19 @@ export const boat = {
         const f = -9 + k * 5;
         for (const s of [-1, 1]) {
           add([s * (4.8 - (f > 4 ? 1.2 : 0)), f, 8], null, 1.7, 1.7, k % 2 ? L.sail : R.STEEL, (p) => (p.nz > 0.85 ? 3 : p.shade), 8 + k);
-          add([s * 5, f + 1.5, 6.5], [s * 10, f + 0.5 + P.flap * 0.3, 1], 0.45, 0.45, R.POLE, null, 12);
+          if (!L.cannon) add([s * 5, f + 1.5, 6.5], [s * 10, f + 0.5 + P.flap * 0.3, 1], 0.45, 0.45, R.POLE, null, 12); // rames (les galions à canons n'en ont plus)
         }
       }
       // éperon de proue
       add([0, 15, 4], [0, 19, 3.5], 1.2, 0.6, R.STEEL, null, 13);
+      if (L.cannon) {
+        // canons : fût de fer qui dépasse du bordé, bouche cerclée, recul au tir (P.recoil)
+        for (const f of [-8.5, -2.5, 3.5]) for (const s of [-1, 1]) {
+          const r = P.recoil || 0;
+          add([s * (2.6 - r), f, 7.2], [s * (9.2 - r), f, 7.9], 1.45, 1.2, R.IRON, (p) => (p.t > 0.8 ? 3 : p.shade), 18);
+          add([s * (9.4 - r), f, 7.9], null, 1.3, 1.3, R.GOLDEN, (p) => (p.nx * s > 0.75 ? 0 : p.shade), 19);
+        }
+      }
     } else if (trade) {
       // caisses et ballots
       add([-1.6, 6, 8.6], null, 1.9, 1.9, R.CRATE, (p) => (Math.abs(p.ex) < 0.5 || Math.abs(p.ey) < 0.5 ? 0 : p.shade), 14);
@@ -103,4 +114,4 @@ export const boat = {
 };
 
 // exemples pour la planche (tools/sheet.mjs boat)
-boat.looks = ['war', 'trade', 'colony'].map((kind) => boat.boatLook({ kind, banner: ['#3a0a10', '#8a1626', '#c42838', '#ec5a5e'] }));
+boat.looks = ['war', 'trade', 'colony', 'war'].map((kind, i) => boat.boatLook({ kind, banner: ['#3a0a10', '#8a1626', '#c42838', '#ec5a5e'], cannon: i === 3 }));

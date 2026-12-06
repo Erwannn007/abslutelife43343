@@ -45,6 +45,24 @@ export class Chronicle {
         case 'colony': this.add('home', [this.who(e.u), ` part fonder ${e.c.place} pour `, K]); break;
         case 'capital': this.add('home', [`${e.c.place} devient la capitale de `, K]); break;
         case 'fall': this.add('skull', [K, ' a disparu']); break;
+        case 'contact': {
+          const O = this.realm(e.other);
+          if (e.how === 'border') this.add('scroll', [K, ' et ', O, ' se rencontrent à leurs frontières']);
+          else if (e.how === 'explorer') this.add('scroll', [this.who(e.u), ', explorat' + (e.u.persona.sex === 'female' ? 'rice' : 'eur') + ' de ', K, ', découvre ', O]);
+          else if (e.how === 'trade') this.add('coin', ['Des marchands font se connaître ', K, ' et ', O]);
+          else if (e.how === 'rumor') this.add('scroll', ['Des marchands de ', K, ' rapportent des récits sur ', O]);
+          else if (e.how === 'envoy') this.add('scroll', [O, ' apprend l\'existence de ', K, ' par son émissaire']);
+          break;
+        }
+        case 'explorer': this.add('scroll', [this.who(e.u), ' part explorer le monde pour ', K]); break;
+        case 'explored': if (e.n) this.add('scroll', [this.who(e.u), ` rentre d'expédition : ${e.n} royaume${e.n > 1 ? 's' : ''} découvert${e.n > 1 ? 's' : ''}`]); break;
+        case 'envoy': {
+          const O = this.realm(e.other);
+          const txt = { welcome: ' est reçu avec honneur par ', peace: ' obtient la paix avec ', alliance: ' scelle une alliance avec ', refused: ' est éconduit par ', insult: ' est humilié par ' }[e.result];
+          this.add(e.result === 'insult' || e.result === 'refused' ? 'skull' : 'star', [this.who(e.u), ', émissaire de ', K, ',', txt, O]);
+          break;
+        }
+        case 'port': this.add('boat', [`${e.c.place} bâtit un port : `, K, ' prend la mer']); break;
         case 'overseas': this.add('boat', [this.who(e.u), ` traverse la mer et débarque pour fonder ${e.c.place}`]); break;
       }
     });
@@ -53,6 +71,7 @@ export class Chronicle {
       switch (e.kind) {
         case 'landing': this.add('boat', [this.who(e.u), ` débarque avec ${e.n} guerrier${e.n > 1 ? 's' : ''} devant ${e.target.name}`]); break;
         case 'sea_battle': this.add('boat', ['Bataille navale : ', e.a ? R(e.a) : 'des pillards', ' contre ', e.b ? R(e.b) : 'des inconnus']); break;
+        case 'cannon': this.add('boat', [e.port ? 'La batterie du port de ' : 'Les canons de ', e.a ? R(e.a) : 'pirates', ' tonnent contre un navire ', e.b ? R(e.b) : 'sans pavillon']); break;
         case 'sunk': this.add('skull', [`${e.what} `, e.lost ? R(e.lost) : 'sans pavillon', ` coulé${e.n ? ` : ${e.n} noyé${e.n > 1 ? 's' : ''}` : ''}`]); break;
         case 'declare': this.add('sword', [R(e.a), ' déclare la guerre à ', R(e.b)]); break;
         case 'join': this.add('sword', [R(e.a), ' entre en guerre aux côtés de ', R(e.ally)]); break;

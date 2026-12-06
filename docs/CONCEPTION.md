@@ -167,7 +167,16 @@ Avec un historique consultable (livre des légendes).
   surnoms, cicatrices.
 - **Frontières** colorées sur la carte, bannières des royaumes au-dessus des villes.
 - **Navires** : colons, marchands et armées traversent la mer ; batailles navales et naufrages
-  dans la chronique. Plus tard : ports bâtis, flottes permanentes, pêche en mer, canons.
+  dans la chronique. Un royaume ne prend la mer que depuis ses **ports** (bâtis sur la rive,
+  une flotte y mouille) ; sans port, seuls les fuyards bricolent une barque. Avec la **poudre
+  à canon** (âge de l'acier), les navires de guerre deviennent des galions à canons qui tirent
+  des bordées (navires ennemis, ennemis sur la rive) et les ports ont une batterie.
+  Plus tard : pêche en mer.
+- **Découverte du monde** : plus de distance magique ; on ne se fait la guerre, on ne s'allie
+  qu'avec les royaumes que l'on connaît. On se découvre par la frontière (même île), par des
+  **explorateurs** (en navire si l'on a un port), par le **commerce** (un marchand fait se
+  connaître les deux royaumes et rapporte des rumeurs sur d'autres) et par les **émissaires**
+  (reçus avec honneur, ils peuvent obtenir la paix ou sceller une alliance).
 - **Créer sa carte** (façon WorldBox) : au menu, continent, archipel, plaine vierge ou océan
   vierge ; onglet Terrain pour peindre océan, eau, sable, herbe, prairie, forêt (avec ses
   arbres), roche, relever les montagnes et creuser, avec un pinceau de 5 tailles.

@@ -11,6 +11,7 @@ export const BUILDINGS = {
   wall: { name: 'Rempart', cost: { wood: 2, stone: 1 }, work: 2, cap: 0 },
   gate: { name: 'Porte', cost: { wood: 4 }, work: 3, cap: 0 },
   market: { name: 'Marché', cost: { wood: 10, stone: 6 }, work: 7, cap: 0 },   // commerce (technique « Marché »)
+  port: { name: 'Port', cost: { wood: 14, stone: 4 }, work: 8, cap: 0 },       // navires (systems/Navy.js)
 };
 const BASE_CAP = 8;
 

@@ -80,7 +80,12 @@ export class Trade {
     for (const b of this.game.camps) {
       if (!this.open(c, b) || (c._blocked && c._blocked.get(b) > this.game.time)) continue;
       const d = Math.hypot(b.x - c.x, b.y - c.y);
-      if (d > range || d < 3) continue;
+      // un royaume connu : on va le chercher loin (au-delà de la mer avec un port) ;
+      // un inconnu : seulement s'il est tout près (c'est ainsi qu'on le découvre)
+      const familiar = b.kingdom === k || this.game.contacts.knows(k, b.kingdom);
+      if (d > (familiar ? range * 2.5 : range) || d < 3) continue;
+      const N = this.game.navy;
+      if (N.isleAt(b.x, b.y) !== N.isleAt(c.x, c.y) && !N.canSail(k, N.isleAt(c.x, c.y), b.x, b.y)) continue; // pas de port : pas de commerce au-delà de la mer
       let give = 0, take = 0;
       for (const res of TRADED) {
         const s1 = this.surplus(c, res), s2 = this.surplus(b, res), v = GOODS[res].v;
@@ -156,6 +161,7 @@ export class Trade {
       this.record(c, b, value);
       k.tradeY = (k.tradeY || 0) + value;
       if (kb !== k) {
+        g.contacts.traded(k, kb, u); // on se connaît désormais (et l'on rapporte des récits)
         kb.tradeY = (kb.tradeY || 0) + value;
         const r = g.diplomacy.rel(k, kb);
         r.opinion = Math.min(100, r.opinion + 2);
