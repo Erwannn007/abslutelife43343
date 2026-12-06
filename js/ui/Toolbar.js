@@ -1,7 +1,7 @@
 import { el } from './dom.js';
 import { MAX_LEVEL } from '../entities/unitTypes.js';
 import { ICON_URL } from './theme.js';
-import { BRUSH_SIZES } from '../tools/tools.js';
+import { BRUSH_SIZES, undoTerrain, undoCount } from '../tools/tools.js';
 
 // Barre d'outils du bas, façon WorldBox : une rangée d'onglets de catégories
 // (Terrain, Peuples, Animaux, Nature, Pouvoirs), puis la planche des outils de la catégorie ouverte.
@@ -30,6 +30,12 @@ export class Toolbar {
     this.brushTxt = el('div');
     this.brushBtn = el('button', { class: 'slot level brush', onclick: () => this.cycleBrush() }, [el('div', {}, [this.dot, this.brushTxt])]);
 
+    // annuler le dernier trait de terrain
+    this.undoTxt = el('div');
+    this.undoBtn = el('button', { class: 'slot level undo', title: 'Annuler le dernier trait', onclick: () => undoTerrain(game) }, [
+      el('div', {}, [el('img', { src: ICON_URL.undo, alt: '' }), this.undoTxt]),
+    ]);
+
     this.tabs = new Map(this.cats.map((c) => {
       const b = el('button', { class: 'wbtn tool-tab', title: c.label, onclick: () => this.open(c) }, [
         el('img', { src: ICON_URL[c.icon], alt: '' }), el('span', {}, [c.label]),
@@ -48,6 +54,13 @@ export class Toolbar {
     this.select(game.tool);
     this.renderLevel();
     this.renderBrush();
+    this.renderUndo();
+  }
+
+  renderUndo() {
+    const n = undoCount(this.game);
+    this.undoTxt.textContent = n ? `Annuler ${n}` : 'Annuler';
+    this.undoBtn.disabled = !n;
   }
 
   cycleBrush() {
@@ -66,7 +79,8 @@ export class Toolbar {
     this.cat = cat;
     for (const [c, b] of this.tabs) b.classList.toggle('on', c === cat);
     // la taille du pinceau d'abord (la planche du terrain défile)
-    this.page.replaceChildren(...(cat.brush ? [this.brushBtn] : []), ...this.pages.get(cat), ...(cat.level ? [this.levelBtn] : []));
+    if (cat.brush) this.renderUndo();
+    this.page.replaceChildren(...(cat.brush ? [this.brushBtn, this.undoBtn] : []), ...this.pages.get(cat), ...(cat.level ? [this.levelBtn] : []));
     this.page.scrollLeft = 0;
   }
 

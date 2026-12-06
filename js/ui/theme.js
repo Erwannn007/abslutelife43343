@@ -227,11 +227,14 @@ const ICONS = {
   mount: ['...#...', '..###..', '..####.', '.#####.', '.######', '#######', '#######'],
   dig: ['...+...', '...+...', '...+...', '.#####.', '.#####.', '..###..', '...#...'],
   brush: ['.....##', '....###', '...###.', '..+##..', '.++#...', '+++....', '++.....'],
+  undo: ['..#....', '.##....', '#######', '.##...#', '..#...#', '......#', '..####.'],
+  flat: ['.......', '.......', '#######', '#######', '+++++++', '+++++++', '.......'],
+  smooth: ['.......', '.......', '..###..', '.#####.', '#######', '+++++++', '.......'],
   axe: ['.###...', '#####..', '######.', '.####..', '..#.+..', '.....+.', '......+'],
 };
 const ICON_COLORS = {
   pause: '#f8efd4', play: '#f8efd4', fast: '#f8efd4', menu: '#f8efd4', pan: '#f8efd4',
-  erase: '#ec5a5e', star: '#ffe07a', skull: '#f8efd4', sword: '#dfe5ee', up: '#ffe07a', sun: '#ffd34a', moon: '#cfe0ff', home: '#ffb347', baby: '#ffb0c8', crown: '#ffd34a', chain: '#9aa1ae', heart: '#ec5a7a', paw: '#d0a050', scroll: '#bfe3ff', coin: '#ffd34a', cart: '#c89a62', road: '#c8ae8a', tree: '#73b84d', bolt: '#bfe3ff', cross: '#9dffa8', fist: '#ff6a50', axe: '#dfe5ee', mount: '#9ea3ac', boat: '#cc9e68', dig: '#9aa3b4', brush: '#e0b23a',
+  erase: '#ec5a5e', star: '#ffe07a', skull: '#f8efd4', sword: '#dfe5ee', up: '#ffe07a', sun: '#ffd34a', moon: '#cfe0ff', home: '#ffb347', baby: '#ffb0c8', crown: '#ffd34a', chain: '#9aa1ae', heart: '#ec5a7a', paw: '#d0a050', scroll: '#bfe3ff', coin: '#ffd34a', cart: '#c89a62', road: '#c8ae8a', tree: '#73b84d', bolt: '#bfe3ff', cross: '#9dffa8', fist: '#ff6a50', axe: '#dfe5ee', mount: '#9ea3ac', boat: '#cc9e68', dig: '#9aa3b4', brush: '#e0b23a', undo: '#f8efd4', flat: '#73b84d', smooth: '#86c75a',
 };
 
 function icon(name) {

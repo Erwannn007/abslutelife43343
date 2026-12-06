@@ -1,11 +1,15 @@
-// Contrôles tactiles (et souris) :
-//  - glisser 1 doigt      : se déplacer sur la carte (avec élan au lâcher)
-//  - pincer 2 doigts      : zoomer (et se déplacer en même temps)
-//  - tap                  : utiliser l'outil (poser une unité, gommer…)
-//  - appui long + glisser : peindre avec l'outil (poser une rangée d'unités)
-//  - molette              : zoom (ordinateur)
+// Contrôles tactiles (et souris), façon WorldBox :
+//  - outil « Regarder »   : glisser 1 doigt = se déplacer (avec élan), toucher = fiche
+//  - autre outil          : appuyer et glisser 1 doigt = peindre tout de suite (terrain,
+//                           unités, pouvoirs…) ; doigt immobile = l'outil continue (relever…)
+//  - 2 doigts             : se déplacer et zoomer, quel que soit l'outil (un trait commencé
+//                           juste avant par le premier doigt est effacé)
+//  - souris               : clic droit / molette enfoncée = se déplacer, molette = zoom,
+//                           le pinceau suit la souris
 const TAP_MOVE = 8;      // px avant de considérer que c'est un glissé
-const HOLD_TIME = 320;   // ms pour l'appui long
+const PAINT_DELAY = 70;  // ms : laisse le temps au deuxième doigt d'un pincement d'arriver
+const CANCEL_TIME = 260; // ms : un deuxième doigt avant ce délai efface le trait commencé
+const HOLD_EVERY = 380;  // ms entre deux répétitions quand le doigt reste immobile
 
 export class Input {
   constructor(canvas, game) {
@@ -15,13 +19,17 @@ export class Input {
     this.mode = null; // 'pending' | 'pan' | 'paint' | 'pinch'
     this.pinch = null;
     this.start = null;
+    this.timer = null;
     this.holdTimer = null;
+    this.paintT = 0;
+    this.last = null; // dernier point du doigt qui peint
     this.vel = { x: 0, y: 0, t: 0 };
 
     canvas.addEventListener('pointerdown', (e) => this.down(e));
     canvas.addEventListener('pointermove', (e) => this.move(e));
     canvas.addEventListener('pointerup', (e) => this.up(e));
     canvas.addEventListener('pointercancel', (e) => this.up(e, true));
+    canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !this.ptrs.size) game.cursorOn = false; });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       game.camera.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
@@ -35,14 +43,40 @@ export class Input {
     document.addEventListener('contextmenu', block);
   }
 
+  get painter() { const t = this.game.tool; return t && t.paint; }
+
   pinchState() {
     const [a, b] = [...this.ptrs.values()];
     return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
   }
 
-  clearHold() {
-    if (this.holdTimer) clearTimeout(this.holdTimer);
-    this.holdTimer = null;
+  clearTimers() {
+    if (this.timer) clearTimeout(this.timer);
+    if (this.holdTimer) clearInterval(this.holdTimer);
+    this.timer = this.holdTimer = null;
+  }
+
+  // début du trait : l'outil agit au point de départ, puis se répète si le doigt reste immobile
+  beginPaint(x, y) {
+    this.clearTimers();
+    this.mode = 'paint';
+    this.paintT = performance.now();
+    this.last = { x, y };
+    this.game.cursorOn = true;
+    this.game.useTool('start', x, y);
+    if (navigator.vibrate) navigator.vibrate(8);
+    this.holdTimer = setInterval(() => {
+      if (this.mode === 'paint' && this.last) this.game.useTool('hold', this.last.x, this.last.y);
+    }, HOLD_EVERY);
+  }
+
+  endPaint(x, y, cancel = false) {
+    this.clearTimers();
+    const tool = this.game.tool;
+    if (cancel && tool && tool.cancel) this.game.useTool('cancel', x, y);
+    else this.game.useTool('end', x, y);
+    this.game.cursorOn = false;
+    this.last = null;
   }
 
   down(e) {
@@ -52,23 +86,22 @@ export class Input {
     this.game.camera.stopFling();
 
     if (this.ptrs.size === 1) {
-      this.mode = 'pending';
       this.start = { x: e.clientX, y: e.clientY };
       this.vel = { x: 0, y: 0, t: performance.now() };
-      this.clearHold();
-      const tool = this.game.tool;
-      if (tool && tool.paint) {
-        this.holdTimer = setTimeout(() => {
+      this.clearTimers();
+      // souris : bouton droit ou du milieu = se déplacer, même avec un outil
+      if (e.pointerType === 'mouse' && e.button !== 0) { this.mode = 'pan'; return; }
+      this.mode = 'pending';
+      if (this.painter) {
+        this.timer = setTimeout(() => {
           if (this.mode !== 'pending') return;
-          this.mode = 'paint';
           const p = [...this.ptrs.values()][0];
-          this.game.useTool('start', p.x, p.y);
-          if (navigator.vibrate) navigator.vibrate(15);
-        }, HOLD_TIME);
+          this.beginPaint(p.x, p.y);
+        }, e.pointerType === 'mouse' ? 0 : PAINT_DELAY);
       }
     } else if (this.ptrs.size === 2) {
-      this.clearHold();
-      if (this.mode === 'paint') this.game.useTool('end', e.clientX, e.clientY);
+      if (this.mode === 'paint') this.endPaint(e.clientX, e.clientY, performance.now() - this.paintT < CANCEL_TIME);
+      this.clearTimers();
       this.mode = 'pinch';
       this.pinch = this.pinchState();
     }
@@ -76,16 +109,28 @@ export class Input {
 
   move(e) {
     const p = this.ptrs.get(e.pointerId);
-    if (!p) return;
+    if (!p) {
+      // souris sans bouton : le pinceau montre où il va agir
+      if (e.pointerType === 'mouse' && !this.ptrs.size && this.painter) {
+        this.game.cursorOn = true;
+        this.game.useTool('hover', e.clientX, e.clientY);
+      }
+      return;
+    }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     p.x = e.clientX;
     p.y = e.clientY;
     const cam = this.game.camera;
 
     if (this.mode === 'pending' && Math.hypot(p.x - this.start.x, p.y - this.start.y) > TAP_MOVE) {
-      this.clearHold();
-      this.mode = 'pan';
-      cam.pan(p.x - this.start.x - dx, p.y - this.start.y - dy);
+      if (this.painter) {
+        // on glisse : le trait part du point touché et rattrape le doigt
+        this.beginPaint(this.start.x, this.start.y);
+      } else {
+        this.clearTimers();
+        this.mode = 'pan';
+        cam.pan(p.x - this.start.x - dx, p.y - this.start.y - dy);
+      }
     }
     if (this.mode === 'pan') {
       cam.pan(dx, dy);
@@ -95,6 +140,7 @@ export class Input {
       this.vel.y = this.vel.y * (1 - k) + (dy / dt) * 1000 * k;
       this.vel.t = now;
     } else if (this.mode === 'paint') {
+      this.last = { x: e.clientX, y: e.clientY };
       this.game.useTool('move', e.clientX, e.clientY);
     } else if (this.mode === 'pinch' && this.ptrs.size >= 2) {
       const s = this.pinchState();
@@ -107,20 +153,24 @@ export class Input {
   up(e, cancelled = false) {
     if (!this.ptrs.has(e.pointerId)) return;
     this.ptrs.delete(e.pointerId);
-    this.clearHold();
 
     if (this.mode === 'pending' && !cancelled) {
       // simple tap : une seule utilisation de l'outil
+      this.clearTimers();
       this.game.useTool('start', e.clientX, e.clientY);
       this.game.useTool('end', e.clientX, e.clientY);
     } else if (this.mode === 'paint') {
-      this.game.useTool('end', e.clientX, e.clientY);
+      this.endPaint(e.clientX, e.clientY);
     } else if (this.mode === 'pan' && this.ptrs.size === 0) {
       if (performance.now() - this.vel.t < 80) this.game.camera.fling(this.vel.x, this.vel.y);
     }
+    if (this.mode !== 'paint') this.clearTimers();
 
-    if (this.ptrs.size === 0) this.mode = null;
-    else if (this.mode === 'pinch' && this.ptrs.size === 1) {
+    if (this.ptrs.size === 0) {
+      this.mode = null;
+      if (e.pointerType !== 'mouse') this.game.cursorOn = false;
+    } else if (this.mode === 'pinch' && this.ptrs.size === 1) {
+      // le doigt qui reste déplace la carte (il ne se met pas à peindre)
       this.mode = 'pan';
       this.vel = { x: 0, y: 0, t: performance.now() };
     }

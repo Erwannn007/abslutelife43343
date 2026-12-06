@@ -75,6 +75,7 @@ export class Renderer {
       if (game.routeView && game.mode === 'play') this.drawRoutes(b, game, t);
       game.projectiles.draw(b, t);
       game.effects.drawWorld(b);
+      if (game.cursorOn && game.cursor && game.tool && game.tool.radius && game.mode === 'play') this.drawCursor(b, game, t);
       this.drawBars(b, game);
       b.setTransform(1, 0, 0, 1, 0, 0);
     }
@@ -155,6 +156,38 @@ export class Renderer {
         b.fillStyle = foreign ? '#ffe07a' : '#f4ecd8'; b.fillRect(x, y, sz, sz);
       }
       for (const [x, y] of [[x0, y0], [x1, y1]]) { b.fillStyle = '#3a2408'; b.fillRect(x - 3, y - 3, 7, 7); b.fillStyle = '#e0b23a'; b.fillRect(x - 2, y - 2, 5, 5); b.fillStyle = '#ffe07a'; b.fillRect(x - 2, y - 2, 2, 2); }
+    }
+  }
+
+  // Aperçu du pinceau sous le doigt : les cases touchées (même disque que l'outil), voile clair
+  // et contour en escalier 2:1 doré à liseré sombre, posé sur le relief de chaque case.
+  drawCursor(b, game, t) {
+    const w = this.world, r = game.tool.radius(game), R = r + 0.45;
+    const x0 = Math.floor(game.cursor.x), y0 = Math.floor(game.cursor.y);
+    const inside = (dx, dy) => dx * dx + dy * dy <= R * R && w.contains(x0 + dx, y0 + dy);
+    const pulse = 0.14 + 0.06 * Math.sin(t * 6);
+    // une arête de losange : 8 marches de 2 px, de (x, y) vers la droite (sens ±1 en y)
+    const edge = (x, y, sy, col) => { b.fillStyle = col; for (let k = 0; k < 8; k++) b.fillRect(x + k * 2, y + k * sy, 2, 1); };
+    const cells = [];
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (inside(dx, dy)) cells.push([dx, dy]);
+    // voile
+    b.globalAlpha = pulse;
+    b.fillStyle = '#fff6d8';
+    for (const [dx, dy] of cells) {
+      const tx = x0 + dx, ty = y0 + dy, sx = (tx - ty) * 16, sy = (tx + ty) * 8 - w.level(tx, ty) * 8;
+      for (let k = 0; k < 8; k++) b.fillRect(sx - 2 * k - 2, sy + k, 4 * k + 4, 1), b.fillRect(sx - 16 + 2 * k, sy + 8 + k, 32 - 4 * k, 1);
+    }
+    b.globalAlpha = 1;
+    // contour : seulement les arêtes qui donnent sur une case hors du pinceau
+    for (const pass of [0, 1]) {
+      const col = pass ? '#ffe07a' : '#3a2408', o = pass ? 0 : 1;
+      for (const [dx, dy] of cells) {
+        const tx = x0 + dx, ty = y0 + dy, sx = (tx - ty) * 16, sy = (tx + ty) * 8 - w.level(tx, ty) * 8 + o;
+        if (!inside(dx, dy - 1)) edge(sx, sy, 1, col);          // haut → droite
+        if (!inside(dx - 1, dy)) edge(sx - 16, sy + 7, -1, col); // gauche → haut
+        if (!inside(dx + 1, dy)) edge(sx, sy + 15, -1, col);     // bas → droite
+        if (!inside(dx, dy + 1)) edge(sx - 16, sy + 8, 1, col);  // gauche → bas
+      }
     }
   }
 

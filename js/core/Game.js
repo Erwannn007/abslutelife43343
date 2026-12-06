@@ -89,6 +89,8 @@ export class Game {
     this.time = 0;
     this.spawnLevel = 0;   // 0 = villageois, 1 à 8 = soldats de ce niveau
     this.brushSize = 1;    // pinceau du terrain : indice dans BRUSH_SIZES (rayon 2)
+    this.cursor = null;    // point du monde sous le doigt (ou la souris) qui peint
+    this.cursorOn = false; // aperçu du pinceau visible
     this.selected = null;  // soldat suivi (fiche)
     this.shakeAmt = 0;
     this.toolCats = buildCategories();
@@ -290,12 +292,13 @@ export class Game {
 
   useTool(phase, sx, sy) {
     const fn = this.tool && this.tool[phase];
-    if (!fn) return;
+    if (!fn && phase !== 'hover') return;
     const p = this.camera.screenToWorld(sx, sy);
     // le point touché est sur le relief : on corrige par la hauteur du sol (quelques itérations)
     let w = fromIso(p.x, p.y);
     for (let i = 0; i < 3 && this.world; i++) w = fromIso(p.x, p.y + this.world.groundZ(w.x, w.y));
-    fn.call(this.tool, this, w, p);
+    this.cursor = w; // aperçu du pinceau (Renderer.drawCursor)
+    if (fn) fn.call(this.tool, this, w, p);
   }
 
   // Soldat vivant sous un point écran (pixels iso), le plus en avant d'abord.

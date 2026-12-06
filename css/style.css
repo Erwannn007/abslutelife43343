@@ -293,6 +293,8 @@ button { -webkit-appearance: none; appearance: none; }
 .hotbar .level .stars { display: flex; flex-wrap: wrap; justify-content: center; width: 34px; gap: 1px; margin-bottom: 2px; }
 .hotbar .level .stars img { width: 9px; height: 9px; }
 .hotbar .brush > div { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.hotbar .undo img { width: 18px; height: 18px; display: block; margin: 0 auto 2px; }
+.hotbar .undo:disabled { opacity: 0.45; }
 .brush-dot { background: var(--gold); border: 2px solid #6b4a10; border-radius: 50%; image-rendering: pixelated; }
 .hotbar .level .stars img.legend { filter: hue-rotate(-50deg) saturate(2.5); }
 
