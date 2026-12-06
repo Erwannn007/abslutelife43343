@@ -63,6 +63,10 @@ export class Overview {
     // largeur de chaque rangée du petit losange
     const rows = [];
     for (let k = 0; k < th; k++) rows.push(Math.max(2, Math.round(tw * (k < th / 2 ? (k + 1) / (th / 2) : (th - k) / (th / 2)))));
+    // royaume de chaque case, pour le voile et la frontière (façon WorldBox : liseré vif)
+    const kid = new Array(w.w * w.h).fill(null);
+    if (K) for (let i = 0; i < w.w * w.h; i++) if (w.owner[i]) { const k = K.kingdomAt(i % w.w, (i / w.w) | 0); if (k && !k.fallen && k.color) kid[i] = k; }
+    const kAt = (x, y) => (x < 0 || y < 0 || x >= w.w || y >= w.h ? null : kid[y * w.w + x]);
     // diagonale par diagonale : les cases de devant recouvrent celles de derrière
     for (let dsum = 0; dsum <= w.w + w.h - 2; dsum++) {
       for (let tx = Math.max(0, dsum - w.h + 1); tx <= Math.min(w.w - 1, dsum); tx++) {
@@ -71,14 +75,14 @@ export class Overview {
         let c = t.top[g < 0.15 ? 1 : g > 0.93 ? 3 : 2];
         if (o && (o.art === 'oak' || o.art === 'pine')) c = t.top[0];
         let r = c[0], gg = c[1], b = c[2];
-        if (w.owner[i] && K) {
-          const k = K.kingdomAt(tx, ty);
-          if (k && k.color) {
-            let kc = kcol.get(k.color);
-            if (!kc) kcol.set(k.color, (kc = hex(k.color)));
-            const a = o && o.building ? 0.8 : 0.3;
-            r += (kc[0] - r) * a; gg += (kc[1] - gg) * a; b += (kc[2] - b) * a;
-          }
+        const k = kid[i];
+        if (k) {
+          let kc = kcol.get(k.color);
+          if (!kc) kcol.set(k.color, (kc = hex(k.color)));
+          const edge = kAt(tx + 1, ty) !== k || kAt(tx - 1, ty) !== k || kAt(tx, ty + 1) !== k || kAt(tx, ty - 1) !== k;
+          if (edge) { r = kc[0] * 0.9 + 25; gg = kc[1] * 0.9 + 25; b = kc[2] * 0.9 + 25; }      // frontière vive
+          else if (o && o.building) { r = kc[0] * 0.55; gg = kc[1] * 0.55; b = kc[2] * 0.55; } // maisons : le royaume en sombre
+          else { const a2 = 0.38; r += (kc[0] - r) * a2; gg += (kc[1] - gg) * a2; b += (kc[2] - b) * a2; }
         } else if (o && o.building) { r = 150; gg = 104; b = 64; }
         const cx = Math.round(this.ox + (tx - ty) * 16 * s), cy = Math.round(this.oy + (tx + ty) * 8 * s - lv * lh);
         // flanc (falaise) : le losange répété vers le bas en plus sombre, puis le dessus
@@ -101,17 +105,21 @@ export class Overview {
     const s = this.s, k = z / s;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.canvas, Math.round((-this.ox / s - left) * z), Math.round((-this.oy / s - top) * z), Math.round(this.canvas.width * k), Math.round(this.canvas.height * k));
-    // les êtres : un point à la couleur de leur royaume (armées et villages qui bougent)
-    const R = Math.max(2, Math.round(z * 24)), W = ctx.canvas.width, H = ctx.canvas.height;
+    // les êtres = un point (une case à l'écran, 2 pixels au moins), comme dans WorldBox :
+    // couleur du royaume pour les gens, brun clair pour les bêtes, bois pour les navires
+    const W = ctx.canvas.width, H = ctx.canvas.height, R = Math.max(2, Math.min(7, Math.round(z * 16)));
+    const dot = (sx, sy, col, r = R) => {
+      if (sx < -r || sy < -r || sx > W + r || sy > H + r) return;
+      const x = Math.round(sx - r / 2), y = Math.round(sy - r);
+      ctx.fillStyle = '#1c140e'; ctx.fillRect(x - 1, y - 1, r + 2, r + 2);
+      ctx.fillStyle = col; ctx.fillRect(x, y, r, r);
+    };
+    for (const a of game.animals) if (a.alive) dot((a.sx - left) * z, (a.sy - top) * z, '#d8b07a', Math.max(2, R - 1));
+    for (const bt of game.boats || []) if (bt.alive !== false) dot((bt.sx - left) * z, (bt.sy - top) * z, '#cc9e68', R + 2);
     for (const u of game.units) {
       if (!u.alive || u.aboard) continue;
-      const sx = (u.sx - left) * z, sy = (u.sy - top) * z;
-      if (sx < 0 || sy < 0 || sx > W || sy > H) continue;
       const kg = u.home && u.home.kingdom;
-      ctx.fillStyle = '#1c140e';
-      ctx.fillRect(Math.round(sx) - 1, Math.round(sy) - R, R + 2, R + 2);
-      ctx.fillStyle = kg && kg.color ? kg.color : '#f4ecd8';
-      ctx.fillRect(Math.round(sx), Math.round(sy) - R + 1, R, R);
+      dot((u.sx - left) * z, (u.sy - top) * z, kg && kg.color ? kg.color : '#f4ecd8');
     }
   }
 

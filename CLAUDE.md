@@ -147,10 +147,12 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   tailles propres (`WORLD_KINDS.europe.sizes` : moyen 150, immense 400), les autres grisées au menu.
   Tailles de monde : petit 48, moyen 96, grand 160, immense 280 (`CONFIG.WORLD_SIZES`).
 - **Vue de carte** (`render/Overview.js`) : la caméra dézoome jusqu'à voir tout le monde
-  (`Camera.minZoom` d'après les bornes) ; au-delà de `OVERVIEW_PIXELS` pixels de jeu à l'écran,
-  `Renderer.renderOverview` dessine une image du monde (une case = un petit losange, relief et
-  flancs, forêts, territoires ; 1/4 ou 1/8 de pixel de jeu), refaite quand le terrain ou les
-  frontières changent (1,5 s au plus) ; les êtres = points de la couleur du royaume, noms des capitales.
+  (`Camera.minZoom` d'après les bornes) ; façon WorldBox, dès qu'une case fait moins de
+  `OVERVIEW_TILE` px (ou au-delà de `OVERVIEW_PIXELS`), `Renderer.renderOverview` dessine une image
+  du monde (une case = un petit losange, relief et flancs, forêts, territoires voilés à liseré vif,
+  maisons du royaume en sombre ; 1/4 ou 1/8 de pixel de jeu), refaite quand le terrain ou les
+  frontières changent (1,5 s au plus). Êtres = points (gens : couleur du royaume, bêtes, navires),
+  `drawRealmNames` : un fanion par royaume (nom, habitants ; sans chevauchement), ni nuit ni météo.
 - **Contrôles** (`core/Input.js`) : avec un outil, appuyer et glisser peint tout de suite (petit
   délai `PAINT_DELAY` pour laisser arriver le 2ᵉ doigt d'un pincement) ; doigt immobile = phase
   `hold` (relever / creuser / adoucir continuent, outils `repeat`) ; 2 doigts = déplacer / zoomer

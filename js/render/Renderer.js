@@ -13,6 +13,7 @@ import { Overview } from './Overview.js';
 
 // au-delà de ce nombre de pixels de jeu à l'écran, on passe à la vue de carte
 const OVERVIEW_PIXELS = 2800000;
+const OVERVIEW_TILE = 12; // pixels (CSS) de large d'une case à l'écran
 
 const SEASON_TINT = [[255, 255, 255], [255, 255, 255], [255, 241, 220], [223, 230, 246]];
 
@@ -59,7 +60,8 @@ export class Renderer {
     const ctx = this.ctx, cam = this.camera, W = this.canvas.width, H = this.canvas.height;
     const z = cam.zoom * this.dpr;
     const bw = Math.ceil(W / z) + 2, bh = Math.ceil(H / z) + 2;
-    if (this.world && bw * bh > OVERVIEW_PIXELS) { this.renderOverview(game, t, z); return; }
+    // vue de carte dès qu'une case fait moins de OVERVIEW_TILE pixels à l'écran (façon WorldBox)
+    if (this.world && (bw * bh > OVERVIEW_PIXELS || z * 32 < OVERVIEW_TILE * this.dpr)) { this.renderOverview(game, t, z); return; }
     if (this.buf.width !== bw || this.buf.height !== bh) { this.buf.width = bw; this.buf.height = bh; }
     const b = this.b;
     b.imageSmoothingEnabled = false;
@@ -101,8 +103,8 @@ export class Renderer {
     ctx.fillRect(0, 0, W, H);
     this.overview.update(game, performance.now());
     this.overview.draw(ctx, game, left, top, z);
-    if (game.clock) this.drawSky(ctx, game, left, top, z, t);
-    if (game.kingdoms && game.mode === 'play') this.drawLabels(ctx, game, left, top, z);
+    // pas de nuit ni de météo sur la carte (lisible à toute heure, comme dans WorldBox)
+    if (game.kingdoms && game.mode === 'play') this.drawRealmNames(ctx, game, left, top, z);
     if (game.effects.flashT > 0) { ctx.globalAlpha = (game.effects.flashT / 0.14) * 0.35; ctx.fillStyle = '#e6f4ff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
   }
 
@@ -213,6 +215,25 @@ export class Renderer {
 
   // Plaques de nom au-dessus des villages (bannière du royaume) ; la capitale porte aussi le
   // nom du royaume. Dessinées à l'écran (lisibles à tout zoom), images gardées (LRU borné).
+  // Vue de carte : un fanion par royaume, sur sa capitale, avec son nom et sa population.
+  drawRealmNames(ctx, game, left, top, z) {
+    const W = this.canvas.width, H = this.canvas.height, dpr = this.dpr, pop = new Map();
+    for (const u of game.units) if (u.alive && u.home && u.home.kingdom) pop.set(u.home.kingdom, (pop.get(u.home.kingdom) || 0) + 1);
+    // les plus peuplés d'abord ; un fanion qui en chevaucherait un autre n'est pas dessiné
+    const placed = [], small = z * 32 < 6 * dpr;
+    for (const [k, n] of [...pop].sort((a, b) => b[1] - a[1])) {
+      const c = k.capital;
+      if (k.fallen || !c || c.dead) continue;
+      const sx = ((c.tx - c.ty) * 16 - left) * z, sy = ((c.tx + c.ty + 1) * 8 - this.world.level(c.tx, c.ty) * 8 - top) * z - 6 * dpr;
+      if (sx < -200 || sy < -60 || sx > W + 200 || sy > H + 80) continue;
+      const img = small ? this.label(null, k.name, k, Math.round(7 * dpr), Math.round(7 * dpr)) : this.label(k.name, `${n} hab.`, k, Math.round(9 * dpr), Math.round(7 * dpr));
+      const x = Math.round(sx - img.width / 2), y = Math.round(sy - img.height);
+      if (placed.some((r) => x < r[2] && x + img.width > r[0] && y < r[3] && y + img.height > r[1])) continue;
+      placed.push([x, y, x + img.width, y + img.height]);
+      ctx.drawImage(img, x, y);
+    }
+  }
+
   drawLabels(ctx, game, left, top, z) {
     const w = this.world, W = this.canvas.width, H = this.canvas.height, dpr = this.dpr;
     const far = z < 0.9 * dpr; // très dézoomé : seulement les capitales
