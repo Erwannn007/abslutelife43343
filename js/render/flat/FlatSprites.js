@@ -13,29 +13,56 @@ const MAX = 420;        // bandes gardées au plus
 const banners = new Map();
 const rgbBanner = (b) => { let r = banners.get(b); if (!r) banners.set(b, (r = b.map(hex))); return r; };
 
+// Description de l'apparence d'un individu (tout ce qui se voit) : bête ou personne.
+export function flatDescOf(u) {
+  if (u.species) {
+    const look = u.gfx.look, coats = MODELS[u.species].coats || 1;
+    const d = { kind: 'animal', species: u.species, coat: look.coat, coatIdx: u.coat % coats, young: !!look.young, male: !!look.male, tame: !!look.tame };
+    d.key = `A|${u.gfx.key}`;
+    return d;
+  }
+  const k = u.home && !u.home.dead ? u.home.kingdom : null;
+  const ban = k && k.banner ? k.banner : (FACTIONS[u.faction] || FACTIONS.kingdom).banner;
+  const v = u.variant || {}, tier = Math.min(4, Math.ceil(u.level / 2));
+  const d = {
+    kind: 'unit', type: u.type.id, role: u.role, tier, level: u.level, job: u.job, fem: !!v.fem, age: u.ageGroup,
+    crown: !!v.crown, load: u.load || null, banner: rgbBanner(ban), seed: u.civSeed || 0, culture: u.type.civ ? u.type.civ.culture : null,
+  };
+  d.key = `U|${d.type}|${d.role}|${u.role === 'soldier' ? 'L' + u.level : d.job + '|' + (d.fem ? 'f' : 'm') + '|' + d.age + '|' + (d.seed % 4)}|${d.crown ? 'K' : ''}|${d.load || ''}|${ban[2]}`;
+  return d;
+}
+
+// Description d'un portrait de la barre d'outils : soldat d'un niveau, ou villageois (level = 0).
+export function flatTypeDesc(type, level) {
+  return {
+    kind: 'unit', type: type.id, role: level ? 'soldier' : 'civilian', tier: 1, level: level || 1, job: level ? null : 'farmer', fem: false, age: 'adult',
+    crown: false, load: null, banner: rgbBanner((FACTIONS[type.faction] || FACTIONS.kingdom).banner), seed: 0, culture: type.civ ? type.civ.culture : null,
+  };
+}
+
+// Portrait agrandi (×Z, sans lissage) d'une image plate au repos, rogné à son contenu.
+export function flatIconCanvas(d, Z = 3) {
+  const fr = bakeFlat(d, 'idle')[0];
+  let x0 = FW, y0 = FH, x1 = -1, y1 = -1;
+  for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) if (fr.data[(y * FW + x) * 4 + 3]) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  if (x1 < 0) { x0 = y0 = 0; x1 = y1 = 0; }
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, c = document.createElement('canvas');
+  c.width = w * Z; c.height = h * Z;
+  const ctx = c.getContext('2d'), img = ctx.createImageData(c.width, c.height), o = img.data;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+    const s = ((y0 + ((y / Z) | 0)) * FW + x0 + ((x / Z) | 0)) * 4, p = (y * c.width + x) * 4;
+    o[p] = fr.data[s]; o[p + 1] = fr.data[s + 1]; o[p + 2] = fr.data[s + 2]; o[p + 3] = fr.data[s + 3];
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
 export class FlatSprites {
   constructor() {
     this.strips = new Map(); // clé apparence|anim → { canvas, spr: [droite…, gauche…] }
   }
 
-  // description de l'apparence (tout ce qui se voit), gardée sur l'individu tant qu'elle ne change pas
-  descOf(u) {
-    if (u.species) {
-      const look = u.gfx.look, coats = MODELS[u.species].coats || 1;
-      const d = { kind: 'animal', species: u.species, coat: look.coat, coatIdx: u.coat % coats, young: !!look.young, male: !!look.male, tame: !!look.tame };
-      d.key = `A|${u.gfx.key}`;
-      return d;
-    }
-    const k = u.home && !u.home.dead ? u.home.kingdom : null;
-    const ban = k && k.banner ? k.banner : (FACTIONS[u.faction] || FACTIONS.kingdom).banner;
-    const v = u.variant || {}, tier = Math.min(4, Math.ceil(u.level / 2));
-    const d = {
-      kind: 'unit', type: u.type.id, role: u.role, tier, level: u.level, job: u.job, fem: !!v.fem, age: u.ageGroup,
-      crown: !!v.crown, load: u.load || null, banner: rgbBanner(ban), seed: u.civSeed || 0, culture: u.type.civ ? u.type.civ.culture : null,
-    };
-    d.key = `U|${d.type}|${d.role}|${u.role === 'soldier' ? 'L' + u.level : d.job + '|' + (d.fem ? 'f' : 'm') + '|' + d.age + '|' + (d.seed % 4)}|${d.crown ? 'K' : ''}|${d.load || ''}|${ban[2]}`;
-    return d;
-  }
+  descOf(u) { return flatDescOf(u); }
 
   strip(d, anim) {
     const key = `${d.key}|${anim}`;

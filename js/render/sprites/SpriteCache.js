@@ -4,6 +4,7 @@ import { dirFacing } from '../iso.js';
 import { cropToContent } from '../pixel.js';
 import { SIZES } from '../../entities/personality.js';
 import { prefs } from '../../core/prefs.js';
+import { flatDescOf, flatTypeDesc, flatIconCanvas } from '../flat/FlatSprites.js';
 
 // Cadre de cuisson d'un humain (large pour les colosses de haut niveau ; rogné ensuite).
 export const SPRITE = { W: 112, H: 112, AX: 56, AY: 90 };
@@ -33,7 +34,7 @@ export function civGfx(type, who, size = 'normal') {
 
 // Hauteur du haut de la tête au-dessus des pieds, en pixels (barres de vie, toucher).
 export function headHeightOf(u) {
-  if (prefs.flat && u._fH) return u._fH; // sprites plats (render/flat/)
+  if ((prefs.flat || (u.type && u.type.flatOnly)) && u._fH) return u._fH; // sprites plats (render/flat/)
   return Math.round((MODELS[u.gfx.model].headHeight || HEAD_HEIGHT) * u.gfx.scale);
 }
 export function scaleOf(u) { return u.gfx.scale; }
@@ -289,8 +290,9 @@ export class SpriteCache {
 
   // Portrait : soldat d'un niveau, ou villageois (level = 0).
   icon(type, level = 1) {
-    const key = `${type.id}|${level}`;
+    const flat = prefs.flat || type.flatOnly, key = `${type.id}|${level}${flat ? '|F' : ''}`;
     let url = this.icons.get(key);
+    if (!url && flat) { url = flatIconCanvas(flatTypeDesc(type, level)).toDataURL(); this.icons.set(key, url); }
     if (!url) {
       const gfx = level ? soldierGfx(type, level) : civGfx(type, { sex: 'male', age: 'adult', job: 'farmer', seed: 0 });
       url = cropToContent(spriteCanvas(this.get(gfx, 'idle', 2, 0))).toDataURL();
@@ -300,6 +302,16 @@ export class SpriteCache {
   }
 
   iconOf(u) {
+    if (prefs.flat || (u.type && u.type.flatOnly)) {
+      const d = flatDescOf(u), key = `f|${d.key}`;
+      let url = this.icons.get(key);
+      if (!url) {
+        url = flatIconCanvas(d).toDataURL();
+        if (this.icons.size > 300) this.icons.clear();
+        this.icons.set(key, url);
+      }
+      return url;
+    }
     const key = `u|${u.gfx.key}|${u.variant ? u.variant.key : ''}`;
     let url = this.icons.get(key);
     if (!url) {

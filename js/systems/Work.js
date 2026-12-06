@@ -277,7 +277,7 @@ export class WorkSystem {
     else if (T.animal) u.face(T.animal.x - u.x, T.animal.y - u.y);
     T.work += dt;
     // les chevaux du village tirent la charrue : le paysan va plus vite
-    if (T.work < (T.time ?? WORK_TIME[T.anim] * (T.anim === 'hoe' && u.home && u.home._horses ? 0.6 : 1) * (T.kind === 'build' && u.home ? (u.home.kingdom ? u.home.kingdom.bonus.build : 1) / driveOf(u.home.type).build : 1))) return;
+    if (T.work < (T.time ?? WORK_TIME[T.anim] * (T.anim === 'mine' && u.type.mine ? u.type.mine : 1) * (T.anim === 'hoe' && u.home && u.home._horses ? 0.6 : 1) * (T.kind === 'build' && u.home ? (u.home.kingdom ? u.home.kingdom.bonus.build : 1) / driveOf(u.home.type).build : 1))) return;
 
     // un cycle de travail terminé
     const sx = u.sx, sy = u.sy;

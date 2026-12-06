@@ -63,6 +63,6 @@ export class Kingdom {
 
   get kingTitle() {
     const f = this.king && this.king.persona.sex === 'female';
-    return ({ knight: ['Roi', 'Reine'], samurai: ['Shogun', 'Shogun'], goblin: ['Grand Chef', 'Grande Cheffe'], orc: ['Chef de guerre', 'Cheffe de guerre'], bear: ['Grand Ancien', 'Grande Ancienne'], roman: ['Empereur', 'Impératrice'], ottoman: ['Sultan', 'Sultane'] }[this.type.id] || ['Roi', 'Reine'])[f ? 1 : 0];
+    return ({ knight: ['Roi', 'Reine'], samurai: ['Shogun', 'Shogun'], goblin: ['Grand Chef', 'Grande Cheffe'], orc: ['Chef de guerre', 'Cheffe de guerre'], bear: ['Grand Ancien', 'Grande Ancienne'], roman: ['Empereur', 'Impératrice'], ottoman: ['Sultan', 'Sultane'], viking: ['Roi de la mer', 'Reine de la mer'], elf: ['Haut-Roi', 'Haute-Reine'], dwarf: ['Roi sous la montagne', 'Reine sous la montagne'], lizard: ['Seigneur sang-froid', 'Dame sang-froid'], egypt: ['Pharaon', 'Pharaonne'], mongol: ['Grand Khan', 'Grande Khatoun'], undead: ['Roi-Liche', 'Reine-Liche'], demon: ['Roi des démons', 'Reine des démons'], insect: ['Roi de l’essaim', 'Reine de l’essaim'] }[this.type.id] || ['Roi', 'Reine'])[f ? 1 : 0];
   }
 }

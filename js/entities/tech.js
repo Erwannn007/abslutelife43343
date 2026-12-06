@@ -52,6 +52,15 @@ export const CULTURE = {
   orc: { bronze: 1.8, iron: 1.8, steel: 1.6, engineering: 1.5, husbandry: 1.3, writing: 0.6, banking: 0.6 },
   roman: { roads: 2, masonry: 1.6, engineering: 1.8, fortify: 1.5, writing: 1.4, iron: 1.3, steel: 1.2 },
   ottoman: { gunpowder: 2, market: 1.6, coinage: 1.6, banking: 1.4, steel: 1.5, engineering: 1.5, medicine: 1.4, cartography: 1.3 },
+  viking: { cartography: 2, iron: 1.6, husbandry: 1.3, steel: 1.3, fortify: 0.7 },
+  elf: { agriculture: 1.6, medicine: 1.8, writing: 1.6, legend: 1.8, gunpowder: 0.3, engineering: 0.8 },
+  dwarf: { masonry: 2, iron: 1.8, steel: 2, fortify: 1.8, engineering: 1.6, coinage: 1.5, banking: 1.4 },
+  lizard: { agriculture: 1.4, medicine: 1.5, masonry: 1.3, legend: 1.4, gunpowder: 0.6 },
+  egypt: { masonry: 2, writing: 1.8, agriculture: 1.6, engineering: 1.6, medicine: 1.3, legend: 1.3 },
+  mongol: { husbandry: 2.2, cartography: 1.6, iron: 1.4, roads: 0.7, masonry: 0.6 },
+  undead: { iron: 1.6, steel: 1.5, legend: 1.8, fortify: 1.4, agriculture: 0.5, market: 0.3, coinage: 0.4, banking: 0.3 },
+  demon: { legend: 2, steel: 1.4, medicine: 1.2, market: 0.6 },
+  insect: { agriculture: 1.8, masonry: 1.5, husbandry: 1.4, engineering: 1.4, writing: 0.5, banking: 0.4 },
   bear: { husbandry: 1.8, agriculture: 1.5, masonry: 1.4, fortify: 1.4, medicine: 1.4 },
 };
 

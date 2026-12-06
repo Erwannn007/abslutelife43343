@@ -17,7 +17,7 @@ const PLAN_EVERY = 1.5;   // secondes entre deux décisions de chantier
 const MAX_HOUSES = 12;
 const COLONIZE_EVERY = 8; // secondes entre deux envies de colonie (selon le peuple, entities/drives.js)
 // Remparts : solidité d'un pan selon le peuple (pierre, plâtre, pieux…)
-export const WALL_HP = { knight: 170, samurai: 140, goblin: 80, orc: 110, bear: 120, roman: 190, ottoman: 170 };
+export const WALL_HP = { knight: 170, samurai: 140, goblin: 80, orc: 110, bear: 120, roman: 190, ottoman: 170, viking: 120, elf: 130, dwarf: 260, lizard: 110, egypt: 200, mongol: 70, undead: 150, demon: 140, insect: 160 };
 
 export class Kingdoms {
   constructor(game) {

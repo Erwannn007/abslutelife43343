@@ -9,9 +9,18 @@ const SYL = {
   orc: { a: ['Gor', 'Mor', 'Uruk', 'Drak', 'Grom', 'Thrak', 'Kar', 'Bol', 'Zug', 'Ash'], b: ['gash', 'nar', 'thul', 'krag', 'mok', 'dur', 'gor', 'bak', 'rok'] },
   roman: { a: ['Aqu', 'Val', 'Cast', 'Nov', 'Port', 'Aug', 'Flav', 'Luc', 'Tib', 'Sabin', 'Ost', 'Vind'], b: ['ae', 'ium', 'um', 'a', 'ona', 'entum', 'inum', 'ia', 'acum', 'ella'] },
   ottoman: { a: ['Kara', 'Ak', 'Yeni', 'Eski', 'Kızıl', 'Demir', 'Altın', 'Gök', 'Sarı', 'Bey', 'Taş', 'Su'], b: ['köy', 'hisar', 'kale', 'pazar', 'dere', 'tepe', 'şehir', 'su', 'abad', 'ova'] },
+  viking: { a: ['Kat', 'Hed', 'Bir', 'Trond', 'Sig', 'Ulf', 'Hral', 'Skag', 'Rav', 'Jor', 'Fjal', 'Ask'], b: ['heim', 'vik', 'by', 'gard', 'fjord', 'holm', 'stad', 'nes', 'havn', 'dal'] },
+  elf: { a: ['Lor', 'Ith', 'Ael', 'Sil', 'Cal', 'Mir', 'Eld', 'Thal', 'Nim', 'Gal', 'Lin', 'Fae'], b: ['ëa', 'ondë', 'adel', 'iel', 'oria', 'anor', 'ion', 'arwë', 'eth', 'ilmë'] },
+  dwarf: { a: ['Khaz', 'Kar', 'Dur', 'Bar', 'Gund', 'Thor', 'Zir', 'Ere', 'Mor', 'Grim', 'Bal', 'Hel'], b: ['-Dûm', 'ak-Zâr', 'bad', 'grim', 'hold', 'dar', 'forge', 'rak', 'mund', 'barazh'] },
+  lizard: { a: ['Tla', 'Xo', 'Itz', 'Quet', 'Ssa', 'Hex', 'Zla', 'Ko', 'Tez', 'Oxo'], b: ['tlan', 'pec', 'ssar', 'huac', 'cali', 'zotl', 'mixtli', 'tepec', 'qua'] },
+  egypt: { a: ['Men', 'Tha', 'Ab', 'Hel', 'Kar', 'Sa', 'Den', 'Edf', 'Ak', 'Mem', 'Gi', 'Lou'], b: ['phis', 'bes', 'ydos', 'iopolis', 'nak', 'qqara', 'dera', 'ou', 'hetaton', 'za', 'xor'] },
+  mongol: { a: ['Kara', 'Ulan', 'Khar', 'Bay', 'Tsag', 'Erd', 'Altan', 'Khu', 'Sel', 'Ong', 'Tol', 'Bor'], b: ['korum', 'baatar', 'khot', 'nuur', 'gol', 'khan', 'tal', 'ordu', 'balgas', 'tolgoi'] },
+  undead: { a: ['Nécro', 'Os', 'Mort', 'Crâne', 'Cendre', 'Noir', 'Tombe', 'Ombre', 'Pâle', 'Sombre'], b: ['-Sépulcre', '-Fosse', '-Charnier', '-Linceul', '-Crypte', '-Ossuaire', '-Tertre', '-Glas'] },
+  demon: { a: ['Mugen', 'Yami', 'Chi', 'Kage', 'Tsuki', 'Oni', 'Kuro', 'Yoru', 'Aka', 'Shi'], b: ['jo', 'yashiki', 'dera', 'kyo', 'machi', 'zaka', 'mori', 'bashi', 'ga-oka'] },
+  insect: { a: ['Nid', 'Ruche', 'Termi', 'Chitine', 'Essaim', 'Dard', 'Mandi', 'Larve', 'Cocon', 'Elytre'], b: ['-Royal', '-Profond', '-Noir', '-Grouillant', '-Doré', '-Vert', '-Creux', '-Ancien'] },
   bear: { a: ['Ours', 'Pin', 'Givre', 'Mousse', 'Croc', 'Fougère', 'Écorce', 'Bruine', 'Cendre', 'Miel'], b: ['-Noir', '-Gris', '-Vieux', '-Profond', '-Haut', '-Sombre', '-Clair', '-Fort'] },
 };
-const PREFIX = { goblin: ['Le ', 'La '], bear: ['Val-', 'Combe-', 'Bois-'] };
+const PREFIX = { goblin: ['Le ', 'La '], bear: ['Val-', 'Combe-', 'Bois-'], undead: ['Val-', 'Mont-'], insect: ['Le ', 'La '] };
 const KINGDOM = {
   knight: ['Royaume de ', 'Duché de ', 'Comté de '],
   samurai: ['Shogunat de ', 'Domaine de ', 'Clan de '],
@@ -20,6 +29,15 @@ const KINGDOM = {
   bear: ['Tribu de ', 'Clan de ', 'Peuple de '],
   roman: ['Empire de ', 'République de ', 'Province de '],
   ottoman: ['Sultanat de ', 'Empire de ', 'Beylicat de '],
+  viking: ['Jarldom de ', 'Royaume de ', 'Terres de '],
+  elf: ['Bosquet de ', 'Royaume sylvain de ', 'Forêt de '],
+  dwarf: ['Royaume nain de ', 'Forteresse de ', 'Mines de '],
+  lizard: ['Marais de ', 'Temple de ', 'Cité-État de '],
+  egypt: ['Royaume de ', 'Empire de ', 'Nome de '],
+  mongol: ['Khanat de ', 'Horde de ', 'Empire de '],
+  undead: ['Nécropole de ', 'Légion de ', 'Royaume mort de '],
+  demon: ['Château infini de ', 'Domaine de ', 'Lune de '],
+  insect: ['Essaim de ', 'Fourmilière de ', 'Ruche de '],
 };
 const CLANS = {
   knight: ['Dubois', 'Lefort', 'Montaigu', 'Beaurivage', 'Valmont', 'Rochebrune', 'Delaunay', 'Hautecour', 'Ferrand', 'Blancmanteau'],
@@ -28,6 +46,15 @@ const CLANS = {
   orc: ['Crâne-Fendu', 'Poing-Noir', 'Mâchoire-de-Fer', 'Croc-Sanglant', 'Hache-Rouge', 'Os-Brisé', 'Œil-de-Feu'],
   roman: ['Julius', 'Cornelius', 'Claudius', 'Flavius', 'Aurelius', 'Valerius', 'Fabius', 'Antonius', 'Aemilius', 'Septimius'],
   ottoman: ['Osmanoğlu', 'Köprülü', 'Çandarlı', 'Sokollu', 'Barbaros', 'Karamanoğlu', 'Evrenos', 'Mihaloğlu', 'Turahan', 'Kösem'],
+  viking: ['Lodbrok', 'Ironside', 'Sans-Os', 'Barbe-Fourchue', 'Dent-Bleue', 'Aux-Belles-Mèches', 'Le-Rouge', 'Serpent-dans-l’Œil'],
+  elf: ['Feuille-d’Argent', 'Chant-de-Lune', 'Ombre-Verte', 'Étoile-du-Soir', 'Arc-Long', 'Brise-d’Aube', 'Rosée-d’Or'],
+  dwarf: ['Barbe-de-Fer', 'Bouclier-de-Chêne', 'Marteau-Rouge', 'Pied-de-Pierre', 'Poing-d’Or', 'Forge-Noire', 'Hache-Fendue'],
+  lizard: ['Écaille-de-Jade', 'Croc-de-Boue', 'Œil-Fendu', 'Queue-Longue', 'Sang-Froid', 'Crête-Rouge', 'Langue-Fourchue'],
+  egypt: ['Ramessides', 'Thoutmosides', 'Ptolémées', 'Fils-de-Rê', 'Maison d’Horus', 'Maison de Thot', 'Lignée d’Osiris'],
+  mongol: ['Borjigin', 'Kiyad', 'Tayichiud', 'Jalayir', 'Merkit', 'Kereit', 'Naiman', 'Onggirat'],
+  undead: ['Os-Blanchis', 'Linceul-Gris', 'Sans-Repos', 'Crâne-Fêlé', 'Tombe-Vide', 'Cendre-Froide', 'Œil-Vert'],
+  demon: ['Kibutsuji', 'Lune-Rouge', 'Sang-Maudit', 'Croc-de-Nuit', 'Mille-Yeux', 'Lune-Brisée', 'Ombre-Pourpre'],
+  insect: ['Chimère', 'Dard-Royal', 'Aile-de-Verre', 'Mandibule-Noire', 'Carapace-d’Or', 'Œil-Composé', 'Antenne-Longue'],
   bear: ['Griffe-de-Givre', 'Pelage-Gris', 'Patte-Lourde', 'Croc-de-Lune', 'Grand-Museau', 'Vieille-Écorce', 'Cœur-de-Pin'],
 };
 

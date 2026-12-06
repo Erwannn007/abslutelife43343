@@ -552,6 +552,266 @@ const WALLS = {
   },
 };
 
+// ---------------------------------------------------------------- peuples ajoutés (sprites plats)
+//  Vikings   : maison longue de planches sous un toit de gazon, têtes de dragon au faîtage
+//  Elfes     : tours rondes de pierre blanche sous des toits de feuilles en cône
+//  Nains     : maisons de pierre trapues ; grande salle = porte taillée dans la montagne
+//  Lézards   : huttes de boue et de roseaux ; grande salle = pyramide à degrés de jade
+//  Égyptiens : maisons de brique crue à toit plat ; grande salle = pyramide et obélisque
+//  Mongols   : yourtes de feutre blanc ; grande salle = grande yourte du khan
+//  Morts     : cryptes de pierre noire ; grande salle = mausolée à flèches d'os
+//  Démons    : maisons sombres à toit de tuiles ; grande salle = château infini à étages
+//  Insectes  : termitières de terre ; grande salle = nid royal à flèches
+const TURF = ramp('#1e3014', '#34501e', '#4e722c', '#6e9440');
+const SANDSTONE = ramp('#7a5e34', '#b08a52', '#d8b678', '#f2d8a0');
+const MUDBRICK = ramp('#5a3a20', '#8a5e36', '#b2824e', '#d2a46a');
+const FELT = ramp('#8a8478', '#bcb6a8', '#e0dacb', '#f8f4ea');
+const LEAFROOF = ramp('#143018', '#24542a', '#3a7c3c', '#62a452');
+const WHITESTONE = ramp('#7e8486', '#b0b6b6', '#d6dcda', '#f2f6f2');
+const DARKSTONE = ramp('#16181e', '#262a32', '#3a3f4a', '#545a68');
+const JADE = ramp('#0e3a2c', '#1a5e48', '#2a8a68', '#52b48c');
+const REED = ramp('#4e4a1e', '#7a7230', '#a49a48', '#cec06a');
+const CHITIN = ramp('#2a1e10', '#4a3618', '#6e5222', '#967436');
+const NIGHT = ramp('#1a0c18', '#30162c', '#4a2242', '#6a3660');
+const CRIMSON = ramp('#3a0610', '#6e0e1e', '#a01a30', '#cc3a4e');
+
+const NEW_BUILD = {
+  viking: {
+    house: (v) => {
+      const W = 7.5, D = 5, H = 6;
+      return [
+        box(-W, W, -D, D, 0, H, WOOD, wall('planks', W, H, { door: [-1.6, 1.6, 5.2] })),
+        gable({ axis: 'u', a0: -W - 1.2, a1: W + 1.2, hw: D + 2, zb: H, rh: 7, thick: 2.6, ramp: v % 2 ? TURF : THATCH, kind: 'thatch' }),
+        gableWall({ axis: 'u', a0: -W, a1: W, hw: D + 2, zb: H, rh: 7, wall: H, w: D, ramp: WOOD }),
+        capsule([W + 1.2, 0, H + 6], [W + 3, 0, H + 9], 0.7, DARKWOOD), capsule([-W - 1.2, 0, H + 6], [-W - 3, 0, H + 9], 0.7, DARKWOOD),
+      ];
+    },
+    hall: () => {
+      const W = 9.5, D = 6.5, H = 8;
+      return [
+        box(-W, W, -D, D, 0, H, DARKWOOD, wall('planks', W, H, { door: null })),
+        box(-D, D, -W, W, 0, H, DARKWOOD, wall('planks', D, H, { door: [-2.2, 2.2, 6.5] })),
+        gable({ axis: 'u', a0: -W - 1.5, a1: W + 1.5, hw: D + 2.4, zb: H, rh: 9, thick: 2.8, ramp: TURF, kind: 'thatch' }),
+        gableWall({ axis: 'u', a0: -W, a1: W, hw: D + 2.4, zb: H, rh: 9, wall: H, w: D, ramp: DARKWOOD }),
+        capsule([W + 1.5, 0, H + 8], [W + 4, 0, H + 13], 0.9, DARKWOOD), capsule([W + 4, 0, H + 13], [W + 5.5, 0, H + 12], 0.7, GOLD),
+        capsule([-W - 1.5, 0, H + 8], [-W - 4, 0, H + 13], 0.9, DARKWOOD), capsule([-W - 4, 0, H + 13], [-W - 5.5, 0, H + 12], 0.7, GOLD),
+        ...flag(0, D + 2, 0, ramp('#101c2c', '#223a5a', '#3a5e88', '#6a8ab8')),
+      ];
+    },
+  },
+  elf: {
+    house: (v) => [
+      cylinder(0, 0, 5, 0, 10 + (v % 2) * 3, WHITESTONE, wall('ashlar', 99, 20, { door: null })),
+      cone(0, 0, 6.8, 10 + (v % 2) * 3, 20 + (v % 2) * 3, LEAFROOF, null, 2),
+      capsule([0, 0, 20 + (v % 2) * 3], [0, 0, 22 + (v % 2) * 3], 0.4, GOLD),
+    ],
+    hall: () => {
+      const out = [
+        cylinder(0, 0, 7.5, 0, 13, WHITESTONE, wall('ashlar', 99, 20, { door: null })),
+        cone(0, 0, 9.5, 13, 21, LEAFROOF, null, 2.2),
+        cylinder(0, 0, 3.5, 19, 27, WHITESTONE), cone(0, 0, 4.8, 27, 35, LEAFROOF, null, 1.8),
+        capsule([0, 0, 35], [0, 0, 37.5], 0.45, GOLD),
+      ];
+      for (const [u, v] of [[-7, 7], [7, -7]]) out.push(cylinder(u, v, 2, 0, 15, WHITESTONE), cone(u, v, 3, 15, 22, LEAFROOF, null, 1.6));
+      out.push(...flag(-6, -6, 13, ramp('#0c2a16', '#1e5a32', '#368a4e', '#62b874')));
+      return out;
+    },
+  },
+  dwarf: {
+    house: () => {
+      const W = 6.2, H = 6;
+      return [
+        box(-W, W, -W, W, 0, H, STONE, wall('stone', W, H, { door: [-1.8, 1.8, 5] })),
+        pyramid(W + 1.2, H, 4, 2.2, SLATE),
+        box(2, 3.8, -4, -2.2, H + 1, H + 7, STONE),
+        capsule([-1.5, W + 0.6, 6], [1.5, W + 0.6, 6], 0.5, GOLD),
+      ];
+    },
+    hall: () => {
+      // porte de la montagne : massif de pierre en pyramide, grande porte, statues
+      const out = [
+        pyramid(10, 0, 20, 20, STONE),
+        box(-4, 4, 7, 10, 0, 11, STONE, wall('ashlar', 4, 11, { door: [-2.4, 2.4, 8.5] })),
+        box(-4.6, 4.6, 7, 10.4, 11, 12.5, GOLD),
+      ];
+      for (const u of [-6.5, 6.5]) out.push(box(u - 1.4, u + 1.4, 8.5, 10.5, 0, 3, STONE), capsule([u, 9.5, 3], [u, 9.5, 9], 1.3, STONE), capsule([u, 9.5, 10], [u, 9.5, 10.5], 1.4, STONE));
+      out.push(...flag(0, 0, 20, ramp('#2a1a06', '#5a3a10', '#8a5e1e', '#b88a3a')));
+      return out;
+    },
+  },
+  lizard: {
+    house: (v) => [
+      box(-5, 5, -5, 5, 0, 2.5, MUD),
+      ...[[-4, -4], [4, -4], [-4, 4], [4, 4]].map(([u, w]) => pole(u, w, 2.5, 7, 0.5, WOOD)),
+      box(-5, 5, -5, 5, 2.5, 7, REED, (q) => ((((q.face === 'l' ? q.u : q.v) + 20) % 1.6) < 0.4 ? Math.max(0, q.shade - 1) : q.shade)),
+      cone(0, 0, 7.5, 7, 15 + v, REED, null, 2),
+    ],
+    hall: () => {
+      const out = [];
+      for (let i = 0; i < 4; i++) { const w = 9.5 - i * 2.2; out.push(box(-w, w, -w, w, i * 4, i * 4 + 4, JADE, wall('ashlar', w, i * 4 + 4, { door: null }))); }
+      out.push(box(-2, 2, 2.9, 9.8, 0, 16, STONE, (q) => (q.face === 't' ? Math.max(0, q.shade - 1) : ((q.z % 1.6) < 0.5 ? Math.max(0, q.shade - 1) : q.shade)))); // escalier
+      out.push(box(-2.6, 2.6, -2.6, 2.6, 16, 21, JADE), pyramid(3.4, 21, 2.6, 1.4, GOLD));
+      out.push(...flag(-7, -7, 4, ramp('#08241c', '#14503e', '#22806a', '#4aae94')));
+      return out;
+    },
+  },
+  egypt: {
+    house: (v) => {
+      const W = 6, H = v % 2 ? 9 : 7;
+      return [
+        box(-W, W, -W, W, 0, H, MUDBRICK, wall('ashlar', W, H, { door: [-1.6, 1.6, 5.5], windows: [['r', -1.2, 1.2, 4, 5.6]] })),
+        box(-W - 0.4, W + 0.4, -W - 0.4, W + 0.4, H, H + 0.8, SANDSTONE),
+        ...[[-3, 3, 4]].flatMap(([u0, u1, z]) => [box(u0, u1, -W, -W + 2, H + 0.8, H + z, SANDSTONE)]), // abri du toit
+      ];
+    },
+    hall: () => {
+      const out = [
+        pyramid(10.5, 0, 22, 22, SANDSTONE),
+        pyramid(1.6, 20.4, 3.2, 3.2, GOLD),                     // pyramidion d'or
+        box(-2.4, 2.4, 9.5, 11.5, 0, 5.5, SANDSTONE, wall('ashlar', 2.4, 5.5, { door: [-1.4, 1.4, 4.4] })),
+      ];
+      for (const u of [-5.5, 5.5]) out.push(box(u - 0.9, u + 0.9, 10, 11.8, 0, 13, SANDSTONE), pyramid(0.9, 13, 1.4, 1.4, GOLD, u, 10.9)); // obélisques
+      out.push(...flag(-9, 9, 0, ramp('#2e2406', '#6a5410', '#a8861e', '#dcb840')));
+      return out;
+    },
+  },
+  mongol: {
+    house: (v) => [
+      cylinder(0, 0, 5.6, 0, 5.5, FELT, (q) => (q.u > 1.6 && q.v > 1.6 && Math.abs(q.u - q.v) < 2.2 && q.z < 4.5 ? (v % 2 ? LACQ : BLUE)[q.shade] : Math.abs(q.z - 3) < 0.5 ? Math.max(0, q.shade - 1) : q.shade)),
+      cone(0, 0, 6, 5.5, 9.5, FELT, (q) => (Math.abs(((Math.atan2(q.v, q.u) * 4) % 1)) < 0.08 ? Math.max(0, q.shade - 1) : q.shade), 1.6),
+      cylinder(0, 0, 1.1, 9.2, 10, WOOD),
+    ],
+    hall: () => {
+      const out = [
+        cylinder(0, 0, 8.6, 0, 8, FELT, (q) => (q.u > 2 && q.v > 2 && Math.abs(q.u - q.v) < 3 && q.z < 6.5 ? LACQ[q.shade] : Math.abs(q.z - 4) < 0.6 ? GOLD[q.shade] : q.shade)),
+        cone(0, 0, 9.2, 8, 14, FELT, (q) => (Math.abs(((Math.atan2(q.v, q.u) * 5) % 1)) < 0.08 ? GOLD[q.shade] : q.shade), 1.8),
+        cylinder(0, 0, 1.6, 13.6, 14.6, GOLD),
+      ];
+      // étendards de crins (tug) autour de la yourte
+      for (const [u, v] of [[-8, 8], [8, -8], [-9, -4]]) out.push(pole(u, v, 0, 16, 0.4, WOOD), capsule([u, v, 14], [u, v, 16], 1, ramp('#1a1210', '#2a1e18', '#3a2a20', '#4e3a2c')), capsule([u, v, 16], [u, v, 17.4], 0.35, GOLD));
+      return out;
+    },
+  },
+  undead: {
+    house: (v) => {
+      const W = 5.6, H = 7;
+      return [
+        box(-W, W, -W, W, 0, H, DARKSTONE, wall('stone', W, H, { door: [-1.6, 1.6, 5.5] })),
+        gable({ axis: v % 2 ? 'u' : 'v', a0: -W - 1, a1: W + 1, hw: W + 1.2, zb: H, rh: 6, ramp: SLATE, kind: 'slate' }),
+        gableWall({ axis: v % 2 ? 'u' : 'v', a0: -W, a1: W, hw: W + 1.2, zb: H, rh: 6, wall: H, w: W, ramp: DARKSTONE }),
+        capsule([0, W + 1.5, 0], [0, W + 1.5, 4], 0.4, BONE), capsule([-1.2, W + 1.5, 3], [1.2, W + 1.5, 3], 0.35, BONE), // croix d'os
+      ];
+    },
+    hall: () => {
+      const W = 8, H = 12;
+      const out = [
+        box(-W, W, -W, W, 0, H, DARKSTONE, wall('ashlar', W, H, { door: [-2.4, 2.4, 8.5] })),
+        ellipsoid(0, 0, H, 6, 6, 7, DARKSTONE, null, H),
+        capsule([0, 0, H + 6.5], [0, 0, H + 9], 0.6, BONE), capsule([0, 0, H + 9.5], [0, 0, H + 10], 1.2, BONE),
+      ];
+      for (const [u, v] of [[-W, -W], [W, -W], [-W, W], [W, W]]) out.push(cylinder(u, v, 1.4, 0, H + 3, DARKSTONE), cone(u, v, 1.8, H + 3, H + 9, BONE, null, 1.2));
+      out.push(...flag(-W + 2, W - 2, H, ramp('#101814', '#2e3e34', '#4e6656', '#7e968a')));
+      return out;
+    },
+  },
+  demon: {
+    house: () => {
+      const W = 6, H = 8;
+      return [
+        box(-W, W, -W, W, 0, H, NIGHT, wall('paper', W, H, { door: [-2.2, 2.2, 6] })),
+        pyramid(W + 2, H - 0.2, 5, 1.8, KAWARA),
+        capsule([W + 1.8, W + 1.8, H - 1], [W + 1.8, W + 1.8, H - 3], 0.7, CRIMSON), // lanterne rouge
+      ];
+    },
+    hall: () => {
+      // château infini : trois étages qui rétrécissent, toits recourbés, lanternes rouges
+      const out = [];
+      let z = 0;
+      for (const [w, h] of [[8.5, 8], [6.5, 7], [4.5, 6]]) {
+        out.push(box(-w, w, -w, w, z, z + h, NIGHT, wall('paper', w, z + h, { door: z ? null : [-2.4, 2.4, 6.5], base: z })));
+        out.push(pyramid(w + 2.2, z + h - 0.2, 3.4, 1.6, KAWARA));
+        z += h + 2.2;
+      }
+      out.push(capsule([0, 0, z], [0, 0, z + 3], 0.5, CRIMSON));
+      for (const [u, v] of [[-9.5, 9.5], [9.5, -9.5]]) out.push(pole(u, v, 0, 8, 0.4, DARKWOOD), capsule([u, v, 8.2], [u, v, 9.6], 1, CRIMSON));
+      return out;
+    },
+  },
+  insect: {
+    house: (v) => [
+      cone(0, 0, 6, 0, 13 + v * 2, MUD, mudWall(6), 6),
+      cone(2, -2, 2.6, 0, 9, MUD, null, 2.6),
+      cylinder(2.4, 2.4, 1.4, 0, 2.6, MUD, () => 0),
+    ],
+    hall: () => {
+      const out = [
+        ellipsoid(0, 0, 0, 9.5, 9.5, 9, CHITIN, (q) => (hash(q.x >> 1, q.y >> 1, 11) < 0.15 ? Math.max(0, q.shade - 1) : q.shade)),
+        cone(0, 0, 5, 7, 26, MUD, null, 5), cone(-5, 4, 2.6, 4, 17, MUD, null, 2.6), cone(5, -4, 2.6, 4, 18, MUD, null, 2.6),
+        ellipsoid(0, 9, 3, 2.6, 1.4, 3, INTERIOR, null, 0),
+        capsule([0, 0, 26], [0, 0, 28], 0.6, GOLD),
+      ];
+      out.push(...flag(-8, -6, 4, ramp('#1c1a06', '#4a4210', '#7a6e1c', '#a8983a')));
+      return out;
+    },
+  },
+};
+Object.assign(BUILD, NEW_BUILD);
+Object.assign(AWNING, {
+  viking: ramp('#101c2c', '#223a5a', '#3a5e88', '#6a8ab8'), elf: ramp('#0c2a16', '#1e5a32', '#368a4e', '#62b874'),
+  dwarf: ramp('#2a1a06', '#5a3a10', '#8a5e1e', '#b88a3a'), lizard: ramp('#08241c', '#14503e', '#22806a', '#4aae94'),
+  egypt: ramp('#2e2406', '#6a5410', '#a8861e', '#dcb840'), mongol: ramp('#2c100a', '#6a2a18', '#a2482c', '#d0744e'),
+  undead: ramp('#101814', '#2e3e34', '#4e6656', '#7e968a'), demon: ramp('#200410', '#5a0e24', '#8e1a3a', '#c43a5e'),
+  insect: ramp('#1c1a06', '#4a4210', '#7a6e1c', '#a8983a'),
+});
+
+// remparts de pierre génériques (pan crénelé, tour carrée ou ronde coiffée, porte à linteau)
+function stoneWalls({ R, style = 'stone', H = 10, T = 2.2, round = false, roof = null, tip = null, flagR = null, gateR = DOOR }) {
+  return {
+    run: (axis, a0, a1) => {
+      const out = [along(axis, a0, a1, T, 0, H, R, wall(style, 99, H, { door: null }))];
+      for (let a = Math.ceil(a0 / 4) * 4; a <= a1 - 1.5; a += 4) out.push(along(axis, a, a + 2, T, H, H + 2, R));
+      return out;
+    },
+    tower: () => {
+      const W = 4.6, TH = H + 5, out = [];
+      if (round) out.push(cylinder(0, 0, W, 0, TH, R, wall(style, 99, TH, { door: null })));
+      else out.push(box(-W, W, -W, W, 0, TH, R, wall(style, W, TH, { door: null, windows: [['l', -1, 1, TH - 6, TH - 3], ['r', -1, 1, TH - 6, TH - 3]] })));
+      if (roof) out.push(round ? cone(0, 0, W + 1.2, TH, TH + 8, roof, null, 1.6) : pyramid(W + 1.4, TH, 4.6, 1.6, roof));
+      else for (const [u, v] of [[-W, -W], [W - 1.8, -W], [-W, W - 1.8], [W - 1.8, W - 1.8]]) out.push(box(u, u + 1.8, v, v + 1.8, TH, TH + 2.2, R));
+      if (tip) out.push(capsule([0, 0, TH + (roof ? 8 : 2)], [0, 0, TH + (roof ? 10 : 5)], 0.5, tip));
+      if (flagR) out.push(...flag(0, 0, TH + (roof ? 4 : 2), flagR));
+      return out;
+    },
+    gate: (axis, closed) => {
+      const GH = H + 2, out = [along(axis, -HALF, -4.5, T + 0.4, 0, GH, R, wall(style, 99, GH, { door: null })), along(axis, 4.5, HALF, T + 0.4, 0, GH, R, wall(style, 99, GH, { door: null })), along(axis, -4.5, 4.5, T + 0.4, GH - 3.5, GH, R, wall(style, 99, GH, { door: null }))];
+      for (const a of [-HALF, -5, 3, 6]) out.push(along(axis, a, a + 2, T + 0.4, GH, GH + 2, R));
+      if (closed) out.push(along(axis, -4.5, 4.5, 0.8, 0, GH - 3.5, gateR, (q) => ((((axis === 'u' ? q.u : q.v) + 20) % 2.2) < 0.4 ? Math.max(0, q.shade - 1) : q.shade)));
+      return out;
+    },
+  };
+}
+const spikes = (R, h) => ({
+  run: (axis, a0, a1) => stakes(axis, a0, a1, { R, r: 1.3, h, jitter: 2.5, step: 2.4, seed: 7 }),
+  tower: () => [cone(0, 0, 4.6, 0, h + 9, R, null, 4.6), cone(2.5, -2, 2, 0, h + 3, R, null, 2)],
+  gate: (axis, closed) => {
+    const out = [...stakes(axis, -HALF, -5.5, { R, r: 1.3, h, step: 2.4 }), ...stakes(axis, 5.5, HALF, { R, r: 1.3, h, step: 2.4 })];
+    for (const a of [-5, 5]) { const [u, v] = at(axis, a); out.push(cone(u, v, 1.8, 0, h + 5, R, null, 1.8)); }
+    if (closed) out.push(...stakes(axis, -4.2, 4.2, { R: DARKWOOD, r: 1, h: h - 1, step: 2, tip: 1.4 }));
+    return out;
+  },
+});
+Object.assign(WALLS, {
+  viking: WALLS.bear,
+  elf: stoneWalls({ R: WHITESTONE, style: 'ashlar', H: 10, round: true, roof: LEAFROOF, tip: GOLD }),
+  dwarf: stoneWalls({ R: STONE, style: 'ashlar', H: 13, T: 3, flagR: ramp('#2a1a06', '#5a3a10', '#8a5e1e', '#b88a3a'), gateR: C_IRON }),
+  lizard: spikes(REED, 8),
+  egypt: stoneWalls({ R: SANDSTONE, style: 'ashlar', H: 10.5, roof: GOLD }),
+  mongol: WALLS.goblin,
+  undead: stoneWalls({ R: DARKSTONE, style: 'stone', H: 11, round: true, roof: BONE, gateR: C_IRON }),
+  demon: WALLS.samurai,
+  insect: spikes(MUD, 10),
+});
+
 // Pan, tour ou porte : o = 'u' | 'v' | 'c0'..'c3' (coin : bit 1 = côté +x, bit 2 = côté +y)
 function wallSprite(people, o, gate, closed) {
   const W = WALLS[people] || WALLS.knight;

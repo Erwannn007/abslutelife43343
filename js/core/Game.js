@@ -31,6 +31,7 @@ import { Diplomacy } from '../systems/Diplomacy.js';
 import { Tech } from '../systems/Tech.js';
 import { Trade } from '../systems/Trade.js';
 import { Roads } from '../systems/Roads.js';
+import { Peoples } from '../systems/Peoples.js';
 import { Camp } from '../entities/Camp.js';
 import { rollJob } from '../entities/jobs.js';
 import { MAX_LEVEL as MAX_HEIGHT } from '../world/tiles.js';
@@ -73,6 +74,7 @@ export class Game {
     this.diplomacy = new Diplomacy(this); // relations, guerres, conquêtes, duels, sécessions
     this.social = new Social(this);       // opinions, amour, mariages, liaisons, deuils
     this.ambitions = new Ambitions(this); // rêves personnels (couronne, gloire, village…)
+    this.peoples = new Peoples(this);     // dons des peuples : morts relevés, démons et soleil
     this.fauna = new Fauna(this);
     this.tech = new Tech(this);       // âges et techniques des royaumes
     this.trade = new Trade(this);     // marchands et caravanes
@@ -114,9 +116,10 @@ export class Game {
     window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
     onResize();
     this.startPreview();
-    this.sprites.prewarm(Object.values(UNIT_TYPES));
+    const detailed = Object.values(UNIT_TYPES).filter((t) => !t.flatOnly); // les peuples « plats » n'ont pas de modèle détaillé
+    this.sprites.prewarm(detailed);
     // les autres niveaux, plus tard et en douceur
-    setTimeout(() => this.sprites.prewarm(Object.values(UNIT_TYPES), [2, 3, 4, 5, 6, 7, 8], ['idle', 'walk']), 4000);
+    setTimeout(() => this.sprites.prewarm(detailed, [2, 3, 4, 5, 6, 7, 8], ['idle', 'walk']), 4000);
     this.loop.start();
     // écran de chargement : on le retire dès que la première image est dessinée
     const hideBoot = () => {
@@ -138,6 +141,7 @@ export class Game {
     this.work.clear();
     this.projectiles.clear();
     this.nemesis.clear();
+    this.peoples.reset();
     this.renderer.setWorld(world);
     this.grid.resize(world.w, world.h);
     this.fauna.reset(world);
@@ -360,6 +364,7 @@ export class Game {
     this.slavery.update(dt);
     this.diplomacy.update(dt);
     this.social.update(dt);
+    this.peoples.update(dt);
     this.navy.update(dt); // après les déplacements : les passagers suivent leur navire
     // on retire les disparus et les corps oubliés, sur place (pas de nouveau tableau à chaque pas)
     const U = this.units, ct = CONFIG.UNITS.corpseTime;

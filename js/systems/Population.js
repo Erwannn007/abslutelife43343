@@ -17,8 +17,8 @@ const MOTHER_REST = 30;        // secondes de jeu entre deux enfants d'une même
 const CHECK = 2;               // secondes entre deux passages
 const BIRTH_RATE = 0.06;       // chance par couple et par passage (≈ 1,3 enfant par an et par couple)
 
-export const FERTILITY = { goblin: 1.5, orc: 1.2, knight: 1, samurai: 0.9, bear: 0.7, roman: 1, ottoman: 1.1 };
-export const ARMY_SHARE = { orc: 0.4, goblin: 0.35, samurai: 0.35, knight: 0.3, bear: 0.3, roman: 0.4, ottoman: 0.35 };
+export const FERTILITY = { goblin: 1.5, orc: 1.2, knight: 1, samurai: 0.9, bear: 0.7, roman: 1, ottoman: 1.1, viking: 1, elf: 0.6, dwarf: 0.7, lizard: 1.1, egypt: 1.1, mongol: 1.05, undead: 0, demon: 0.3, insect: 1.8 };
+export const ARMY_SHARE = { orc: 0.4, goblin: 0.35, samurai: 0.35, knight: 0.3, bear: 0.3, roman: 0.4, ottoman: 0.35, viking: 0.4, elf: 0.3, dwarf: 0.35, lizard: 0.35, egypt: 0.3, mongol: 0.45, undead: 0.5, demon: 0.5, insect: 0.4 };
 // L'enfant tient de ses parents : tempérament, traits et carrure (le reste au hasard).
 function inherit(child, mother, father) {
   const P = child.persona, roll = Math.random();
@@ -116,7 +116,7 @@ export class Population {
     if (!weight) return;
     // l'hiver, sans laine pour vêtir les petits, on attend le printemps (moins de naissances)
     const cold = this.game.clock.isWinter && !(c.stock.wool > 0);
-    const p = Math.min(0.5, BIRTH_RATE * (FERTILITY[c.type.id] || 1) * weight * (c.kingdom ? c.kingdom.bonus.births : 1)) * (hungry ? 0.3 : 1) * (cold ? 0.5 : 1) * (this.crowdK ?? 1);
+    const p = Math.min(0.5, BIRTH_RATE * (FERTILITY[c.type.id] ?? 1) * weight * (c.kingdom ? c.kingdom.bonus.births : 1)) * (hungry ? 0.3 : 1) * (cold ? 0.5 : 1) * (this.crowdK ?? 1);
     if (Math.random() >= p) return;
     let r = Math.random() * weight, i = 0;
     while (i < women.length - 1 && (r -= ws[i]) > 0) i++;
@@ -238,7 +238,7 @@ export class Population {
 
   wanderer(c) {
     const g = this.game, w = g.world;
-    if (c.population >= c.cap) return;
+    if (c.population >= c.cap || FERTILITY[c.type.id] === 0) return; // les morts ne naissent pas
     const ad = [...c.members].filter((m) => m.alive && !m.slave && m.ageGroup === 'adult');
     const men = ad.filter((m) => m.persona.sex === 'male').length, women = ad.length - men;
     // personne de l'autre sexe, ou bien trop peu (moins d'un pour trois)

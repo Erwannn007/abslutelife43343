@@ -14,7 +14,7 @@ import { rollJob } from '../entities/jobs.js';
 //  - Un ancien esclave qui tue ses anciens maîtres devient « Briseur de chaînes ».
 //
 // Goût pour l'esclavage de chaque peuple (capture d'un vaincu, chasses aux esclaves).
-export const SLAVER = { orc: 0.6, goblin: 0.55, samurai: 0.18, knight: 0.12, bear: 0.08, roman: 0.4, ottoman: 0.35 };
+export const SLAVER = { orc: 0.6, goblin: 0.55, samurai: 0.18, knight: 0.12, bear: 0.08, roman: 0.4, ottoman: 0.35, viking: 0.45, elf: 0.03, dwarf: 0.1, lizard: 0.3, egypt: 0.6, mongol: 0.35, undead: 0, demon: 0.1, insect: 0.25 };
 const TEMPER_CAPTURE = { cruel: 0.2, berserk: -0.1, calm: 0.05, careful: 0.05, brave: 0, coward: 0 };
 // Résistance à la soumission selon le tempérament (par an)
 const SUBMIT = { coward: 0.32, calm: 0.26, careful: 0.2, cruel: 0.14, brave: 0.1, berserk: 0.06 };

@@ -22,7 +22,9 @@ import { renownTier } from './Nemesis.js';
 //    l'ennemi quand tout semble perdu, un traître ouvre les portes.
 //  - Les esclavagistes envoient leurs esclaves en première ligne.
 const AGGR = { berserk: 0.25, cruel: 0.2, brave: 0.1, careful: -0.05, calm: -0.1, coward: -0.1 };
-const PEOPLE_AGGR = { orc: 0.14, goblin: 0.1, samurai: 0.05, knight: 0.03, bear: 0, roman: 0.1, ottoman: 0.09 }; // goût de la guerre
+// haines ancestrales entre peuples (l'opinion baisse chaque année)
+const FOES = { 'elf|orc': 1, 'dwarf|goblin': 1, 'demon|samurai': 1, 'undead|knight': 1, 'elf|undead': 1, 'insect|knight': 1 };
+const PEOPLE_AGGR = { orc: 0.14, goblin: 0.1, samurai: 0.05, knight: 0.03, bear: 0, roman: 0.1, ottoman: 0.09, viking: 0.13, elf: 0.02, dwarf: 0.03, lizard: 0.06, egypt: 0.06, mongol: 0.16, undead: 0.15, demon: 0.14, insect: 0.13 }; // goût de la guerre
 const CAMPAIGN = 90;      // durée d'une campagne (s de jeu)
 const CONQUER = 6;        // secondes sans défenseur pour prendre un village
 const FODDER = 0.3;       // goût de l'esclavage à partir duquel on envoie ses esclaves au front
@@ -111,6 +113,7 @@ export class Diplomacy {
       // le temps et le voisinage
       r.opinion += r.state === 'alliance' ? 3 : r.state === 'war' ? -2 : a.faction === b.faction ? 4 : -3;
       if (d < 28) r.opinion -= 4; // frontières qui se frottent
+      if (FOES[a.type.id + '|' + b.type.id] || FOES[b.type.id + '|' + a.type.id]) r.opinion -= 6; // haines ancestrales
       r.opinion = Math.max(-100, Math.min(100, r.opinion));
       if (r.state === 'peace') {
         const att = Math.random() < 0.5 ? a : b, def = att === a ? b : a;

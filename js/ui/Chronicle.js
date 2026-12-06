@@ -31,6 +31,7 @@ export class Chronicle {
         case 'wanderer': this.add('home', [this.who(u), `, ${f ? 'une voyageuse' : 'un voyageur'}, s'installe à ${e.c.name}`]); break;
         case 'adult': this.add('up', [this.who(u), ` devient ${u.title.toLowerCase()}`]); break;
         case 'oldage': this.add('skull', [this.who(u), ` s'est éteint${f ? 'e' : ''} de vieillesse à ${u.age} ans`]); break;
+        case 'raised': this.add('skull', [this.who(e.from), ` se relève parmi les morts-vivants de ${e.c.name}`]); break;
         case 'camp': break; // annoncé par le royaume
       }
     });

@@ -27,7 +27,8 @@ export class Unit {
     this.role = opts.role || 'soldier';
     this.job = opts.job || null;
     this.age = opts.age ?? (this.role === 'soldier' ? 17 + Math.floor(Math.random() * 14) : 18 + Math.floor(Math.random() * 22));
-    this.lifespan = 58 + Math.floor(Math.random() * 24);
+    const life = type.life || [58, 24]; // elfes, nains, démons, morts-vivants : bien plus longtemps
+    this.lifespan = life[0] + Math.floor(Math.random() * life[1]);
     this.parents = opts.parents || [];
     this.children = [];
     this.home = null;      // campement (puis village)
@@ -128,7 +129,7 @@ export class Unit {
     this.refreshVariant();
   }
 
-  get ageGroup() { return this.age < ADULT_AT ? 'child' : this.age >= ELDER_AT ? 'elder' : 'adult'; }
+  get ageGroup() { return this.age < ADULT_AT ? 'child' : this.age >= Math.max(ELDER_AT, this.lifespan - 25) ? 'elder' : 'adult'; }
   // villageois ou esclave : ils travaillent et fuient le danger, ils ne se battent pas
   get isCivilian() { return this.role !== 'soldier'; }
   get isSlave() { return this.role === 'slave'; }

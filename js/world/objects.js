@@ -30,7 +30,10 @@ export const OBJECTS = [
 // Les peuples d'origine d'abord ; un peuple ajouté plus tard reçoit tous ses objets en fin de liste
 // (addPeople), pour que les numéros des sauvegardes ne bougent jamais.
 const FIRST = ['knight', 'samurai', 'goblin', 'orc', 'bear'];
-export const PEOPLES = [...FIRST, 'roman', 'ottoman'];
+const SECOND = ['roman', 'ottoman'];
+// peuples des sprites plats : tous leurs objets (maisons, remparts, marché, ports) après les ports
+const THIRD = ['viking', 'elf', 'dwarf', 'lizard', 'egypt', 'mongol', 'undead', 'demon', 'insect'];
+export const PEOPLES = [...FIRST, ...SECOND, ...THIRD];
 function addBase(people) {
   for (const [kind, name] of [['house', 'Maison'], ['hall', 'Grande salle']]) {
     const id = OBJECTS.length, key = `${kind}_${people}`;
@@ -53,9 +56,12 @@ const addMarket = (people) => OBJECTS.push({ id: OBJECTS.length, key: `market_${
 for (const people of FIRST) addBase(people);
 for (const people of FIRST) addMarket(people); // marchés : ajoutés après coup
 // nouveaux peuples (Romains, Ottomans…) : toujours en fin de liste
-for (const people of PEOPLES.slice(FIRST.length)) { addBase(people); addMarket(people); }
+for (const people of SECOND) { addBase(people); addMarket(people); }
 // ports (ponton tourné vers l'eau : 0 +x, 1 -x, 2 +y, 3 -y) : ajoutés après tout le reste
-for (const people of PEOPLES) for (let o = 0; o < 4; o++) OBJECTS.push({ id: OBJECTS.length, key: `port_${people}_${o}`, name: 'Port', art: `port_${people}_${o}`, solid: true, building: true, kind: 'port', people, res: {} });
+const addPorts = (people) => { for (let o = 0; o < 4; o++) OBJECTS.push({ id: OBJECTS.length, key: `port_${people}_${o}`, name: 'Port', art: `port_${people}_${o}`, solid: true, building: true, kind: 'port', people, res: {} }); };
+for (const people of [...FIRST, ...SECOND]) addPorts(people);
+// troisième vague : un peuple à la fois, tout en fin de liste (les numéros d'avant ne bougent pas)
+for (const people of THIRD) { addBase(people); addMarket(people); addPorts(people); }
 
 // Ce que chaque métier récolte (clés d'objets), et ce que ça rapporte.
 export const HARVEST = {

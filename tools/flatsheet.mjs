@@ -1,24 +1,26 @@
 // Planche des sprites plats (js/render/flat/flatArt.js) en PNG, sans navigateur.
 // usage : node tools/flatsheet.mjs <sortie.png> [peoples|civs|animals|anims] [zoom]
-//  peoples : chaque peuple aux 8 niveaux + roi (TYPES=roman,orc) ; levels : TYPE aux 8 niveaux, 4 poses ; civs : villageois ; animals : bêtes ;
+//  peoples : chaque peuple aux 8 niveaux + roi (TYPES=roman,orc : ces peuples seulement) ; levels : TYPE aux 8 niveaux, 4 poses ; civs : villageois ; animals : bêtes ;
 //  anims : chaque animation image par image (TYPE=knight, LV=6, ANIMS=walk,attack…)
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { bakeFlat, FLAT_ANIMS, FW, FH } from '../js/render/flat/flatArt.js';
 import { C } from '../js/render/models/common.js';
 import { ramp } from '../js/render/raster.js';
+import { UNIT_TYPES } from '../js/entities/unitTypes.js';
+import { FACTIONS } from '../js/entities/factions.js';
 
 const [out, what = 'peoples', zoomArg] = process.argv.slice(2);
 const Z = +(zoomArg || 4);
-const BANNERS = [ramp('#14213c', '#2a4474', '#3d62a0', '#5d88c8'), ramp('#3a0a10', '#8a1626', '#c42838', '#ec5a5e'), ramp('#240c34', '#4a1a64', '#723096', '#9c58c0'),
-  ramp('#0a2a18', '#145a32', '#1e8a4a', '#46b46a'), ramp('#1e2a08', '#3e5a10', '#6a8c1e', '#9cc54a'), ramp('#2a1206', '#5a2a0e', '#8a4a1a', '#b8742c'), ramp('#0e2a2c', '#1e5a5e', '#2e8288', '#5ab4b8')];
-const TYPES = ['knight', 'samurai', 'roman', 'ottoman', 'goblin', 'orc', 'bear'];
-const CULT = { knight: 'west', samurai: 'east', roman: 'rome', ottoman: 'ottoman' };
+const ALL = Object.keys(UNIT_TYPES);
+const TYPES = process.env.TYPES ? process.env.TYPES.split(',') : ALL;
+const banner = (t) => ramp(...FACTIONS[UNIT_TYPES[t].faction].banner);
+const cult = (t) => (UNIT_TYPES[t].civ ? UNIT_TYPES[t].civ.culture : null);
 const rows = [];
-const unit = (type, o) => ({ kind: 'unit', type, role: 'soldier', tier: 1, level: 1, job: null, fem: false, age: 'adult', crown: false, load: null, banner: BANNERS[TYPES.indexOf(type)], seed: 1, culture: CULT[type], ...o });
+const unit = (type, o) => ({ kind: 'unit', type, role: 'soldier', tier: 1, level: 1, job: null, fem: false, age: 'adult', crown: false, load: null, banner: banner(type), seed: 1, culture: cult(type), ...o });
 if (what === 'peoples') {
   // chaque peuple : niveaux 1 à 8 au repos, puis le roi, un coup et la mort
-  for (const t of (process.env.TYPES || TYPES.join(',')).split(',')) rows.push([1, 2, 3, 4, 5, 6, 7, 8].map((level) => [unit(t, { level }), 'idle', 0]).concat([[unit(t, { level: 4, crown: true }), 'idle', 0], [unit(t, { level: 5 }), 'attack', 1], [unit(t, { level: 3 }), 'die', 1]]));
+  for (const t of TYPES) rows.push([1, 2, 3, 4, 5, 6, 7, 8].map((level) => [unit(t, { level }), 'idle', 0]).concat([[unit(t, { level: 4, crown: true }), 'idle', 0], [unit(t, { level: 5 }), 'attack', 1], [unit(t, { level: 3 }), 'die', 1]]));
 } else if (what === 'levels') {
   // un peuple (TYPE), ses 8 niveaux : repos, marche, coup armé, coup porté
   const t = process.env.TYPE || 'roman';

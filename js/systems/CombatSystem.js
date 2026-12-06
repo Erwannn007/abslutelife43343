@@ -48,7 +48,7 @@ export class CombatSystem {
   heal(a, h, announce = true) {
     const g = this.game, fx = g.effects;
     fx.ring(a.sx, a.sy, h.r * 20, '#9dffa8', 0.6);
-    if (announce) fx.text(a.sx, a.sy - 46, 'Ralliement !', '#9dffa8', true);
+    if (announce) fx.text(a.sx, a.sy - 46, h.label || 'Ralliement !', '#9dffa8', true);
     for (const o of g.grid.query(a.x, a.y, h.r)) {
       if (!o.alive || g.diplomacy.hostile(a, o) || Math.hypot(o.x - a.x, o.y - a.y) > h.r) continue;
       const n = Math.round(o.maxHp * (o === a ? h.self : h.allies));

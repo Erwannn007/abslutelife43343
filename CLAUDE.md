@@ -87,7 +87,9 @@ vers la droite et retournée en miroir vers la gauche (de face / de dos : il gar
 Habit à la **couleur du royaume** (`k.banner`) pour lire les camps de loin. Ombre réduite
 (`Renderer`), barres de vie à la hauteur du sprite (`u._fH` lu par `headHeightOf`).
 - `render/flat/flatArt.js` (JS pur) : `bakeFlat(desc, anim)` → buffers `FW×FH`, pieds en `AX, AY`.
-  Humanoïdes `figure` (morphologies `MORPH` : human, child, goblin, orc, bear ; `PEOPLE`). **Une
+  Humanoïdes `figure` (morphologies `MORPH` : human, child, goblin, orc, bear, dwarf, elf, lizard,
+  skeleton, insect ; `DRESSED` = habillées comme les humains ; `PEOPLE` avec `hairs` (`HAIR_SETS`),
+  `eye`, `mounted` → `rider()` : cheval `quad` + cavalier posé dessus, robe `HORSES[sp.horse]`). **Une
   tenue par niveau** : table `LEVELS[peuple][niveau - 1]` (`helm`, `crest`, `body`, `cape`,
   `longCape`, `shield`, `w` / `len` / `glow`, `mask`, `paint`, `pad`, `flag`, `glowEyes`…, couleurs en
   rampes, `BAN` = couleur du royaume), ombrage 3 tons (`block` : haut et gauche clairs, droite
@@ -261,8 +263,20 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
 - Apparence d'un individu = `u.gfx` (`soldierGfx` / `civGfx` dans `SpriteCache.js`).
 - Planche des villageois : `CIVS=west node tools/sheet.mjs villager out.png` (ou `east`, `rome`,
   `ottoman`, ou un autre modèle).
-- **Peuples** (7) : chevaliers, samouraïs, Romains (`roman`, faction `rome`), Ottomans (`ottoman`,
-  faction `ottomans`), gobelins, orcs, hommes-ours. Un peuple nouveau touche : `unitTypes.js`,
+- **Peuples** (16) : chevaliers, samouraïs, Romains (`roman`, faction `rome`), Ottomans (`ottoman`,
+  faction `ottomans`), gobelins, orcs, hommes-ours ; puis, **en sprites plats seulement**
+  (`flatOnly: true` dans `unitTypes.js`, toujours dessinés à plat même avec « Sprites : détaillés » ;
+  leur `model` détaillé n'est qu'un modèle de repli pour les durées d'animation) : Vikings (`viking`),
+  Elfes sylvains (`elf`, archers), Nains (`dwarf`, `mine` 0,6 : minent plus vite), Hommes-lézards
+  (`lizard`), Égyptiens (`egypt`, pyramide), Mongols (`mongol`, cavaliers montés), Morts-vivants
+  (`undead`, FERTILITY 0), Démons (`demon`, Muzan au niveau 8), Hommes-insectes (`insect`, Meruem au
+  niveau 8). `type.life = [base, aléa]` : durée de vie (elfes, nains, démons, morts) ; l'âge des
+  anciens suit la durée de vie (`Unit.ageGroup`). **Dons** `systems/Peoples.js` : qui est tué par un
+  mort-vivant se relève parmi eux (`raise`, événement `life` `raised`) ; démons régénérés la nuit,
+  rongés au soleil (rien sans cycle jour / nuit). Haines ancestrales `FOES` (Diplomacy). Coups :
+  flèches (`arrow` `arrowrain` `horsebow` `crossbow`, projectile `arrow`), orbes `soul` `blood` `acid`
+  (`ORB` dans `Projectiles.js`). Objets de ces peuples : liste `THIRD` de `objects.js`, ajoutés
+  après les ports (un peuple à la fois). Un peuple nouveau touche : `unitTypes.js`,
   `factions.js`, son modèle, sa culture de villageois (`civLook`), ses coups (`moves.js`), ses
   noms (`names.js`), le titre du souverain (`Kingdom.kingTitle`), les tables par peuple
   (`FERTILITY`, `ARMY_SHARE`, `WALL_HP`, `PEOPLE_AGGR`, `SLAVER`, `CULTURE`), son architecture

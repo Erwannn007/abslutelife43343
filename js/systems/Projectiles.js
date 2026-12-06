@@ -2,7 +2,14 @@ import { rand } from '../core/rng.js';
 
 // Projectiles : bombes (en cloche, explosent à l'impact), haches (tournoient),
 // éclairs maléfiques (filent droit). Position en tuiles, z en pixels.
-const G = 260; // gravité (px/s²) pour les tirs en cloche
+const G = 260;
+// orbes (sombre, base, cœur) : éclair maléfique, âmes des morts-vivants, sang démoniaque, acide des insectes
+const ORB = {
+  bolt: ['#2a0a3a', '#9a3ac8', '#e0a0ff'],
+  soul: ['#0a2a1e', '#3ac88a', '#b0ffd8'],
+  blood: ['#3a0610', '#d02030', '#ff9a8a'],
+  acid: ['#1e2a08', '#8ac83a', '#e0ff9a'],
+}; // gravité (px/s²) pour les tirs en cloche
 
 export class Projectiles {
   constructor(game) {
@@ -48,6 +55,7 @@ export class Projectiles {
       if (p.spec.arc) { p.vz -= G * dt; p.z += p.vz * dt; }
       const sx = (p.x - p.y) * 16, sy = (p.x + p.y) * 8;
       if (p.kind === 'bolt' && Math.random() < 0.7) g.effects.ember(sx, sy - p.z + 10, '#c87aff');
+      if (ORB[p.kind] && p.kind !== 'bolt' && Math.random() < 0.6) g.effects.ember(sx, sy - p.z + 10, ORB[p.kind][1]);
       if (p.kind === 'bomb' && Math.random() < 0.5) g.effects.ember(sx, sy - p.z + 12, '#ffd34a');
       if (p.kind === 'ball' && Math.random() < 0.35) g.effects.ember(sx, sy - p.z + 10, '#6a6480');
       let done = false;
@@ -58,7 +66,7 @@ export class Projectiles {
         for (const o of g.grid.query(p.x, p.y, 0.6)) {
           if (o.alive && g.diplomacy.hostile(p.owner, o) && Math.hypot(o.x - p.x, o.y - p.y) < 0.55) {
             g.combat.strike(p.owner, o, { mult: p.spec.mult, knock: p.kind === 'axe' || p.kind === 'pilum' ? 6 : 3 });
-            if (p.kind === 'bolt') g.effects.ring(sx, sy, 10, '#c87aff', 0.3);
+            if (ORB[p.kind]) g.effects.ring(sx, sy, 10, ORB[p.kind][1], 0.3);
             done = true;
             break;
           }
@@ -128,6 +136,15 @@ export class Projectiles {
         b.fillStyle = '#ffe07a';
         for (let i = -3; i <= 0; i++) b.fillRect(Math.round(x + dx * i), Math.round(y + dy * i), 1, 1);
         b.fillStyle = '#fff8e0'; b.fillRect(x, y, 2, 2);
+      } else if (p.kind === 'arrow') {
+        // flèche / carreau : hampe fine, pointe de fer, empennage clair
+        let dx = (p.vx - p.vy) * 16, dy = (p.vx + p.vy) * 8;
+        const l = Math.hypot(dx, dy) || 1;
+        dx /= l; dy /= l;
+        b.fillStyle = '#4a2c16';
+        for (let i = -4; i <= 2; i++) b.fillRect(Math.round(x + dx * i), Math.round(y + dy * i), 1, 1);
+        b.fillStyle = '#dfe5ee'; b.fillRect(Math.round(x + dx * 3), Math.round(y + dy * 3), 1, 1);
+        b.fillStyle = '#f0e8d0'; b.fillRect(Math.round(x - dx * 4), Math.round(y - dy * 4) - 1, 1, 1); b.fillRect(Math.round(x - dx * 5), Math.round(y - dy * 5) + 1, 1, 1);
       } else if (p.kind === 'axe') {
         // hache qui tournoie : manche + fer, 4 orientations
         const k = Math.floor(p.t * 16) % 4, dx = [1, 1, 0, -1][k], dy = [0, 1, 1, 1][k];
@@ -137,11 +154,11 @@ export class Projectiles {
         for (let i = -3; i <= 3; i++) b.fillRect(x + dx * i, y + dy * i, 1, 1);
         b.fillStyle = '#dfe5ee'; b.fillRect(x + dx * 3 - 1, y + dy * 3 - 1, 3, 3);
       } else {
-        // éclair maléfique : orbe pourpre qui pulse
-        const r = 2 + (Math.floor(t * 12) % 2);
-        b.fillStyle = '#2a0a3a'; b.fillRect(x - r - 1, y - r - 1, r * 2 + 3, r * 2 + 3);
-        b.fillStyle = '#9a3ac8'; b.fillRect(x - r, y - r, r * 2 + 1, r * 2 + 1);
-        b.fillStyle = '#e0a0ff'; b.fillRect(x - 1, y - 1, 2, 2);
+        // orbe qui pulse (éclair maléfique, âme, sang, acide)
+        const r = (p.kind === 'blood' ? 1 : 2) + (Math.floor(t * 12) % 2), O = ORB[p.kind] || ORB.bolt;
+        b.fillStyle = O[0]; b.fillRect(x - r - 1, y - r - 1, r * 2 + 3, r * 2 + 3);
+        b.fillStyle = O[1]; b.fillRect(x - r, y - r, r * 2 + 1, r * 2 + 1);
+        b.fillStyle = O[2]; b.fillRect(x - 1, y - 1, 2, 2);
       }
       // ombre au sol
       const gz = this.game.world.groundZ(p.x, p.y);

@@ -441,7 +441,7 @@ export class Renderer {
     for (const u of live) {
       if (u.boat) continue;
       // sprites plats : êtres minuscules, ombre réduite
-      const fk = prefs.flat && !u.passengers ? 0.55 : 1;
+      const fk = (prefs.flat || (u.type && u.type.flatOnly)) && !u.passengers ? 0.55 : 1;
       if (u.animal) { const k = u.shadow * fk; b.drawImage(this.shadow, Math.round(u.sx - 8 * k), Math.round(u.sy - 3 * k), Math.round(16 * k), Math.round(7 * k)); }
       else if (fk < 1) b.drawImage(this.shadow, Math.round(u.sx) - 5, Math.round(u.sy) - 2, 10, 4);
       else b.drawImage(this.shadow, Math.round(u.sx) - 8, Math.round(u.sy) - 3);
@@ -480,7 +480,7 @@ export class Renderer {
   }
 
   drawUnit(b, game, u) {
-    const spr = (prefs.flat && this.flat.forUnit(u)) || game.sprites.forUnit(u);
+    const spr = ((prefs.flat || (u.type && u.type.flatOnly)) && this.flat.forUnit(u)) || game.sprites.forUnit(u);
     let alpha = 1;
     if (!u.alive) {
       const left = CONFIG.UNITS.corpseTime - u.deadTime;
