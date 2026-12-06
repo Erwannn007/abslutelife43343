@@ -33,7 +33,7 @@ export class FlatSprites {
       kind: 'unit', type: u.type.id, role: u.role, tier, level: u.level, job: u.job, fem: !!v.fem, age: u.ageGroup,
       crown: !!v.crown, load: u.load || null, banner: rgbBanner(ban), seed: u.civSeed || 0, culture: u.type.civ ? u.type.civ.culture : null,
     };
-    d.key = `U|${d.type}|${d.role}|${u.role === 'soldier' ? (u.level >= 7 ? 'L' + tier + 'g' : 'L' + tier) : d.job + '|' + (d.fem ? 'f' : 'm') + '|' + d.age + '|' + (d.seed % 4)}|${d.crown ? 'K' : ''}|${d.load || ''}|${ban[2]}`;
+    d.key = `U|${d.type}|${d.role}|${u.role === 'soldier' ? 'L' + u.level : d.job + '|' + (d.fem ? 'f' : 'm') + '|' + d.age + '|' + (d.seed % 4)}|${d.crown ? 'K' : ''}|${d.load || ''}|${ban[2]}`;
     return d;
   }
 

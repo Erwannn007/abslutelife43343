@@ -78,26 +78,29 @@ image de chaque animation, à chaque niveau et à chaque taille (cache rogné, `
 
 ### Sprites plats (réglage « Sprites : plats », par défaut)
 
-Deuxième style, façon simulateur de dieu : êtres **minuscules** devant les cases (adulte ~10 px,
-enfant et gobelin ~7, orc et homme-ours ~11 ; bêtes 5 à 10 px), **un pixel de dessin = un pixel
+Deuxième style, façon simulateur de dieu : êtres **minuscules** devant les cases (adulte ~11 px,
+**proportions d'adulte, pas de grosse tête** : tête 3, torse 4, jambes 4 ; gobelin ~8, orc et
+homme-ours ~11 en plus large ; bêtes 5 à 10 px), **un pixel de dessin = un pixel
 de jeu**, une seule vue (**trois quarts face** pour les gens, **profil** pour les bêtes), tournée
 vers la droite et retournée en miroir vers la gauche (de face / de dos : il garde son côté),
 **2 à 4 images** par animation, aplats de 2–3 tons, contour sel-out (`outlineBuffer` 0.35).
 Habit à la **couleur du royaume** (`k.banner`) pour lire les camps de loin. Ombre réduite
 (`Renderer`), barres de vie à la hauteur du sprite (`u._fH` lu par `headHeightOf`).
 - `render/flat/flatArt.js` (JS pur) : `bakeFlat(desc, anim)` → buffers `FW×FH`, pieds en `AX, AY`.
-  Humanoïdes `figure` (morphologies `MORPH` : human, child, goblin, orc, bear ; `PEOPLE` ; armes
-  `gearOf(type, palier)` tenues par `weaponAt` ; outils `JOB_TOOL` ; couvre-chefs par peuple et palier 1–4 = niveaux 1–2,
-  3–4, 5–6, 7–8 ; niveaux 7–8 lame qui brille ; couronne, haillons et fers, charge sur la tête,
-  robe / kaftan / toge, enfants, anciens voûtés). Bêtes `quad` (gabarits `BEAST`) et `hen`.
+  Humanoïdes `figure` (morphologies `MORPH` : human, child, goblin, orc, bear ; `PEOPLE`). **Une
+  tenue par niveau** : table `LEVELS[peuple][niveau - 1]` (`helm`, `crest`, `body`, `cape`,
+  `longCape`, `shield`, `w` / `len` / `glow`, `mask`, `paint`, `pad`, `flag`, `glowEyes`…, couleurs en
+  rampes, `BAN` = couleur du royaume), ombrage 3 tons (`block` : haut et gauche clairs, droite
+  sombre). Villageois et esclaves : `civSpec` (même format ; outils `JOB_TOOL`, tenues par
+  culture, haillons et fers). Armes et outils : `weaponAt`. Couronne posée sur la coiffe.
   Animations `FLAT_ANIMS` ; `flatAnim(nom)` ramène les animations des modèles détaillés
   (`ALIAS`). Mort : humain couché d'un quart (+ sang), bête couchée sur le flanc.
 - `render/flat/FlatSprites.js` : description mémorisée sur l'individu (`_fD`), bandes cuites
   par apparence × animation (droite puis gauche), LRU `MAX` ; `Renderer.drawUnit` s'en sert si
   `prefs.flat` (navires : toujours le modèle détaillé). Portraits et icônes restent détaillés.
 - Réglages joueur : `core/prefs.js` (`prefs`, `setPref` : `seasons`, `dayNight`, `flat`).
-- Planche : `node tools/flatsheet.mjs out.png peoples|civs|animals|anims [zoom]`
-  (`anims` : `TYPE=orc TIER=4 ANIMS=walk,attack`, `CIV=1`).
+- Planche : `node tools/flatsheet.mjs out.png peoples|levels|civs|animals|anims [zoom]`
+  (`levels` : `TYPE=roman`, 8 niveaux × 4 poses ; `anims` : `TYPE=orc LV=8 ANIMS=walk,attack`, `CIV=1`).
 
 ### Évolutions (`looks`)
 

@@ -1,7 +1,7 @@
 // Planche des sprites plats (js/render/flat/flatArt.js) en PNG, sans navigateur.
 // usage : node tools/flatsheet.mjs <sortie.png> [peoples|civs|animals|anims] [zoom]
-//  peoples : chaque peuple aux 4 paliers + roi ; civs : villageois ; animals : bêtes ;
-//  anims : chaque animation image par image (TYPE=knight, ANIMS=walk,attack…)
+//  peoples : chaque peuple aux 8 niveaux + roi (TYPES=roman,orc) ; levels : TYPE aux 8 niveaux, 4 poses ; civs : villageois ; animals : bêtes ;
+//  anims : chaque animation image par image (TYPE=knight, LV=6, ANIMS=walk,attack…)
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { bakeFlat, FLAT_ANIMS, FW, FH } from '../js/render/flat/flatArt.js';
@@ -17,7 +17,12 @@ const CULT = { knight: 'west', samurai: 'east', roman: 'rome', ottoman: 'ottoman
 const rows = [];
 const unit = (type, o) => ({ kind: 'unit', type, role: 'soldier', tier: 1, level: 1, job: null, fem: false, age: 'adult', crown: false, load: null, banner: BANNERS[TYPES.indexOf(type)], seed: 1, culture: CULT[type], ...o });
 if (what === 'peoples') {
-  for (const t of TYPES) rows.push([1, 2, 3, 4].map((tier) => [unit(t, { tier, level: tier * 2 }), 'idle', 0]).concat([[unit(t, { tier: 4, level: 8, crown: true }), 'idle', 0], [unit(t, { tier: 2 }), 'walk', 0], [unit(t, { tier: 3 }), 'attack', 1], [unit(t, { tier: 2 }), 'die', 1]]));
+  // chaque peuple : niveaux 1 à 8 au repos, puis le roi, un coup et la mort
+  for (const t of (process.env.TYPES || TYPES.join(',')).split(',')) rows.push([1, 2, 3, 4, 5, 6, 7, 8].map((level) => [unit(t, { level }), 'idle', 0]).concat([[unit(t, { level: 4, crown: true }), 'idle', 0], [unit(t, { level: 5 }), 'attack', 1], [unit(t, { level: 3 }), 'die', 1]]));
+} else if (what === 'levels') {
+  // un peuple (TYPE), ses 8 niveaux : repos, marche, coup armé, coup porté
+  const t = process.env.TYPE || 'roman';
+  for (const [a, f] of [['idle', 0], ['walk', 0], ['attack', 0], ['attack', 1]]) rows.push([1, 2, 3, 4, 5, 6, 7, 8].map((level) => [unit(t, { level }), a, f]));
 } else if (what === 'civs') {
   const jobs = [['lumberjack', 'chop', 0], ['miner', 'mine', 2], ['farmer', 'hoe', 1], ['builder', 'hammer', 1], ['fisher', 'fish', 0], ['gatherer', 'gather', 0], ['hunter', 'walk', 0], [null, 'carry', 1]];
   for (const t of TYPES) {
@@ -36,7 +41,7 @@ if (what === 'peoples') {
 } else {
   const t = process.env.TYPE || 'knight';
   for (const a of (process.env.ANIMS || 'idle,walk,attack,cheer,hurt,die,chop,mine,hoe,carry,play').split(',')) {
-    const d = unit(t, { tier: +(process.env.TIER || 3), level: 6, role: process.env.CIV ? 'civilian' : 'soldier', job: { chop: 'lumberjack', mine: 'miner', hoe: 'farmer', hammer: 'builder', fish: 'fisher' }[a] || null, load: a === 'carry' ? 'stone' : null });
+    const d = unit(t, { level: +(process.env.LV || 6), role: process.env.CIV ? 'civilian' : 'soldier', job: { chop: 'lumberjack', mine: 'miner', hoe: 'farmer', hammer: 'builder', fish: 'fisher' }[a] || null, load: a === 'carry' ? 'stone' : null });
     rows.push(Array.from({ length: FLAT_ANIMS[a].frames }, (_, f) => [d, a, f]));
   }
 }

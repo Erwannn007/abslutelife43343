@@ -1,7 +1,8 @@
 // Sprites « plats » (style simulateur de dieu) : minuscules (un adulte ~10 px), une seule
 // vue (trois quarts face pour les gens, profil pour les bêtes) tournée vers la droite et
 // retournée en miroir pour la gauche, quelques images par animation, aplats de couleur,
-// contour sombre. Dessinés pixel par pixel dans un buffer (makeBuffer) ; un pixel de dessin
+// contour sombre, proportions d'adulte (tête de 3 px), 8 tenues par peuple (LEVELS).
+// Dessinés pixel par pixel dans un buffer (makeBuffer) ; un pixel de dessin
 // = un pixel de jeu (les cases font 32 × 16 : les êtres sont petits devant le monde).
 // JS pur (aucun canvas ici) : utilisable par tools/flatsheet.mjs sans navigateur.
 import { makeBuffer, outlineBuffer, hash, ramp } from '../raster.js';
@@ -56,14 +57,14 @@ function P(b) {
 }
 
 // ---------------------------------------------------------------- peuples
-// Vue de trois quarts face (tournée vers la droite), toute petite : un adulte fait ~10 px.
-// morphologies : largeur de tête / torse, hauteurs (tête, torse, jambes), décalage de la tête
+// Vue de trois quarts face (tournée vers la droite), proportions d'adulte (pas de grosse tête) :
+// tête 3 px, torse 4 px, jambes 4 px. Lumière en haut à gauche : colonne gauche claire, droite sombre.
 const MORPH = {
-  human: { hw: 4, hh: 4, tw: 4, th: 3, leg: 3 },
-  child: { hw: 4, hh: 3, tw: 3, th: 2, leg: 2 },
-  goblin: { hw: 4, hh: 3, tw: 4, th: 2, leg: 2 },
-  orc: { hw: 4, hh: 4, tw: 6, th: 4, leg: 3 },
-  bear: { hw: 5, hh: 4, tw: 6, th: 4, leg: 3 },
+  human: { hw: 3, hh: 3, tw: 4, th: 4, leg: 4, aw: 1 },
+  child: { hw: 3, hh: 3, tw: 3, th: 3, leg: 2, aw: 1 },
+  goblin: { hw: 3, hh: 3, tw: 4, th: 3, leg: 2, aw: 1, hunch: 1 },
+  orc: { hw: 3, hh: 3, tw: 6, th: 5, leg: 3, aw: 1, hunch: 1, low: 1 },
+  bear: { hw: 4, hh: 3, tw: 6, th: 5, leg: 3, aw: 1, hunch: 1, low: 1 },
 };
 const PEOPLE = {
   knight: { morph: 'human', skin: C.SKIN, culture: 'west' },
@@ -77,236 +78,345 @@ const PEOPLE = {
 const HAIRS = [C.HAIR, ramp('#1a1210', '#2a1e18', '#3a2a20', '#4e3a2c'), ramp('#6e4a18', '#a2762a', '#c89a3e', '#e6c060'), ramp('#4a1a0e', '#7a2e16', '#a4461e', '#c8642e')];
 const GREY = ramp('#6a6a70', '#9a9aa2', '#c4c4cc', '#e6e6ee');
 const PANTS = [C.LEATHER, ramp('#2a2a34', '#3e3e4e', '#585868', '#727284'), ramp('#3a2e1c', '#5a4a2c', '#7a6640', '#9a8456')];
-const TIER = [C.LEATHER, C.IRON, C.STEEL, C.GOLD];
+const BRONZE = ramp('#4a2e12', '#86561e', '#c08a36', '#e8bc66');
+const GREEN = ramp('#14301a', '#24502c', '#3a7a40', '#62a45a');
+const BAN = 'ban'; // couleur du royaume
 
-// arme selon le peuple et le palier (1 à 4) ; len en pixels
-function gearOf(type, tier) {
-  switch (type) {
-    case 'knight': return { w: 'sword', len: tier >= 3 ? 5 : 4, shield: tier >= 2 ? 'kite' : null };
-    case 'samurai': return { w: 'katana', len: 5, shield: null };
-    case 'roman': return tier === 1 ? { w: 'spear', len: 6, shield: 'scutum' } : { w: 'gladius', len: 3, shield: 'scutum' };
-    case 'ottoman': return tier === 1 ? { w: 'spear', len: 6 } : { w: 'scimitar', len: 4, shield: tier >= 3 ? 'round' : null };
-    case 'goblin': return tier === 2 || tier === 3 ? { w: 'spear', len: 5 } : { w: 'dagger', len: 2 };
-    case 'orc': return tier === 1 ? { w: 'club', len: 4 } : { w: 'axe', len: tier >= 4 ? 5 : 4, big: tier >= 3 };
-    case 'bear': return tier === 1 ? { w: 'claw', len: 1 } : { w: 'club', len: tier >= 3 ? 5 : 4, big: tier >= 4 };
-  }
-  return { w: 'dagger', len: 2 };
-}
+// Équipement des 8 niveaux de chaque peuple (un niveau = une tenue bien à lui).
+//  helm : none cap helm great galea jingasa kabuto band fez turban bigturban bork spike pot horned skull hood laurel
+//  crest : plume trans horns feather spikes oni ; body : tunic mail tabard plates cuirass lacq robe bare vest fur
+//  w : arme (sword greatsword gladius katana scimitar spear dagger club axe cleaver hammer staff claw bomb scepter)
+const H = (o) => o;
+const LEVELS = {
+  knight: [
+    H({ helm: 'cap', helmCol: C.LEATHER, body: 'tunic', legs: C.LEATHER, w: 'sword', len: 3, wCol: C.IRON }),
+    H({ helm: 'helm', helmCol: C.IRON, body: 'mail', bodyCol: C.IRON, legs: C.LEATHER, shield: 'round', w: 'sword', len: 4, wCol: C.IRON }),
+    H({ helm: 'great', helmCol: C.STEEL, body: 'tabard', bodyCol: C.IRON, legs: C.IRON, shield: 'kite', w: 'sword', len: 4 }),
+    H({ helm: 'great', helmCol: C.STEEL, crest: 'plume', crestCol: C.PLUME, body: 'tabard', bodyCol: C.STEEL, legs: C.STEEL, shield: 'kite', w: 'sword', len: 5 }),
+    H({ helm: 'great', helmCol: C.SILVER, crest: 'plume', crestCol: C.CREAM, body: 'cuirass', bodyCol: C.SILVER, legs: C.SILVER, cape: BAN, shield: 'kite', w: 'sword', len: 5, wCol: C.SILVER }),
+    H({ helm: 'great', helmCol: C.BLACKSTEEL, crest: 'plume', crestCol: C.PLUME, body: 'plates', bodyCol: C.BLACKSTEEL, legs: C.BLACKSTEEL, cape: C.RED, w: 'greatsword', len: 6 }),
+    H({ helm: 'great', helmCol: C.STEEL, crest: 'plume', crestCol: C.GOLD, body: 'cuirass', bodyCol: C.STEEL, trim: C.GOLD, legs: C.STEEL, cape: C.ROYAL, shield: 'kite', w: 'sword', len: 6, glow: 1 }),
+    H({ helm: 'great', helmCol: C.GOLDARM, crest: 'spikes', crestCol: C.GOLD, body: 'cuirass', bodyCol: C.GOLDARM, trim: C.GOLD, legs: C.GOLDARM, cape: C.PURPLE, longCape: 1, w: 'greatsword', len: 7, glow: 1 }),
+  ],
+  samurai: [
+    H({ helm: 'jingasa', helmCol: C.STRAW, body: 'tunic', legs: C.INDIGO, w: 'spear', len: 7 }),
+    H({ helm: 'jingasa', helmCol: C.BLACK, body: 'lacq', bodyCol: C.LACQ, legs: C.INDIGO, w: 'katana', len: 5 }),
+    H({ helm: 'band', body: 'lacq', bodyCol: C.LACQ, trim: BAN, legs: C.LACQ, w: 'katana', len: 5 }),
+    H({ helm: 'kabuto', helmCol: C.BLACK, body: 'lacq', bodyCol: C.LACQ, trim: BAN, legs: C.LACQ, w: 'katana', len: 5, flag: 1 }),
+    H({ helm: 'kabuto', helmCol: C.BLACK, crest: 'horns', crestCol: C.GOLD, body: 'lacq', bodyCol: C.LACQ, trim: C.GOLD, legs: C.LACQ, sode: 1, w: 'katana', len: 6, flag: 1 }),
+    H({ helm: 'kabuto', helmCol: C.BLACK, crest: 'horns', crestCol: C.GOLD, body: 'lacq', bodyCol: C.BLACK, trim: C.GOLD, legs: C.BLACK, sode: 1, mask: C.LACQ, cape: BAN, w: 'katana', len: 6 }),
+    H({ helm: 'kabuto', helmCol: C.PEARL, crest: 'horns', crestCol: C.GOLD, body: 'lacq', bodyCol: C.PEARL, trim: C.LACQ, legs: C.INDIGO, sode: 1, w: 'katana', len: 7, glow: 1 }),
+    H({ helm: 'kabuto', helmCol: C.LACQ, crest: 'oni', crestCol: C.GOLD, body: 'lacq', bodyCol: C.BLACK, trim: C.LACQ, legs: C.BLACK, sode: 1, mask: C.LACQ, oni: 1, cape: C.LACQ, w: 'katana', len: 7, glow: 2 }),
+  ],
+  roman: [
+    H({ helm: 'none', body: 'tunic', legs: null, skirt: C.LEATHER, w: 'spear', len: 6 }),
+    H({ helm: 'galea', helmCol: BRONZE, body: 'tunic', legs: null, skirt: C.LEATHER, shield: 'scutum', w: 'gladius', len: 3 }),
+    H({ helm: 'galea', helmCol: C.IRON, body: 'mail', bodyCol: C.IRON, legs: null, skirt: C.LEATHER, shield: 'scutum', w: 'gladius', len: 3 }),
+    H({ helm: 'galea', helmCol: C.STEEL, crest: 'plume', crestCol: C.PLUME, body: 'plates', bodyCol: C.STEEL, legs: null, skirt: C.LEATHER, shield: 'scutum', w: 'gladius', len: 3 }),
+    H({ helm: 'galea', helmCol: C.STEEL, crest: 'trans', crestCol: C.PLUME, body: 'mail', bodyCol: C.STEEL, medals: 1, legs: null, skirt: C.RED, cape: C.RED, shield: 'scutum', w: 'gladius', len: 4 }),
+    H({ helm: 'galea', helmCol: BRONZE, crest: 'trans', crestCol: C.CREAM, body: 'cuirass', bodyCol: BRONZE, legs: null, skirt: C.CREAM, cape: C.RED, w: 'gladius', len: 4 }),
+    H({ helm: 'galea', helmCol: C.GOLD, crest: 'plume', crestCol: C.CREAM, body: 'cuirass', bodyCol: C.GOLDARM, legs: null, skirt: C.RED, cape: C.ROYAL, longCape: 1, w: 'gladius', len: 4, glow: 1 }),
+    H({ helm: 'laurel', helmCol: C.GOLD, body: 'cuirass', bodyCol: C.GOLDARM, trim: C.PURPLE, legs: null, skirt: C.PURPLE, cape: C.PURPLE, longCape: 1, w: 'gladius', len: 4, glow: 1 }),
+  ],
+  ottoman: [
+    H({ helm: 'fez', helmCol: C.RED, body: 'tunic', legs: C.CREAM, w: 'spear', len: 6 }),
+    H({ helm: 'bork', helmCol: C.CREAM, body: 'robe', legs: C.CREAM, w: 'scimitar', len: 4 }),
+    H({ helm: 'spike', helmCol: C.STEEL, body: 'mail', bodyCol: C.IRON, legs: C.RED, shield: 'round', w: 'scimitar', len: 4 }),
+    H({ helm: 'turban', helmCol: C.CREAM, crest: 'feather', crestCol: C.CREAM, body: 'robe', trim: C.GOLD, legs: C.CREAM, w: 'scimitar', len: 5 }),
+    H({ helm: 'spike', helmCol: C.GOLD, body: 'plates', bodyCol: C.STEEL, legs: C.RED, cape: GREEN, shield: 'round', w: 'scimitar', len: 5 }),
+    H({ helm: 'bigturban', helmCol: C.CREAM, crest: 'feather', crestCol: C.PLUME, body: 'robe', trim: C.GOLD, legs: C.RED, cape: C.RED, w: 'scimitar', len: 5 }),
+    H({ helm: 'bigturban', helmCol: C.CREAM, crest: 'feather', crestCol: C.GOLD, body: 'robe', bodyCol: C.PEARL, trim: C.GOLD, legs: C.CREAM, cape: GREEN, longCape: 1, w: 'scimitar', len: 5, glow: 1 }),
+    H({ helm: 'bigturban', helmCol: C.PEARL, crest: 'feather', crestCol: C.GOLD, jewel: 1, body: 'robe', bodyCol: C.GOLDARM, trim: C.LACQ, legs: C.RED, cape: C.CREAM, longCape: 1, w: 'scimitar', len: 6, glow: 1 }),
+  ],
+  goblin: [
+    H({ helm: 'none', body: 'bare', w: 'dagger', len: 2 }),
+    H({ helm: 'cap', helmCol: C.LEATHER, body: 'vest', bodyCol: C.LEATHER, w: 'spear', len: 5 }),
+    H({ helm: 'pot', helmCol: C.RUST, body: 'vest', bodyCol: C.LEATHER, shield: 'buckler', w: 'spear', len: 5 }),
+    H({ helm: 'cap', helmCol: C.LEATHER, body: 'vest', bodyCol: C.RUST, w: 'bomb', len: 1 }),
+    H({ helm: 'horned', helmCol: C.RUST, body: 'mail', bodyCol: C.RUST, w: 'sword', len: 4, wCol: C.RUST }),
+    H({ helm: 'hood', helmCol: C.PURPLE, body: 'robe', bodyCol: C.PURPLE, necklace: 1, w: 'staff', len: 6, staffTop: C.BONE, glowEyes: C.HEX }),
+    H({ helm: 'horned', helmCol: C.BLACKSTEEL, crest: 'spikes', crestCol: C.RUST, body: 'plates', bodyCol: C.BLACKSTEEL, cape: C.FUR, w: 'axe', len: 4, glow: 2 }),
+    H({ helm: 'none', crest: 'spikes', crestCol: C.GOLD, body: 'plates', bodyCol: C.GOLDARM, cape: C.PURPLE, longCape: 1, w: 'scepter', len: 5, glow: 2 }),
+  ],
+  orc: [
+    H({ helm: 'none', body: 'bare', w: 'club', len: 4 }),
+    H({ helm: 'none', body: 'bare', strap: C.LEATHER, necklace: 1, w: 'club', len: 5, spiked: 1 }),
+    H({ helm: 'helm', helmCol: C.IRON, body: 'bare', strap: C.LEATHER, pad: C.IRON, w: 'axe', len: 4 }),
+    H({ helm: 'horned', helmCol: C.IRON, body: 'bare', paint: C.RED, strap: C.LEATHER, w: 'axe', len: 5, big: 1, w2: 'axe' }),
+    H({ helm: 'horned', helmCol: C.BLACKSTEEL, body: 'plates', bodyCol: C.IRON, pad: C.BLACKSTEEL, w: 'axe', len: 5, big: 1 }),
+    H({ helm: 'skull', helmCol: C.BONE, body: 'plates', bodyCol: C.BLACKSTEEL, pad: C.BLACKSTEEL, cape: C.FUR, w: 'cleaver', len: 5 }),
+    H({ helm: 'horned', helmCol: C.BLACKSTEEL, crest: 'spikes', crestCol: C.BONE, body: 'plates', bodyCol: C.BLACKSTEEL, trim: C.RED, pad: C.BLACKSTEEL, paint: C.RED, cape: C.RED, w: 'axe', len: 6, big: 1, glow: 2 }),
+    H({ helm: 'horned', helmCol: C.GOLDARM, crest: 'spikes', crestCol: C.GOLD, body: 'plates', bodyCol: C.BLACKSTEEL, trim: C.GOLD, pad: C.GOLDARM, cape: C.LACQ, longCape: 1, w: 'axe', len: 7, big: 1, glow: 2, glowEyes: C.REDEYE }),
+  ],
+  bear: [
+    H({ helm: 'none', body: 'bare', w: 'claw', len: 1 }),
+    H({ helm: 'none', body: 'bare', strap: C.LEATHER, w: 'club', len: 4 }),
+    H({ helm: 'none', body: 'bare', strap: C.LEATHER, necklace: 1, paint: C.BLUE, w: 'club', len: 5, spiked: 1 }),
+    H({ helm: 'none', body: 'vest', bodyCol: C.LEATHER, paint: C.RED, w: 'axe', len: 5, big: 1 }),
+    H({ helm: 'helm', helmCol: C.IRON, body: 'vest', bodyCol: C.IRON, pad: C.IRON, shield: 'round', w: 'hammer', len: 5 }),
+    H({ helm: 'skull', helmCol: C.BONE, body: 'bare', necklace: 1, cape: C.FUR_WHITE, w: 'staff', len: 6, staffTop: C.BONE, glowEyes: C.GLOW }),
+    H({ helm: 'horned', helmCol: C.IRON, body: 'plates', bodyCol: C.IRON, pad: C.STEEL, cape: C.FUR_WHITE, w: 'hammer', len: 6, big: 1, glow: 1 }),
+    H({ helm: 'none', crest: 'spikes', crestCol: C.GOLD, body: 'plates', bodyCol: C.GOLDARM, pad: C.GOLDARM, cape: C.ROYAL, longCape: 1, w: 'hammer', len: 6, big: 1, glow: 1, glowEyes: C.EMBER }),
+  ],
+};
 const JOB_TOOL = { lumberjack: 'axe', miner: 'pick', farmer: 'hoe', builder: 'hammer', fisher: 'rod', hunter: 'spear', herder: 'staff' };
 
-// pose d'une image : jambe levée (-1 gauche, 1 droite), affaissement, saut,
-// main avant (décalage depuis l'épaule), main arrière, angle de l'arme (0 = vers l'avant, -90 = levée)
+// villageois, esclaves : une « tenue » au même format que les niveaux des soldats
+function civSpec(d, pe) {
+  const slave = d.role === 'slave', human = pe.morph === 'human', elder = d.age === 'elder', fem = d.fem && human;
+  const s = { helm: 'none', body: human ? 'tunic' : 'bare', legs: PANTS[d.seed % PANTS.length], w: JOB_TOOL[d.job] || (elder ? 'cane' : null), len: d.job === 'fisher' || d.job === 'hunter' ? 6 : d.job === 'herder' ? 5 : 4, wCol: C.STEEL, civ: 1 };
+  if (!human) { s.body = slave ? 'vest' : 'bare'; s.strap = slave ? null : C.LEATHER; }
+  if (fem) s.body = 'robe';
+  if (slave) { s.bodyCol = C.RAGS; s.legs = C.RAGS_DARK; s.trim = C.RAGS_DARK; s.chains = 1; if (fem) s.body = 'robe'; return s; }
+  switch (d.culture) {
+    case 'east': if (d.job === 'farmer' || d.job === 'fisher') { s.helm = 'jingasa'; s.helmCol = C.STRAW; } else if (!fem) s.helm = 'topknot'; s.legs = C.INDIGO; break;
+    case 'rome': s.body = 'robe'; s.bodyCol = C.CREAM; s.stripe = 1; break;
+    case 'ottoman': if (fem) { s.helm = 'scarf'; s.helmCol = C.CREAM; } else { s.helm = 'fez'; s.helmCol = C.RED; } s.legs = C.CREAM; break;
+    default: if (d.job === 'farmer' && !fem) { s.helm = 'cap'; s.helmCol = C.STRAW; }
+  }
+  if (d.job === 'builder' || d.job === 'miner') s.apron = C.LEATHER;
+  return s;
+}
+
+// pose d'une image : jambe levée (-1 arrière, 1 avant), affaissement, saut,
+// main avant / arrière (décalage depuis l'épaule), angle de l'arme (0 = vers l'avant, -90 = levée)
 function poseOf(anim, f, thrust) {
-  const p = { lift: 0, bob: 0, hop: 0, hand: [0, 2], back: [0, 2], ang: -80, up2: false, crouch: 0 };
+  const p = { lift: 0, bob: 0, hop: 0, hand: [0, 3], back: [0, 3], ang: -80, up2: false, crouch: 0 };
   switch (anim) {
     case 'idle': p.bob = f; break;
     case 'walk': case 'carry':
-      p.lift = [-1, 0, 1, 0][f]; p.bob = f & 1 ? 0 : 1; p.hand = [[0, 1], [0, 2], [0, 2], [0, 2]][f]; p.back = [[0, 2], [0, 2], [0, 1], [0, 2]][f]; p.ang = -70;
+      p.lift = [-1, 0, 1, 0][f]; p.bob = f & 1 ? 0 : 1; p.hand = [[1, 2], [0, 3], [-1, 3], [0, 3]][f]; p.back = [[-1, 3], [0, 3], [1, 2], [0, 3]][f]; p.ang = -70;
       if (anim === 'carry') p.up2 = true;
       break;
     case 'attack':
-      if (thrust) { p.hand = [[0, 1], [2, 1], [1, 1]][f]; p.ang = [0, 0, 10][f]; }
-      else { p.hand = [[0, -2], [2, -1], [1, 2]][f]; p.ang = [-135, -20, 40][f]; }
+      if (thrust) { p.hand = [[-1, 2], [2, 1], [1, 2]][f]; p.ang = [0, 0, 10][f]; }
+      else { p.hand = [[0, -2], [2, -1], [2, 2]][f]; p.ang = [-140, -25, 40][f]; }
       p.lift = [0, 1, 0][f];
       break;
-    case 'cheer': p.hand = [0, -2 + f]; p.back = [0, -2 + f]; p.ang = -90; p.hop = f ? 0 : 1; break;
-    case 'hurt': p.hand = [0, 1]; p.ang = -120; p.crouch = 1; break;
+    case 'cheer': p.hand = [0, -3 + f]; p.back = [0, -3 + f]; p.ang = -90; p.hop = f ? 0 : 1; break;
+    case 'hurt': p.hand = [-1, 2]; p.ang = -120; p.crouch = 1; break;
     case 'chop': p.hand = [[0, -2], [1, 0], [2, 2]][f]; p.ang = [-135, -60, 30][f]; break;
     case 'mine': p.hand = [[0, -2], [1, 0], [2, 2]][f]; p.ang = [-120, -40, 50][f]; break;
     case 'hammer': p.hand = [[1, 0], [2, 2]][f]; p.ang = [-90, 10][f]; p.crouch = 1; break;
-    case 'hoe': p.hand = [[1, 1], [1, 2]][f]; p.ang = [-50, 50][f]; break;
-    case 'gather': p.crouch = 1; p.hand = [[1, 3], [1, 2]][f]; p.back = [0, 3]; p.ang = 70; break;
+    case 'hoe': p.hand = [[1, 1], [1, 3]][f]; p.ang = [-50, 50][f]; break;
+    case 'gather': p.crouch = 2; p.hand = [[1, 3], [1, 2]][f]; p.back = [0, 3]; p.ang = 70; break;
     case 'fish': p.hand = [1, 1]; p.ang = -40; break;
-    case 'play': p.hop = f ? 2 : 0; p.hand = [0, f ? -2 : 2]; p.back = [0, f ? -2 : 2]; break;
+    case 'play': p.hop = f ? 2 : 0; p.hand = [0, f ? -3 : 2]; p.back = [0, f ? -3 : 2]; break;
   }
   return p;
 }
 
-// Dessine un petit être debout dans b (pieds au milieu de AX-1 et AX, sur la ligne AY).
+// Dessine un être debout dans b (pieds au milieu de AX-1 et AX, sur la ligne AY).
 function figure(b, d, anim, f) {
   const { px, rect, line } = P(b);
   const pe = PEOPLE[d.type] || PEOPLE.knight, child = d.age === 'child', elder = d.age === 'elder';
-  const human = pe.morph === 'human', M = child && human ? MORPH.child : MORPH[pe.morph];
-  const soldier = d.role === 'soldier', slave = d.role === 'slave', fem = d.fem && human, tier = d.tier || 1;
-  const tool = soldier ? gearOf(d.type, tier) : { w: JOB_TOOL[d.job] || (elder ? 'cane' : null), len: d.job === 'fisher' ? 6 : 4 };
-  const ps = poseOf(anim, f, tool.w === 'spear');
+  const human = pe.morph === 'human', base = MORPH[pe.morph];
+  // enfants : plus petits (les peuples non humains gardent leur carrure, en réduit)
+  const M = !child ? base : human ? MORPH.child : { ...base, th: Math.max(2, base.th - 2), leg: Math.max(2, base.leg - 1), tw: Math.max(3, base.tw - 2), low: 0 };
+  const soldier = d.role === 'soldier', fem = d.fem && human;
+  const ban = d.banner, skin = pe.skin, hair = elder ? GREY : HAIRS[d.seed % HAIRS.length];
+  const sp = soldier ? LEVELS[d.type][Math.max(0, Math.min(7, d.level - 1))] : civSpec(d, pe);
+  const col = (c, def) => (c === BAN ? ban : c || def);
+  const bodyCol = col(sp.bodyCol, human ? ban : skin), trim = col(sp.trim, C.LEATHER), legs = col(sp.legs, human ? C.LEATHER : skin);
+  const ps = poseOf(anim, f, sp.w === 'spear');
   if (d.load && (anim === 'walk' || anim === 'idle')) ps.up2 = true;
-  const skin = pe.skin, ban = d.banner, hair = elder ? GREY : HAIRS[d.seed % HAIRS.length], SH = C.SHOE;
-  const metal = TIER[tier - 1];
 
-  // couleurs : haut (couleur du royaume), bas, manches
-  let shirt = slave ? C.RAGS : ban, pants = slave ? C.RAGS_DARK : PANTS[d.seed % PANTS.length], sleeve = shirt;
-  if (soldier && human) {
-    pants = tier >= 3 ? metal : tier === 2 ? C.IRON : C.LEATHER;
-    sleeve = d.type === 'samurai' && tier >= 2 ? C.LACQ : tier >= 2 ? (tier >= 3 ? metal : C.IRON) : ban;
-    if (d.type === 'samurai' && tier >= 2) pants = C.LACQ;
+  // ombrage d'un bloc : base, rangée du haut claire, colonne gauche claire, colonne droite sombre
+  const block = (x, y, w, h, R) => {
+    rect(x, y, w, h, R[2]);
+    if (w > 1) line(x + w - 1, y, x + w - 1, y + h - 1, R[1]);
+    line(x, y, x + w - 2, y, R[3]);
+  };
+
+  // repères (du bas vers le haut)
+  const yF = AY - ps.hop;
+  const down = Math.min(M.leg - 1, ps.crouch + ps.bob);
+  const yT1 = yF - M.leg + down, yT0 = yT1 - M.th + 1;
+  const stoop = (elder ? 1 : 0) + (M.hunch || 0);
+  const yH1 = yT0 - 1 + (M.low || 0) + (elder ? 1 : 0), yH0 = yH1 - M.hh + 1;
+  const tx0 = AX - (M.tw >> 1), tx1 = tx0 + M.tw - 1;
+  const hx0 = AX - 1 + stoop - (M.hw > 3 ? 1 : 0) + (M.tw >= 6 ? 0 : 0), hx1 = hx0 + M.hw - 1;
+  const shL = [tx0 - 1, yT0 + 1], shR = [tx1 + 1, yT0 + 1];
+  const capeC = sp.cape ? col(sp.cape) : null;
+
+  // cape (derrière), étendard dans le dos
+  if (capeC) {
+    const yb = sp.longCape ? yF - 1 : yT1 + 1;
+    line(tx0 - 1, yT0, tx0 - 1, yb, capeC[2]);
+    line(tx0 - 2, yT0 + 2, tx0 - 2, yb, capeC[1]);
+    if (sp.longCape) px(tx0 - 3, yb, capeC[1]);
   }
-  if (!human) { sleeve = skin; pants = pe.morph === 'bear' ? skin : soldier && tier >= 3 ? C.IRON : C.LEATHER; }
-  if (!soldier && d.culture === 'rome' && !slave) shirt = C.CREAM;
-
-  // repères verticaux (du bas vers le haut)
-  const yF = AY - ps.hop;                                   // pieds
-  const down = Math.min(M.leg - 1, ps.crouch + ps.bob);     // affaissement
-  const yT1 = yF - M.leg + down;                            // bas du torse
-  const yT0 = yT1 - M.th + 1;                               // haut du torse (épaules)
-  const stoop = elder ? 1 : 0;
-  const yH1 = yT0 - 1 + (pe.morph === 'orc' || pe.morph === 'bear' ? 1 : 0) + stoop; // bas de la tête
-  const yH0 = yH1 - M.hh + 1;
-  const tx0 = AX - (M.tw >> 1), tx1 = tx0 + M.tw - 1;       // torse
-  const hx0 = AX - (M.hw >> 1) + stoop, hx1 = hx0 + M.hw - 1; // tête
-
-  // bras arrière (côté gauche)
-  const shL = [tx0 - 1, yT0], shR = [tx1 + 1, yT0];
-  let bh = [shL[0] + ps.back[0], shL[1] + ps.back[1]];
+  if (sp.flag) {
+    line(tx0, yT0, tx0, yH0 - 3, C.WOOD[1]);
+    rect(tx0 - 2, yH0 - 3, 2, 3, ban[2]); px(tx0 - 2, yH0 - 3, ban[3]); px(tx0 - 1, yH0 - 1, ban[1]);
+  }
+  // bras arrière
+  let bh = [shL[0] + ps.back[0], shL[1] + ps.back[1] - 1];
   if (ps.up2) bh = [tx0, yH0 - 1];
-  line(shL[0], shL[1], bh[0], bh[1], sleeve[1]);
-  px(bh[0], bh[1], skin[2]);
+  const sleeveB = sp.body === 'bare' || sp.body === 'vest' ? skin : sp.body === 'tabard' || sp.body === 'cuirass' || sp.body === 'plates' ? col(sp.legs && sp.legs !== BAN ? sp.legs : null, bodyCol) : bodyCol;
+  line(shL[0], shL[1], bh[0], bh[1], sleeveB[1]);
+  px(bh[0], bh[1], skin[1]);
 
-  // jambes (deux colonnes), bottes ; la jambe levée raccourcit
-  const longRobe = (fem && !soldier) || (d.type === 'ottoman' && human && !slave) || (d.culture === 'rome' && !soldier && !slave);
+  // jambes (deux colonnes, la jambe levée raccourcit) et chaussures ; jambes nues des Romains
   const legX = M.tw >= 6 ? [AX - 2, AX + 1] : [AX - 1, AX];
+  const legCol = sp.legs === null ? skin : legs;
   legX.forEach((x, i) => {
     const up = (ps.lift === -1 && i === 0) || (ps.lift === 1 && i === 1) ? 1 : 0;
-    const w = M.tw >= 6 ? 1 : 1;
-    for (let y = yT1 + 1; y <= yF - up; y++) rect(x, y, w, 1, y === yF - up ? SH[1] : pants[i ? 2 : 1]);
+    for (let y = yT1 + 1; y <= yF - up; y++) px(x, y, y === yF - up ? C.SHOE[i ? 2 : 1] : legCol[i ? 2 : 1]);
+    if (sp.legs === null && yF - up - 1 > yT1) px(x, yF - up - 1, C.LEATHER[2]); // lanières de sandales
+    if (M.tw >= 6) px(x + (i ? -1 : 1), yT1 + 1, legCol[1]);
   });
-  // torse
-  rect(tx0, yT0, M.tw, yT1 - yT0 + 1, shirt[2]);
-  line(tx0, yT0, tx1, yT0, shirt[3]);
-  if (longRobe) { for (let y = yT1 + 1; y < yF; y++) line(tx0, y, tx1, y, y === yF - 1 ? shirt[1] : shirt[2]); }
-  if (!soldier && d.culture === 'rome' && !slave) line(tx1, yT0, tx0, yT1, ban[2]);                   // bande de la toge
-  if (!slave && M.th >= 3) line(tx0, yT1, tx1, yT1, C.LEATHER[human ? 2 : 1]);                       // ceinture
-  if (!human && !slave) {
-    // peaux nues : torse du peuple, pagne et écharpe du royaume
-    const armour = soldier && tier >= 3 && pe.morph === 'orc';
-    rect(tx0, yT0, M.tw, yT1 - yT0, armour ? (tier >= 4 ? C.BLACKSTEEL : C.IRON)[2] : skin[2]);
-    line(tx0, yT0, tx1, yT0, armour && tier >= 4 ? C.GOLD[2] : armour ? C.IRON[3] : skin[3]);
-    line(tx0, yT1, tx1, yT1, ban[2]);
-    if (M.th >= 3) line(tx0 + 1, yT0, tx1, yT1 - 1, ban[2]);
-    if (pe.morph === 'bear') px(AX, yT0 + 1, C.MUZZLE[2]);
-    if (pe.morph === 'orc' && soldier && tier >= 3) { px(tx0, yT0 - 1, C.BONE[3]); px(tx1, yT0 - 1, C.BONE[3]); }
+  // corps
+  const th = yT1 - yT0 + 1, tw = M.tw;
+  switch (sp.body) {
+    case 'tunic': block(tx0, yT0, tw, th, bodyCol); break;
+    case 'robe': block(tx0, yT0, tw, th, bodyCol); for (let y = yT1 + 1; y < yF; y++) { rect(tx0, y, tw, 1, bodyCol[2]); px(tx1, y, bodyCol[1]); } if (sp.trim) line(tx0 + 1, yT0, tx0 + 1, yF - 1, trim[3]); break;
+    case 'mail': for (let y = yT0; y <= yT1; y++) for (let x = tx0; x <= tx1; x++) px(x, y, bodyCol[(x + y) & 1 ? 2 : 1]); line(tx0, yT0, tx1 - 1, yT0, bodyCol[3]); break;
+    case 'tabard': block(tx0, yT0, tw, th, bodyCol); rect(tx0 + 1, yT0 + 1, Math.max(1, tw - 2), th - 1, ban[2]); px(tx0 + 1, yT0 + 1, ban[3]); break;
+    case 'plates': for (let y = yT0; y <= yT1; y++) { rect(tx0, y, tw, 1, bodyCol[(y - yT0) & 1 ? 1 : 2]); px(tx0, y, bodyCol[3]); } break;
+    case 'cuirass': block(tx0, yT0, tw, th, bodyCol); px(tx0 + 1, yT0 + 1, bodyCol[3]); px(tx1 - 1, yT0 + 2, bodyCol[1]); break;
+    case 'lacq': for (let y = yT0; y <= yT1; y++) { rect(tx0, y, tw, 1, bodyCol[(y - yT0) % 2 ? 1 : 2]); px(tx0, y, bodyCol[3]); } line(tx0, yT0, tx1, yT0, trim[2]); break;
+    case 'bare': block(tx0, yT0, tw, th, skin); break;
+    case 'vest': block(tx0, yT0, tw, th, skin); rect(tx0, yT0 + 1, 2, th - 1, bodyCol[2]); px(tx1, yT0 + 1, bodyCol[1]); break;
   }
-  if (soldier && human) {
-    if (tier >= 2) line(tx0, yT0, tx1, yT0, (d.type === 'samurai' ? C.LACQ : metal)[3]);                // épaulières
-    if (d.type === 'knight' && tier >= 2) px(AX, yT0 + 1, C.GOLD[2]);                                   // blason
-    if (d.type === 'samurai') line(tx0, yT1 - 1, tx1, yT1 - 1, ban[3]);                                  // ceinture du royaume
-    if (d.type === 'samurai' && tier >= 2) { rect(tx0, yT0 + 1, M.tw, 1, C.LACQ[2]); }
-    if (d.type === 'roman' && tier >= 3) line(tx0, yT0 + 1, tx1, yT0 + 1, metal[2]);
-    if (tier >= 4) px(tx1, yT0, C.GOLD[3]);
-  }
-  if (slave) px(tx0 + 1, yT1, C.RAGS[0]);
+  // ceinture, pagne, jupe à lanières, tablier, bande de toge
+  if (sp.body !== 'robe' && th >= 3) line(tx0, yT1, tx1, yT1, (sp.trim ? trim : C.LEATHER)[sp.trim ? 2 : 1]);
+  if (sp.body === 'bare' || (!human && sp.body !== 'robe')) { line(tx0, yT1, tx1, yT1, ban[2]); px(tx0, yT1, ban[3]); }
+  if (sp.skirt) { const sk = col(sp.skirt); for (let x = tx0; x <= tx1; x++) px(x, yT1 + 1, (x & 1 ? sk[1] : sk[2])); }
+  if (sp.apron) rect(tx1 - 1, yT0 + 2, 2, th - 1, sp.apron[2]);
+  if (sp.stripe) line(tx1, yT0, tx0, yT1, ban[2]);
+  if (sp.strap) line(tx0, yT0, tx1, yT1 - 1, sp.strap[1]);
+  if (sp.necklace) for (let x = tx0 + 1; x < tx1; x += 2) px(x, yT0, C.BONE[3]);
+  if (sp.medals) { px(tx0 + 1, yT0 + 1, C.SILVER[3]); px(tx0 + 2, yT0 + 2, C.SILVER[3]); }
+  if (sp.pad) { const pc = col(sp.pad); px(tx0 - 1, yT0, pc[3]); px(tx1 + 1, yT0, pc[2]); px(tx0, yT0, pc[3]); px(tx1, yT0, pc[2]); }
+  if (sp.sode) { px(tx0 - 1, yT0 + 1, bodyCol[2]); px(tx1 + 1, yT0 + 1, bodyCol[1]); }
+  if (sp.trim && sp.body === 'cuirass') line(tx0, yT1 - 1, tx1, yT1 - 1, trim[2]);
+  if (sp.body === 'tunic' && soldier && human) px(tx0 + 1, yT0 + 1, ban[3]);
 
   // tête
   rect(hx0, yH0, M.hw, M.hh, skin[2]);
-  line(hx0, yH0, hx1, yH0, skin[3]);
-  const eyeY = yH0 + (M.hh >= 4 ? 2 : 1);
+  px(hx0, yH0 + 1, skin[1]); px(hx1, yH1, skin[1]);
+  const eyeY = yH0 + 1, eye = sp.glowEyes ? sp.glowEyes[2] : C.EYE[0];
   if (pe.morph === 'bear') {
-    px(hx0, yH0 - 1, skin[1]); px(hx1, yH0 - 1, skin[1]);                 // oreilles rondes
-    rect(hx1 - 1, eyeY, 2, 2, C.MUZZLE[2]); px(hx1, eyeY, C.BLACK[1]);  // museau, truffe
-    px(hx1 - 2, eyeY - 1, C.EYE[0]); px(hx0 + 1, eyeY - 1, C.EYE[0]);
+    px(hx0, yH0 - 1, skin[1]); px(hx0 + 2, yH0 - 1, skin[1]);            // oreilles rondes
+    px(hx1 + 1, eyeY + 1, C.MUZZLE[2]); px(hx1, eyeY + 1, C.MUZZLE[2]); px(hx1 + 1, eyeY, C.BLACK[1]);
+    px(hx1 - 1, eyeY, eye);
   } else {
-    px(hx1, eyeY, C.EYE[0]); px(hx1 - 2, eyeY, C.EYE[0]);                // deux yeux (trois quarts)
-    if (slave) { px(hx1, eyeY, skin[0]); px(hx1 - 2, eyeY, skin[0]); }
+    px(hx1, eyeY, eye);
+    if (pe.morph === 'goblin') { px(hx0 - 1, yH0 + 1, skin[2]); px(hx0 - 2, yH0, skin[3]); px(hx1 + 1, eyeY + 1, skin[2]); }
+    if (pe.morph === 'orc') { px(hx1, yH1, C.BONE[3]); px(hx1 + 1, eyeY, skin[2]); }
+    if (human && !child && !fem && (elder || d.seed % 3 === 0)) px(hx1 - 1, yH1, elder ? GREY[3] : hair[1]); // barbe
   }
-  if (pe.morph === 'goblin') { px(hx0 - 1, yH0 + 1, skin[2]); px(hx0 - 2, yH0, skin[3]); px(hx1 + 1, yH0 + 1, skin[2]); px(hx1 + 2, yH0, skin[3]); }
-  if (pe.morph === 'orc') { px(hx1 - 1, yH1, C.BONE[3]); px(hx0 + 1, yH1, C.BONE[3]); line(hx0, yH0, hx1, yH0, skin[1]); }
-  // cheveux (dessus et nuque, longs pour les femmes), barbe des anciens
+  if (sp.paint) { const pc = col(sp.paint); px(hx1 - 1, eyeY, pc[2]); px(hx1, eyeY + 1, pc[2]); }
+  // cheveux
   const hairs = () => {
     if (!human) return;
-    line(hx0, yH0, hx1, yH0, hair[2]);
-    px(hx0, yH0 + 1, hair[2]);
-    if (fem) { line(hx0 - 1, yH0 + 1, hx0 - 1, yH0 + 3, hair[1]); px(hx0, yH0 + 2, hair[2]); px(hx1, yH0 + 1, hair[2]); }
-    if (elder && !fem) px(hx1 - 1, yH1, GREY[3]);
+    line(hx0, yH0, hx1, yH0, hair[2]); px(hx0, yH0, hair[3]); px(hx0, yH0 + 1, hair[1]);
+    if (fem) { line(hx0 - 1, yH0 + 1, hx0 - 1, yH1 + 1, hair[1]); px(hx0, yH1, hair[2]); }
   };
-  const helm = (col, rows) => { rect(hx0, yH0 - 1, M.hw, rows + 1, col[2]); line(hx0, yH0 - 1, hx1, yH0 - 1, col[3]); };
-  if (soldier) {
-    switch (d.type) {
-      case 'knight':
-        if (tier === 1) { hairs(); line(hx0, yH0, hx1, yH0, C.LEATHER[2]); }
-        else if (tier === 2) { helm(metal, 1); px(hx1 - 1, yH0 + 1, metal[2]); }
-        else { helm(metal, 3); line(hx0 + 1, eyeY, hx1, eyeY, C.BLACK[1]); px(hx0 + 1, yH0 - 2, C.PLUME[2]); px(hx0, yH0 - 2, C.PLUME[3]); }
-        break;
-      case 'samurai':
-        if (tier === 1) { hairs(); line(hx0, yH0 + 1, hx1, yH0 + 1, ban[3]); px(hx0 + 1, yH0 - 1, hair[1]); }
-        else if (tier === 2) { line(hx0 - 1, yH0, hx1 + 1, yH0, C.STRAW[2]); line(hx0, yH0 - 1, hx1, yH0 - 1, C.STRAW[3]); }
-        else { helm(tier >= 4 ? C.GOLDARM : C.BLACK, 1); px(hx0 - 1, yH0 + 1, C.BLACK[1]); px(hx1 + 1, yH0 + 1, C.BLACK[1]); px(hx0 + 1, yH0 - 2, C.GOLD[3]); px(hx1 - 1, yH0 - 2, C.GOLD[3]); }
-        break;
-      case 'roman':
-        if (tier === 1) hairs();
-        else { helm(metal, 1); px(hx0, yH0 + 2, metal[1]); line(hx0, yH0 - 2, hx1, yH0 - 2, tier >= 4 ? C.GOLD[3] : C.PLUME[2]); }
-        break;
-      case 'ottoman':
-        if (tier <= 2) { rect(hx0 - 1, yH0 - 1, M.hw + 1, 2, C.CREAM[2]); line(hx0 - 1, yH0 - 1, hx1, yH0 - 1, C.CREAM[3]); if (tier === 2) px(hx1, yH0 - 1, ban[3]); }
-        else { rect(hx0, yH0 - 1, M.hw, 2, C.CREAM[2]); rect(hx0, yH0 - 3, 2, 2, C.CREAM[3]); if (tier >= 4) { px(hx0, yH0 - 4, C.GOLD[3]); line(hx0, yH0, hx1, yH0, C.GOLD[2]); } }
-        break;
-      case 'goblin': if (tier >= 3) helm(tier >= 4 ? C.GOLD : C.RUST, 0); break;
-      case 'orc': if (tier >= 2) { line(hx0, yH0, hx1, yH0, metal[2]); px(hx0, yH0 - 1, C.BONE[3]); px(hx1, yH0 - 1, C.BONE[3]); } break;
-      case 'bear': if (tier >= 3) { line(hx0, yH0, hx1, yH0, tier >= 4 ? C.GOLD[2] : C.BONE[2]); px(AX, yH0 - 1, C.BONE[3]); } break;
-    }
-  } else if (human) {
-    hairs();
-    if (!slave) {
-      if (d.culture === 'east' && (d.job === 'farmer' || d.job === 'fisher')) { line(hx0 - 1, yH0, hx1 + 1, yH0, C.STRAW[2]); line(hx0, yH0 - 1, hx1, yH0 - 1, C.STRAW[3]); }
-      else if (d.culture === 'east' && !fem) px(hx0 + 1, yH0 - 1, hair[1]); // chignon
-      if (d.culture === 'ottoman') { if (fem) { line(hx0 - 1, yH0, hx0 - 1, yH1, C.CREAM[2]); line(hx0, yH0 - 1, hx1, yH0 - 1, C.CREAM[3]); line(hx0, yH0, hx1, yH0, C.CREAM[2]); } else rect(hx0 + 1, yH0 - 2, 2, 2, C.RED[2]); }
+  const helmC = col(sp.helmCol, C.IRON);
+  const dome = (rows) => { rect(hx0, yH0 - 1, M.hw, rows + 1, helmC[2]); line(hx0, yH0 - 1, hx1 - 1, yH0 - 1, helmC[3]); px(hx1, yH0, helmC[1]); };
+  switch (sp.helm) {
+    case 'none': hairs(); break;
+    case 'topknot': hairs(); px(hx0 + 1, yH0 - 1, hair[1]); break;
+    case 'cap': hairs(); line(hx0, yH0, hx1, yH0, helmC[2]); line(hx0, yH0 - 1, hx1 - 1, yH0 - 1, helmC[3]); break;
+    case 'helm': dome(1); px(hx0, yH0 + 1, helmC[1]); break;
+    case 'great': dome(2); line(hx0 + 1, eyeY, hx1, eyeY, C.BLACK[1]); px(hx1, yH1, helmC[1]); break;
+    case 'galea': dome(1); px(hx0, yH0 + 1, helmC[1]); px(hx1 - 1, yH0 + 2, helmC[2]); px(hx0 - 1, yH0 + 1, helmC[1]); break;
+    case 'jingasa': hairs(); line(hx0 - 1, yH0, hx1 + 1, yH0, helmC[2]); line(hx0, yH0 - 1, hx1, yH0 - 1, helmC[3]); px(hx0 + 1, yH0 - 2, helmC[3]); break;
+    case 'kabuto': dome(1); px(hx0 - 1, yH0 + 1, helmC[1]); px(hx0 - 1, yH0 + 2, helmC[1]); px(hx1 + 1, yH0 + 1, helmC[1]); break;
+    case 'band': hairs(); px(hx0 + 1, yH0 - 1, hair[1]); line(hx0, yH0 + 1, hx1, yH0 + 1, ban[3]); px(hx0 - 1, yH0 + 1, ban[2]); px(hx1, eyeY + 1, C.EYE[0]); break;
+    case 'fez': hairs(); rect(hx0, yH0 - 2, 2, 2, helmC[2]); px(hx0, yH0 - 2, helmC[3]); px(hx0 - 1, yH0 - 1, C.BLACK[2]); break;
+    case 'scarf': rect(hx0 - 1, yH0 - 1, M.hw + 1, 2, helmC[2]); line(hx0 - 1, yH0, hx0 - 1, yH1 + 1, helmC[2]); line(hx0, yH0 - 1, hx1 - 1, yH0 - 1, helmC[3]); break;
+    case 'turban': rect(hx0 - 1, yH0 - 1, M.hw + 1, 2, helmC[2]); line(hx0 - 1, yH0 - 1, hx1 - 1, yH0 - 1, helmC[3]); px(hx1, yH0, helmC[1]); break;
+    case 'bigturban': rect(hx0 - 1, yH0 - 2, M.hw + 2, 3, helmC[2]); line(hx0 - 1, yH0 - 2, hx1, yH0 - 2, helmC[3]); px(hx1 + 1, yH0, helmC[1]); px(hx0 + 1, yH0 - 1, sp.jewel ? C.RED[3] : C.GOLD[3]); break;
+    case 'bork': rect(hx0, yH0 - 1, M.hw, 2, helmC[2]); rect(hx0, yH0 - 4, 2, 3, helmC[3]); line(hx0 - 1, yH0 - 3, hx0 - 1, yH0 + 1, helmC[1]); px(hx0 + 1, yH0, C.GOLD[2]); break;
+    case 'spike': dome(1); px(hx0 + 1, yH0 - 2, helmC[3]); px(hx0 + 1, yH0 - 3, helmC[3]); line(hx0 - 1, yH0 + 1, hx0 - 1, yH0 + 2, C.IRON[1]); break;
+    case 'pot': dome(0); line(hx0 - 1, yH0, hx1 + 1, yH0, helmC[1]); break;
+    case 'horned': dome(1); px(hx0 - 1, yH0 - 1, C.BONE[3]); px(hx0 - 1, yH0 - 2, C.BONE[2]); px(hx1 + 1, yH0 - 1, C.BONE[3]); px(hx1 + 1, yH0 - 2, C.BONE[2]); break;
+    case 'skull': rect(hx0, yH0 - 1, M.hw, 3, helmC[3]); px(hx1, eyeY, C.BLACK[1]); px(hx1 - 1, eyeY, C.BLACK[1]); if (sp.glowEyes) px(hx1, eyeY, sp.glowEyes[2]); px(hx1, yH0 - 1, helmC[2]); break;
+    case 'hood': rect(hx0 - 1, yH0 - 1, M.hw + 1, 2, helmC[2]); line(hx0 - 1, yH0, hx0 - 1, yH1 + 1, helmC[1]); px(hx0 - 2, yH0 - 1, helmC[1]); line(hx0, yH0 - 1, hx1 - 1, yH0 - 1, helmC[3]); break;
+    case 'laurel': hairs(); px(hx0, yH0, C.GOLD[3]); px(hx0 + 1, yH0 - 1, C.GOLD[2]); px(hx1, yH0, C.GOLD[3]); px(hx0 - 1, yH0 + 1, C.GOLD[2]); break;
+  }
+  if (sp.mask) { const mc = col(sp.mask); line(hx0 + 1, yH1, hx1, yH1, mc[2]); if (sp.oni) { px(hx1, eyeY, C.EMBER[2]); px(hx1 + 1, yH1, C.BONE[3]); } }
+  // cimier au-dessus du casque
+  const topY = () => { for (let y = 0; y < FH; y++) for (let x = hx0; x <= hx1; x++) if (b.get(x, y)) return y; return yH0; };
+  if (sp.crest) {
+    const cc = col(sp.crestCol), t = topY();
+    switch (sp.crest) {
+      case 'plume': px(hx0 + 1, t - 1, cc[2]); px(hx0, t - 2, cc[3]); px(hx0 - 1, t - 2, cc[2]); px(hx0 - 1, t - 1, cc[1]); break;
+      case 'trans': line(hx0 - 1, t - 1, hx1 + 1, t - 1, cc[2]); line(hx0, t - 2, hx1, t - 2, cc[3]); break;
+      case 'horns': px(hx0, t - 1, cc[2]); px(hx1, t - 1, cc[2]); px(hx0 - 1, t - 2, cc[3]); px(hx1 + 1, t - 2, cc[3]); px(hx0 + 1, t, cc[3]); break;
+      case 'oni': px(hx0, t - 1, C.BONE[3]); px(hx1, t - 1, C.BONE[3]); px(hx0 - 1, t - 2, C.BONE[2]); px(hx1 + 1, t - 2, C.BONE[2]); px(hx0 + 1, t - 1, cc[3]); break;
+      case 'feather': px(hx0 + 1, t - 1, cc[2]); px(hx0 + 1, t - 2, cc[3]); px(hx0, t - 3, cc[3]); break;
+      case 'spikes': line(hx0, t - 1, hx1, t - 1, cc[2]); for (let x = hx0; x <= hx1; x += 2) px(x, t - 2, cc[3]); break;
     }
   }
 
-  // bouclier, porté du côté gauche, devant le bras arrière
-  if (soldier && tool.shield && anim !== 'cheer') {
+  // bouclier, côté gauche, devant le bras arrière
+  if (sp.shield && anim !== 'cheer') {
     const sx = tx0 - 2, sy = yT0;
-    if (tool.shield === 'scutum') { rect(sx, sy - 1, 2, 4, ban[2]); line(sx, sy - 1, sx, sy + 2, ban[1]); px(sx + 1, sy, C.GOLD[3]); }
-    else if (tool.shield === 'round') { rect(sx, sy, 2, 2, C.WOOD[2]); px(sx + 1, sy, C.GOLD[3]); }
-    else { rect(sx, sy, 2, 2, ban[2]); px(sx + 1, sy + 2, ban[1]); px(sx, sy, metal[3]); }
+    switch (sp.shield) {
+      case 'scutum': rect(sx, sy - 1, 2, 5, ban[2]); line(sx, sy - 1, sx, sy + 3, ban[3]); px(sx + 1, sy + 1, C.GOLD[3]); px(sx + 1, sy - 1, C.GOLD[2]); px(sx + 1, sy + 3, C.GOLD[2]); break;
+      case 'round': rect(sx, sy, 2, 3, C.WOOD[2]); px(sx, sy, C.WOOD[3]); px(sx + 1, sy + 1, C.IRON[3]); px(sx - 1, sy + 1, C.WOOD[1]); break;
+      case 'kite': rect(sx, sy, 2, 3, ban[2]); px(sx, sy, C.STEEL[3]); px(sx + 1, sy, C.STEEL[2]); px(sx + 1, sy + 3, ban[1]); px(sx + 1, sy + 1, C.GOLD[3]); break;
+      case 'buckler': rect(sx + 1, sy + 1, 1, 2, C.WOOD[2]); px(sx, sy + 1, C.WOOD[3]); px(sx, sy + 2, C.WOOD[1]); break;
+    }
   }
 
-  // bras avant (côté droit), main, arme ou outil
-  let hx = shR[0] + ps.hand[0], hy = shR[1] + ps.hand[1];
+  // bras avant, main, arme ou outil
+  let hx = shR[0] + ps.hand[0], hy = shR[1] + ps.hand[1] - 1;
   if (ps.up2) { hx = tx1; hy = yH0 - 1; }
-  line(shR[0], shR[1], hx, hy, sleeve[2]);
+  const sleeveF = sp.body === 'bare' || sp.body === 'vest' ? skin : sleeveB;
+  line(shR[0], shR[1], hx, hy, sleeveF[2]);
   px(hx, hy, skin[3]);
-  if (slave) { px(hx, hy + 1, C.STEEL[2]); px(bh[0], bh[1] + 1, C.STEEL[2]); }
+  if (sp.chains) { px(hx, hy + 1, C.STEEL[3]); px(bh[0], bh[1] + 1, C.STEEL[3]); }
   if (ps.up2 && d.load) {
     const LC = { wood: C.WOOD, stone: GREY, iron: C.IRON, gold: C.GOLD, food: ramp('#5a2a10', '#9a4a1a', '#d08a2a', '#f0c050'), wool: C.CREAM };
     const lc = LC[d.load] || C.WOOD;
-    rect(tx0, yH0 - 3, M.tw, 2, lc[2]); line(tx0, yH0 - 3, tx1, yH0 - 3, lc[3]);
-  } else if (tool.w) weaponAt(px, line, tool, hx, hy, ps.ang, soldier, d, tier, f);
+    rect(tx0, yH0 - 3, M.tw, 2, lc[2]); line(tx0, yH0 - 3, tx1 - 1, yH0 - 3, lc[3]); px(tx1, yH0 - 2, lc[1]);
+  } else if (sp.w) weaponAt(px, line, sp, hx, hy, ps.ang, d, f);
 
-  // couronne
+  // couronne (souverain), posée sur ce qui coiffe la tête
   if (d.crown) {
     let top = yH0 - 1;
-    for (let y = yH0 - 5; y < yH0; y++) { let any = false; for (let x = hx0; x <= hx1; x++) if (b.get(x, y)) any = true; if (any) { top = y - 1; break; } }
-    line(hx0, top, hx1, top, C.GOLD[2]);
-    px(hx0, top - 1, C.GOLD[3]); px(hx1, top - 1, C.GOLD[3]); if (M.hw >= 4) px(hx0 + 2, top - 1, C.GOLD[3]);
+    for (let y = 0; y < yH0; y++) { let any = false; for (let x = hx0; x <= hx1; x++) if (b.get(x, y)) any = true; if (any) { top = y - 1; break; } }
+    line(hx0, top, hx1, top, C.GOLD[2]); px(hx0 + 1, top, C.RED[3]);
+    px(hx0, top - 1, C.GOLD[3]); px(hx1, top - 1, C.GOLD[3]);
   }
 }
 
 // arme / outil tenu en (hx, hy), angle en degrés (0 = vers l'avant)
-function weaponAt(px, line, g, hx, hy, angDeg, soldier, d, tier, f) {
+function weaponAt(px, line, g, hx, hy, angDeg, d, f) {
   const a = (angDeg * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a), L = g.len;
-  const glow = soldier && d.level >= 7;
-  const blade = glow ? (d.type === 'orc' || d.type === 'goblin' ? C.BLOODGLOW : C.GLOW) : soldier ? TIER[Math.max(1, tier - 1)] : C.STEEL;
+  const glow = g.glow ? (g.glow === 2 ? C.BLOODGLOW : C.GLOW) : null;
+  const blade = glow || g.wCol || C.STEEL;
   const end = (k) => [hx + dx * k, hy + dy * k];
   const shaft = (n, c) => line(hx, hy, ...end(n), c);
   const side = (k, s) => { const [ex, ey] = end(k); return [ex - dy * s, ey + dx * s]; };
   switch (g.w) {
-    case 'sword': case 'gladius': case 'katana': case 'scimitar': case 'dagger':
+    case 'sword': case 'gladius': case 'katana': case 'scimitar': case 'dagger': case 'greatsword':
+      px(hx - dx, hy - dy, g.w === 'katana' ? C.BLACK[2] : C.LEATHER[1]);
       line(...end(1), ...end(L), (i, n) => (i === n ? blade[3] : blade[2]));
-      if (g.w === 'sword' || g.w === 'gladius') { px(...side(1, 1), C.GOLD[2]); }
+      if (g.w === 'sword' || g.w === 'gladius' || g.w === 'greatsword') { px(...side(1, 1), C.GOLD[2]); px(...side(1, -1), C.GOLD[2]); }
+      if (g.w === 'greatsword') line(...side(2, 1), ...side(L, 1), blade[1]);
       if (g.w === 'scimitar') px(...side(L, 1), blade[3]);
       break;
-    case 'spear': shaft(L - 1, C.WOOD[2]); px(...end(L), blade[3]); break;
-    case 'club': shaft(L - 1, C.WOOD[2]); px(...end(L), C.WOOD[3]); px(...side(L - 1, 1), g.big ? C.GOLD[2] : C.WOOD[1]); break;
-    case 'axe': shaft(L, C.WOOD[2]); px(...side(L - 1, -1), blade[2]); px(...side(L, -1), blade[3]); if (g.big) px(...side(L - 1, 1), blade[2]); break;
-    case 'claw': px(hx + 1, hy, C.BONE[3]); break;
+    case 'spear': shaft(L - 1, C.WOOD[2]); px(...end(L), blade[3]); px(...side(L - 1, 1), blade[2]); break;
+    case 'club': shaft(L - 1, C.WOOD[2]); px(...end(L), C.WOOD[3]); px(...side(L - 1, 1), C.WOOD[1]); if (g.spiked) { px(...side(L, -1), C.BONE[3]); px(...side(L - 1, 2), C.BONE[3]); } break;
+    case 'axe': shaft(L, C.WOOD[2]); px(...side(L - 1, -1), blade[2]); px(...side(L, -1), blade[3]); if (g.big) { px(...side(L - 1, 1), blade[2]); px(...side(L, 1), blade[3]); px(...side(L - 2, -1), blade[1]); } break;
+    case 'cleaver': shaft(2, C.WOOD[2]); line(...end(3), ...end(L), blade[2]); line(...side(3, -1), ...side(L, -1), blade[3]); break;
+    case 'hammer': shaft(g.big ? L : 3, C.WOOD[2]); { const k = g.big ? L : 3; px(...end(k), blade[2]); px(...side(k, 1), blade[2]); px(...side(k, -1), blade[3]); if (g.big) { px(...end(k + 1), blade[3]); } } break;
+    case 'staff': shaft(L, C.WOOD[2]); if (g.staffTop) { px(...end(L + 1), g.staffTop[3]); if (g.glowEyes) px(...side(L + 1, 1), g.glowEyes[2]); } break;
+    case 'scepter': shaft(L, C.GOLD[2]); px(...end(L + 1), (glow || C.GOLD)[3]); px(...side(L, 1), C.GOLD[3]); px(...side(L, -1), C.GOLD[3]); break;
+    case 'bomb': px(hx + 1, hy - 1, C.BLACK[2]); px(hx + 1, hy - 2, C.BLACK[3]); px(hx + 2, hy - 3, f & 1 ? C.EMBER[2] : C.GOLD[3]); break;
+    case 'claw': px(hx + 1, hy, C.BONE[3]); px(hx + 1, hy + 1, C.BONE[3]); break;
     case 'pick': shaft(L, C.WOOD[2]); px(...side(L, 1), C.IRON[3]); px(...side(L, -1), C.IRON[3]); break;
     case 'hoe': shaft(L, C.WOOD[2]); px(...side(L, 1), C.IRON[3]); break;
-    case 'hammer': shaft(2, C.WOOD[2]); px(...end(3), C.IRON[2]); px(...side(3, 1), C.IRON[3]); break;
     case 'rod': { shaft(L, C.WOOD[3]); const [ex, ey] = end(L); line(ex + 1, ey + 1, ex + 1, ey + 2 + f, [200, 200, 210]); break; }
-    case 'staff': shaft(5, C.WOOD[2]); break;
     case 'cane': line(hx, hy, hx + 1, AY, C.WOOD[2]); break;
   }
-  if (glow && g.w !== 'claw') px(...end(L + 1), C.GLOW[1]);
+  if (glow && g.w !== 'claw' && g.w !== 'bomb' && g.w !== 'staff') px(...end(L + 1), glow[1]);
 }
 
 // ---------------------------------------------------------------- bêtes
