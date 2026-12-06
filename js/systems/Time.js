@@ -12,7 +12,14 @@ export const SEASONS = [
   { key: 'autumn', name: 'Automne', grow: 1.3 },
   { key: 'winter', name: 'Hiver', grow: 0 },        // rien ne pousse
 ];
-export const WINTER = 3, SPRING = 0, AUTUMN = 2;
+export const WINTER = 3, SPRING = 0, AUTUMN = 2, SUMMER = 1;
+
+// Réglages du joueur (gardés sur l'appareil, valables pour toutes les parties) :
+// saisons figées en été, et/ou plein jour permanent.
+const PREFS = 'absolutelife.prefs';
+function loadPrefs() {
+  try { return { seasons: true, dayNight: true, ...JSON.parse(localStorage.getItem(PREFS) || '{}') }; } catch { return { seasons: true, dayNight: true }; }
+}
 
 // Teinte du ciel au fil de la journée (0 = minuit, 0.5 = midi), multipliée sur la scène.
 const SKY = [
@@ -40,7 +47,15 @@ export function skyAt(frac) {
 export class Time {
   constructor(game) {
     this.game = game;
+    const p = loadPrefs();
+    this.seasons = p.seasons !== false;   // false : toujours l'été (pas d'hiver, rien de saisonnier)
+    this.dayNight = p.dayNight !== false; // false : toujours le plein jour
     this.reset();
+  }
+
+  setPref(key, on) {
+    this[key] = !!on;
+    try { localStorage.setItem(PREFS, JSON.stringify({ seasons: this.seasons, dayNight: this.dayNight })); } catch { /* stockage indisponible */ }
   }
 
   reset() {
@@ -49,20 +64,22 @@ export class Time {
     this.year = 1;
   }
 
-  get dayFrac() { return (this.t % DAY) / DAY; }
+  // sans cycle jour / nuit : midi en permanence (les jours sont toujours comptés)
+  get dayFrac() { return this.dayNight ? (this.t % DAY) / DAY : 0.5; }
   // avancée dans l'année (0 = premier jour du printemps) et saison en cours
   get yearFrac() { const y = (this.t - START) % YEAR; return (y < 0 ? y + YEAR : y) / YEAR; }
-  get season() { return Math.min(3, (this.yearFrac * 4) | 0); }
-  get seasonFrac() { return this.yearFrac * 4 - this.season; }
+  get season() { return this.seasons ? Math.min(3, (this.yearFrac * 4) | 0) : SUMMER; }
+  get seasonFrac() { return this.seasons ? this.yearFrac * 4 - this.season : 0.5; }
   // fondu des visuels autour du changement de saison : { from, to, p } (p de 0 à 1)
   get seasonMix() {
+    if (!this.seasons) return { from: SUMMER, to: SUMMER, p: 0 };
     const f = this.yearFrac * 4, s = Math.min(3, f | 0), fr = f - s, B = 0.2;
     if (fr > 1 - B) return { from: s, to: (s + 1) & 3, p: (fr - (1 - B)) / (2 * B) };
     if (fr < B) return { from: (s + 3) & 3, to: s, p: (fr + B) / (2 * B) };
     return { from: s, to: s, p: 0 };
   }
   get isWinter() { return this.season === WINTER; }
-  get isNight() { const f = this.dayFrac; return f < 0.25 || f > 0.8; }
+  get isNight() { if (!this.dayNight) return false; const f = this.dayFrac; return f < 0.25 || f > 0.8; }
 
   update(dt) {
     const d0 = Math.floor(this.t / DAY), y0 = Math.floor((this.t - START) / YEAR), s0 = this.season;
@@ -76,5 +93,5 @@ export class Time {
     }
   }
 
-  label() { return `An ${this.year} · ${SEASONS[this.season].name}`; }
+  label() { return this.seasons ? `An ${this.year} · ${SEASONS[this.season].name}` : `An ${this.year}`; }
 }

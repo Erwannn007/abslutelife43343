@@ -34,6 +34,15 @@ export class MainMenu {
     this.saveBtn = el('button', { class: 'wbtn', text: 'Sauvegarder', onclick: () => game.saves.open('save') });
     this.loadBtn = el('button', { class: 'wbtn', text: 'Mondes sauvegardés', onclick: () => game.saves.open('load') });
 
+    // réglages : saisons, cycle jour / nuit (gardés sur l'appareil)
+    const toggle = (key, label) => {
+      const b = el('button', { class: 'wbtn', onclick: () => { game.clock.setPref(key, !game.clock[key]); paint(); } });
+      const paint = () => { const on = game.clock[key]; b.textContent = `${label} : ${on ? 'oui' : 'non'}`; b.classList.toggle('on', !on); };
+      paint();
+      return b;
+    };
+    this.prefRow = el('div', { class: 'menu-row' }, [toggle('seasons', 'Saisons'), toggle('dayNight', 'Jour et nuit')]);
+
     this.root = el('div', { class: 'menu-screen' }, [
       el('div', { class: 'wood menu' }, [
         el('div', { class: 'logo', html: 'ABSOLUTE<br>LIFE' }),
@@ -49,6 +58,7 @@ export class MainMenu {
           el('button', { class: 'wbtn moss', text: 'Créer le monde', onclick: () => game.newWorld(this.size, this.kind) }),
           this.resumeBtn,
           el('div', { class: 'menu-row' }, [this.saveBtn, this.loadBtn]),
+          this.prefRow,
         ]),
       ]),
     ]);

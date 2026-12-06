@@ -126,6 +126,10 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   **Fondu** (`render/seasonMix.js`, `time.seasonMix` = `{ from, to, p }` sur 6 s autour de la
   frontière) : chaque case change à son propre seuil (bruit par plaques), sol (`STAGES`
   marches, morceaux recuits), herbe et arbres lisent `mix.seasonAt(tx, ty)`.
+  **Réglages** (menu, gardés dans `localStorage`, `clock.setPref`) : `clock.seasons = false` fige
+  l'été (`season`, `seasonMix`, libellé sans saison ; les bêtes mettent bas une fois l'an) et
+  `clock.dayNight = false` donne le plein jour (`dayFrac` = midi, `isNight` faux). Les jours et
+  les années passent toujours.
 - **Faune** (`entities/Animal.js` registre `SPECIES`, `systems/Fauna.js`) : les animaux ne sont
   pas des `Unit` (liste `game.animals`, grille à part) mais se dessinent comme elles. Modèles
   quadrupèdes et poule dans `render/models/beasts.js` (`quadPose` / `quad`, `animalLook`,

@@ -33,8 +33,8 @@ export class Fauna {
     this.byCamp = new Map();  // colonie -> ses bêtes
     this.herdN = 1;
     this.t = 0;
-    game.bus.on('newYear', () => this.year());
-    game.bus.on('newSeason', (s) => { if (s === SPRING) this.spring(); });
+    game.bus.on('newYear', () => { this.year(); if (!game.clock.seasons) this.spring(); }); // sans saisons : les petits naissent une fois l'an
+    game.bus.on('newSeason', (s) => { if (s === SPRING && game.clock.seasons) this.spring(); });
   }
 
   // ---------------------------------------------------------------- monde
