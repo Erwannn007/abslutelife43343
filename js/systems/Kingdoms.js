@@ -275,7 +275,7 @@ export class Kingdoms {
       const i = w.idx(t.tx, t.ty), o = OBJECTS[w.objs[i]];
       if (o && o.wall) continue;
       if (TILES[w.tiles[i]].liquid || w.reserved.has(i) || c.badSpots?.has(i)) continue;
-      if (o && (o.solid || o.building || o.fire)) continue; // un arbre, un rocher : il bouche déjà
+      if (o && !o.pass && (o.solid || o.building || o.fire)) continue; // une maison, un tas : il bouche déjà (un arbre se traverse : on bâtit par-dessus)
       if (Math.abs(w.levels[i] - w.level(c.tx, c.ty)) > 1) continue;
       if (this.someoneOn(t.tx, t.ty)) continue;
       if (!near) return t;

@@ -145,7 +145,9 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
 - **Eau** sur une couche à part, animée en 4 images, sous la terre (`render/Terrain.js`).
 - **Objets** (`world/objects.js`, sprites dans `render/objectArt.js`) : chênes et sapins
   (grappes de sphères, 4 images de balancement au vent), buissons, baies, rochers moussus,
-  filons de fer et d'or, cailloux. Les objets `solid` bloquent le passage.
+  filons de fer et d'or, cailloux. Les objets `solid` bloquent le passage, **sauf** ceux marqués
+  `pass` (arbres, rochers, filons : on les traverse comme dans WorldBox) ; murs, portes fermées,
+  maisons, chantiers, feux et tas bloquent. Les remparts se bâtissent par-dessus les arbres.
 - Les personnages suivent le relief (`gz`), contournent l'eau et les obstacles (`World.steer`).
 - **Temps** (`systems/Time.js`) : jour / nuit (teinte du ciel, lucioles), jours, années, âge ;
   **4 saisons** de 15 s (`SEASONS` avec `grow`, `time.season`, `isWinter`, événement `newSeason`).
@@ -465,7 +467,9 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   cases utiles. `findEnemy` cherche d'abord à 4 cases, puis dans le rayon utile.
 - **Chemins** : `World.findPath` (A* sur tableaux typés, tas binaire) passe par `Work.goTo`,
   qui ne recalcule que si le but a bougé d'une case ou toutes les 4 s, dans la limite de
-  `game.pathBudget` calculs par pas. `World.walkable` lit une grille d'octets tenue à jour
+  `game.pathBudget` calculs par pas (sans budget, on garde l'ancien chemin). Budget de nœuds
+  épuisé : `findPath(…, partial = true)` renvoie le chemin vers la case la plus proche du but
+  (`.partial`, recalculé au bout) au lieu de foncer tout droit dans un mur. `World.walkable` lit une grille d'octets tenue à jour
   par `setObj`.
 - **Sprites** (`SpriteCache.js`) : atlas de pages 1024×1024 (8 au plus, la plus ancienne est
   vidée), rangement apparence → animation → [direction × image] sans chaîne de caractères ;

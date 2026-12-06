@@ -107,16 +107,16 @@ export class WorkSystem {
       if (d0 < 1.6) { u.vx = u.vy = 0; u.pathGoal = null; return true; }
       u.pathT = -99;
     }
-    // chemin de case en case (contourne maisons, arbres, rochers), recalculé si le but a bougé
+    // chemin de case en case (contourne maisons, remparts, eau), recalculé si le but a bougé
     // de plus d'une case ou toutes les 4 secondes ; à défaut, tout droit. Un budget de calculs
     // par pas de simulation évite les à-coups quand toute une armée cherche son chemin.
     const g = this.game, now = g.time;
     const moved = u.pathGoal == null || Math.abs(x - u.pathGX) + Math.abs(y - u.pathGY) > (d0 > 6 ? 1.5 : 0.75);
     if (d0 <= 1.2) { u.path = []; u.pathGoal = 1; u.pathGX = x; u.pathGY = y; u.pathT = now; u.noPath = false; }
-    else if (moved && g.pathBudget <= 0) { u.path = []; u.pathGoal = null; } // tout droit en attendant son tour
+    else if (moved && g.pathBudget <= 0) { u.pathGoal = null; if (!u.path || !u.path.length) u.path = []; } // l'ancien chemin (ou tout droit) en attendant son tour
     else if ((moved || now - u.pathT > 4) && g.pathBudget > 0) {
       g.pathBudget--;
-      const p = g.world.findPath(u.x, u.y, x, y, u.task && u.task.trade ? 6000 : 1500);
+      const p = g.world.findPath(u.x, u.y, x, y, u.task && u.task.trade ? 6000 : 1500, true);
       u.noPath = !p && d0 > 2.5; // but inaccessible (rocher sur une île, arbre emmuré…)
       u.path = p || [];
       u.pathGoal = 1;
@@ -128,7 +128,14 @@ export class WorkSystem {
     while (u.path.length) {
       const p = u.path[0];
       if (u.path.length > 1 && Math.hypot(p.x - u.x, p.y - u.y) < 0.4) { u.path.shift(); continue; }
-      if (u.path.length === 1) { u.path.length = 0; break; } // dernière case : on vise le point exact
+      if (u.path.length === 1) {
+        // chemin partiel (but trop loin pour un seul calcul) : arrivé au bout, on recalcule
+        if (u.path.partial) {
+          if (Math.hypot(p.x - u.x, p.y - u.y) < 0.4) { u.path.length = 0; u.pathT = -99; break; }
+          tx = p.x; ty = p.y; break;
+        }
+        u.path.length = 0; break; // dernière case : on vise le point exact
+      }
       tx = p.x; ty = p.y;
       break;
     }

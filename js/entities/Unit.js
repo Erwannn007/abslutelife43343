@@ -309,9 +309,9 @@ export class Unit {
       }
     }
 
-    // contourne l'eau, les arbres et les rochers ; ne traverse jamais un obstacle
+    // contourne l'eau, les murs et les maisons (arbres et rochers se traversent) ; ne traverse jamais un obstacle
     const w = game.world;
-    // pris dans un obstacle (une maison bâtie sur sa case, un arbre qui a poussé) : il en sort
+    // pris dans un obstacle (une maison ou un rempart bâti sur sa case) : il en sort
     if (this.z <= 0.5 && !w.walkable(this.x, this.y)) {
       const out = w.nearestWalkable(this.x, this.y, 3);
       if (out) {

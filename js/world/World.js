@@ -73,7 +73,7 @@ export class World {
   setObj(tx, ty, id) {
     const i = ty * this.w + tx, o = OBJECTS[id];
     this.objs[i] = id;
-    if (this._walk) this._walk[i] = TILES[this.tiles[i]].walk && !(o && o.solid) ? 1 : 0;
+    if (this._walk) this._walk[i] = TILES[this.tiles[i]].walk && !(o && o.solid && !o.pass) ? 1 : 0;
     this.objHp[i] = o ? Object.values(o.res || {}).reduce((a, b) => a + b, 0) || 1 : 0;
     this.reserved.delete(i);
   }
@@ -90,7 +90,7 @@ export class World {
       if (this.objs[i]) this.setObj(tx, ty, 0);
     }
     const o = OBJECTS[this.objs[i]];
-    if (this._walk) this._walk[i] = T.walk && !(o && o.solid) ? 1 : 0;
+    if (this._walk) this._walk[i] = T.walk && !(o && o.solid && !o.pass) ? 1 : 0;
     this.touch(i);
     return true;
   }
@@ -110,7 +110,7 @@ export class World {
     return this.levels[ty * this.w + tx] * 8;
   }
 
-  // Peut-on se tenir ici ? (pas dans l'eau, pas dans un arbre ou un rocher)
+  // Peut-on se tenir ici ? (pas dans l'eau, pas dans un mur ou une maison ; arbres et rochers se traversent)
   walkable(x, y) {
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return false;
     return (this._walk || this.walkGrid())[(y | 0) * this.w + (x | 0)] === 1;
@@ -126,7 +126,9 @@ export class World {
   // case de (x1, y1). Renvoie les centres des cases à traverser, ou null si introuvable.
   // Optimisé pour l'iPhone : tableaux typés réutilisés (aucune allocation par nœud), tas
   // binaire pour la liste ouverte, cases visitées marquées par un numéro de passage.
-  findPath(x0, y0, x1, y1, maxNodes = 2500) {
+  // partial : si le budget de nœuds s'épuise avant le but, renvoie le chemin vers la case
+  // explorée la plus proche du but (marqué .partial) au lieu de null ; null = vraiment inaccessible.
+  findPath(x0, y0, x1, y1, maxNodes = 2500, partial = false) {
     const W = this.w, H = this.h, sx = Math.floor(x0), sy = Math.floor(y0), gx = Math.floor(x1), gy = Math.floor(y1);
     if (sx === gx && sy === gy) return [];
     if (sx < 0 || sy < 0 || sx >= W || sy >= H || gx < 0 || gy < 0 || gx >= W || gy >= H) return null;
@@ -169,7 +171,7 @@ export class World {
     const hdist = (x, y) => { const dx = Math.abs(gx - x), dy = Math.abs(gy - y); return dx > dy ? dx + 0.414 * dy : dy + 0.414 * dx; };
     SEEN[start] = st; G[start] = 0; FROM[start] = -1;
     push(start, hdist(sx, sy));
-    let count = 0;
+    let count = 0, best = start, bh = hdist(sx, sy);
     while (hn && count++ < maxNodes) {
       const cur = pop();
       if (SHUT[cur] === st) continue;
@@ -197,9 +199,19 @@ export class World {
           const rv = rd[ni], ng = gc + (dx && dy ? 1.414 : 1) * (rv >= ROAD ? 0.6 : rv >= TRAIL ? 0.8 : 1) + (d < 0 ? -d : d) * 0.5;
           if (SEEN[ni] === st && G[ni] <= ng) continue;
           SEEN[ni] = st; G[ni] = ng; FROM[ni] = cur;
-          push(ni, ng + hdist(nx, ny));
+          const h = hdist(nx, ny);
+          if (h < bh && ok[ni]) { bh = h; best = ni; }
+          push(ni, ng + h);
         }
       }
+    }
+    // budget épuisé (pas d'impasse prouvée) : on avance déjà vers la case la plus proche du but
+    if (partial && hn && best !== start && bh < hdist(sx, sy) - 1.5) {
+      const out = [];
+      for (let c = best; c !== start; c = FROM[c]) out.push({ x: (c % W) + 0.5, y: ((c / W) | 0) + 0.5 });
+      out.reverse();
+      out.partial = true;
+      return out;
     }
     return null;
   }
@@ -210,7 +222,7 @@ export class World {
     const n = this.w * this.h, out = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
       const o = OBJECTS[this.objs[i]];
-      out[i] = TILES[this.tiles[i]].walk && !(o && o.solid) ? 1 : 0;
+      out[i] = TILES[this.tiles[i]].walk && !(o && o.solid && !o.pass) ? 1 : 0;
     }
     return (this._walk = out);
   }
