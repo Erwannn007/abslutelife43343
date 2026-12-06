@@ -144,7 +144,10 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
 - **Contrôles** (`core/Input.js`) : avec un outil, appuyer et glisser peint tout de suite (petit
   délai `PAINT_DELAY` pour laisser arriver le 2ᵉ doigt d'un pincement) ; doigt immobile = phase
   `hold` (relever / creuser / adoucir continuent, outils `repeat`) ; 2 doigts = déplacer / zoomer
-  (un trait de moins de `CANCEL_TIME` est effacé par `cancel`). Souris : clic droit = déplacer,
+  (un trait de moins de `CANCEL_TIME` est effacé par `cancel`). Pouvoirs (outils `tap` : foudre,
+  soin, fureur, élévation) : toucher = lancer, glisser = déplacer, appui long (`HOLD_TIME`) puis glisser
+  = en lancer tout le long. Foudre : `effects.bolt(x, y, h, burn)` (branches, éclair d'écran
+  `flashT`, brûlure au sol `scorch` dessinée sous la scène par `effects.drawGround`). Souris : clic droit = déplacer,
   survol = phase `hover`. Aperçu du pinceau : `game.cursor` / `cursorOn`, `tool.radius(game)`,
   `Renderer.drawCursor`. Les traits sont interpolés (aucun trou quand le doigt va vite).
 - **Éditeur de carte** (onglet Terrain : 7 sols, relever, creuser, aplanir, adoucir ; chaque trait

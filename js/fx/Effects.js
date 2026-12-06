@@ -17,9 +17,11 @@ export class Effects {
     this.rings = [];
     this.ghosts = [];
     this.bolts = [];
+    this.scorch = []; // brûlures au sol (foudre)
+    this.flashT = 0;  // éclair blanc sur tout l'écran
   }
 
-  clear() { this.parts.length = 0; this.texts.length = 0; this.rings.length = 0; this.ghosts.length = 0; this.bolts.length = 0; }
+  clear() { this.parts.length = 0; this.texts.length = 0; this.rings.length = 0; this.ghosts.length = 0; this.bolts.length = 0; this.scorch.length = 0; this.flashT = 0; }
 
   // Onde au sol (ellipse iso en pointillés qui s'étend et s'efface).
   ring(x, y, r, color, life = 0.4) { this.rings.push({ x, y, r, color, life, max: life }); }
@@ -28,11 +30,25 @@ export class Effects {
   ghost(spr, x, y) { this.ghosts.push({ spr, x, y, life: 0.25, max: 0.25 }); }
 
   // Éclair (pouvoir de la foudre) : ligne brisée du ciel au point touché, qui clignote.
-  bolt(x, y, h = 150) {
-    const pts = [[x + rand(-14, 14), y - h]];
-    for (let k = 1; k <= 8; k++) pts.push([k === 8 ? x : x + rand(-9, 9) * (1 - k / 9), y - h + (h * k) / 8]);
-    const fork = 2 + ((Math.random() * 4) | 0), f = pts[fork];
-    this.bolts.push({ pts, branch: [f, [f[0] + rand(-20, 20), f[1] + rand(14, 26)]], life: 0.32, max: 0.32 });
+  bolt(x, y, h = 170, burn = true) {
+    const line = (x0, y0, x1, y1, n, wob) => {
+      const pts = [[x0, y0]];
+      for (let k = 1; k <= n; k++) pts.push(k === n ? [x1, y1] : [x0 + ((x1 - x0) * k) / n + rand(-wob, wob) * (1 - k / (n + 1)), y0 + ((y1 - y0) * k) / n]);
+      return pts;
+    };
+    const pts = line(x + rand(-18, 18), y - h, x, y, 11, 11);
+    // deux ou trois branches qui partent du tronc et s'éteignent dans le vide
+    const branches = [];
+    for (let i = 0, n = 2 + ((Math.random() * 2) | 0); i < n; i++) {
+      const f = pts[2 + ((Math.random() * 6) | 0)], dx = rand(16, 34) * (Math.random() < 0.5 ? -1 : 1);
+      branches.push(line(f[0], f[1], f[0] + dx, f[1] + rand(18, 40), 4, 6));
+    }
+    this.bolts.push({ pts, branches, life: 0.5, max: 0.5 });
+    this.flashT = Math.max(this.flashT, 0.14);
+    if (burn) {
+      this.scorch.push({ x, y, seed: (Math.random() * 1e6) | 0, life: 8, max: 8 });
+      if (this.scorch.length > 24) this.scorch.shift();
+    }
   }
 
   // Étincelles qui montent (soin, montée de niveau…).
@@ -164,6 +180,8 @@ export class Effects {
     for (let i = this.rings.length - 1; i >= 0; i--) if ((this.rings[i].life -= dt) <= 0) this.rings.splice(i, 1);
     for (let i = this.ghosts.length - 1; i >= 0; i--) if ((this.ghosts[i].life -= dt) <= 0) this.ghosts.splice(i, 1);
     for (let i = this.bolts.length - 1; i >= 0; i--) if ((this.bolts[i].life -= dt) <= 0) this.bolts.splice(i, 1);
+    for (let i = this.scorch.length - 1; i >= 0; i--) if ((this.scorch[i].life -= dt) <= 0) this.scorch.splice(i, 1);
+    if (this.flashT > 0) this.flashT = Math.max(0, this.flashT - dt);
     const T = this.texts;
     for (let i = T.length - 1; i >= 0; i--) {
       const t = T[i];
@@ -171,6 +189,23 @@ export class Effects {
       t.y -= 16 * dt;
       if (t.life <= 0) { T[i] = T[T.length - 1]; T.pop(); }
     }
+  }
+
+  // sous la scène (les êtres et les arbres passent devant)
+  drawGround(b) {
+    // brûlures de la foudre : tache iso tramée (deux tons de terre brûlée) qui s'efface
+    for (const sc of this.scorch) {
+      b.globalAlpha = Math.min(1, sc.life / 2) * 0.8;
+      for (let dy = -5; dy <= 5; dy++) for (let dx = -11; dx <= 11; dx++) {
+        const d = (dx * dx) / 121 + (dy * dy) / 25;
+        let h = Math.imul(sc.seed ^ Math.imul(dx + 64, 374761393) ^ Math.imul(dy + 64, 668265263), 1274126177);
+        h = ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+        if (d > 1 || h < d * 0.9) continue;
+        b.fillStyle = d < 0.35 && h > 0.4 ? '#1c140e' : '#3a2a1c';
+        b.fillRect(Math.round(sc.x) + dx, Math.round(sc.y) + dy, 1, 1);
+      }
+    }
+    b.globalAlpha = 1;
   }
 
   drawWorld(b) {
@@ -191,11 +226,19 @@ export class Effects {
     }
     for (const bo of this.bolts) {
       const k = bo.life / bo.max;
-      if (k < 0.6 && ((k * 20) | 0) % 2) continue; // clignote en s'éteignant
+      if (k < 0.55 && ((k * 24) | 0) % 2) continue; // clignote en s'éteignant
+      b.globalAlpha = k > 0.7 ? 0.55 : 0.3;
+      this.zigzag(b, bo.pts, 7, '#3d62a0'); // halo
       b.globalAlpha = 1;
-      this.zigzag(b, bo.pts, 3, '#6fa8e8');
-      this.zigzag(b, bo.branch, 1, '#b4d8ff');
-      this.zigzag(b, bo.pts, 1, '#ffffff');
+      this.zigzag(b, bo.pts, 4, '#6fa8e8');
+      for (const br of bo.branches) { this.zigzag(b, br, 2, '#6fa8e8'); this.zigzag(b, br, 1, '#e6f4ff'); }
+      this.zigzag(b, bo.pts, 2, '#ffffff');
+      // éclat au point d'impact
+      if (k > 0.6) {
+        const [x, y] = bo.pts[bo.pts.length - 1];
+        b.fillStyle = '#b4d8ff'; b.fillRect(x - 7, y - 2, 15, 4); b.fillRect(x - 3, y - 4, 7, 8);
+        b.fillStyle = '#ffffff'; b.fillRect(x - 4, y - 1, 9, 2); b.fillRect(x - 1, y - 3, 3, 6);
+      }
     }
     for (const p of this.parts) {
       b.globalAlpha = p.stain && p.z === 0 ? Math.min(1, p.life / 1.5) * 0.85 : Math.min(1, (p.life / p.max) * 2);
@@ -216,8 +259,14 @@ export class Effects {
   }
 
   drawScreen(ctx, toScreen, z, dpr) {
-    if (!this.texts.length) return;
     const W = ctx.canvas.width, H = ctx.canvas.height;
+    if (this.flashT > 0) {
+      ctx.globalAlpha = (this.flashT / 0.14) * 0.35;
+      ctx.fillStyle = '#e6f4ff';
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
+    if (!this.texts.length) return;
     for (const t of this.texts) {
       const [sx, sy] = toScreen(t.x, t.y);
       if (sx < -200 || sy < -60 || sx > W + 200 || sy > H + 60) continue;

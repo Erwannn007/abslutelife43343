@@ -333,11 +333,12 @@ const isoOf = (game, x, y) => [(x - y) * 16, (x + y) * 8 - game.world.groundZ(x,
 
 function lightning() {
   return brush({
-    id: 'power:bolt', label: 'Foudre', spacing: 1.6, reach: 1,
+    id: 'power:bolt', tap: true, label: 'Foudre', spacing: 1.6, reach: 1,
     icon: () => ICON_URL.bolt,
     act(game, w) {
       const fx = game.effects, [sx, sy] = isoOf(game, w.x, w.y), R = 1.4;
-      fx.bolt(sx, sy);
+      const tx0 = Math.floor(w.x), ty0 = Math.floor(w.y);
+      fx.bolt(sx, sy, 170, game.world.contains(tx0, ty0) && !TILES[game.world.tile(tx0, ty0)].liquid);
       fx.ring(sx, sy, R * 22, '#bfe3ff', 0.5);
       fx.ring(sx, sy, 10, '#ffffff', 0.3);
       fx.sparks(sx, sy, 14);
@@ -362,7 +363,7 @@ function lightning() {
 
 function blessing() {
   return brush({
-    id: 'power:heal', label: 'Soin divin', spacing: 1.2, reach: 2,
+    id: 'power:heal', tap: true, label: 'Soin divin', spacing: 1.2, reach: 2,
     icon: () => ICON_URL.cross,
     act(game, w) {
       const fx = game.effects, [sx, sy] = isoOf(game, w.x, w.y);
@@ -379,7 +380,7 @@ function blessing() {
 
 function fury() {
   return brush({
-    id: 'power:fury', label: 'Fureur divine', spacing: 1.2, reach: 2,
+    id: 'power:fury', tap: true, label: 'Fureur divine', spacing: 1.2, reach: 2,
     icon: () => ICON_URL.fist,
     act(game, w) {
       const fx = game.effects, [sx, sy] = isoOf(game, w.x, w.y);
@@ -398,7 +399,7 @@ function fury() {
 
 function ascension() {
   return brush({
-    id: 'power:up', label: 'Élévation', spacing: 1.2, reach: 1,
+    id: 'power:up', tap: true, label: 'Élévation', spacing: 1.2, reach: 1,
     icon: () => ICON_URL.up,
     act(game, w) {
       const fx = game.effects, [sx, sy] = isoOf(game, w.x, w.y);

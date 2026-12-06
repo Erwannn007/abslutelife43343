@@ -1,7 +1,9 @@
 // Contrôles tactiles (et souris), façon WorldBox :
 //  - outil « Regarder »   : glisser 1 doigt = se déplacer (avec élan), toucher = fiche
 //  - autre outil          : appuyer et glisser 1 doigt = peindre tout de suite (terrain,
-//                           unités, pouvoirs…) ; doigt immobile = l'outil continue (relever…)
+//                           unités, nature…) ; doigt immobile = l'outil continue (relever…)
+//  - pouvoirs (`tap`)     : toucher = lancer le pouvoir (foudre…), glisser 1 doigt = se
+//                           déplacer, appui long puis glisser = en lancer tout le long
 //  - 2 doigts             : se déplacer et zoomer, quel que soit l'outil (un trait commencé
 //                           juste avant par le premier doigt est effacé)
 //  - souris               : clic droit / molette enfoncée = se déplacer, molette = zoom,
@@ -10,6 +12,7 @@ const TAP_MOVE = 8;      // px avant de considérer que c'est un glissé
 const PAINT_DELAY = 70;  // ms : laisse le temps au deuxième doigt d'un pincement d'arriver
 const CANCEL_TIME = 260; // ms : un deuxième doigt avant ce délai efface le trait commencé
 const HOLD_EVERY = 380;  // ms entre deux répétitions quand le doigt reste immobile
+const HOLD_TIME = 320;   // ms d'appui long avant de peindre avec un pouvoir (`tap`)
 
 export class Input {
   constructor(canvas, game) {
@@ -43,7 +46,9 @@ export class Input {
     document.addEventListener('contextmenu', block);
   }
 
-  get painter() { const t = this.game.tool; return t && t.paint; }
+  // l'outil peint dès qu'on glisse (sinon : glisser = se déplacer)
+  get painter() { const t = this.game.tool; return t && t.paint && !t.tap; }
+  get tapper() { const t = this.game.tool; return t && t.paint && t.tap; }
 
   pinchState() {
     const [a, b] = [...this.ptrs.values()];
@@ -92,12 +97,12 @@ export class Input {
       // souris : bouton droit ou du milieu = se déplacer, même avec un outil
       if (e.pointerType === 'mouse' && e.button !== 0) { this.mode = 'pan'; return; }
       this.mode = 'pending';
-      if (this.painter) {
+      if (this.painter || this.tapper) {
         this.timer = setTimeout(() => {
           if (this.mode !== 'pending') return;
           const p = [...this.ptrs.values()][0];
           this.beginPaint(p.x, p.y);
-        }, e.pointerType === 'mouse' ? 0 : PAINT_DELAY);
+        }, this.tapper ? HOLD_TIME : e.pointerType === 'mouse' ? 0 : PAINT_DELAY);
       }
     } else if (this.ptrs.size === 2) {
       if (this.mode === 'paint') this.endPaint(e.clientX, e.clientY, performance.now() - this.paintT < CANCEL_TIME);
@@ -111,7 +116,7 @@ export class Input {
     const p = this.ptrs.get(e.pointerId);
     if (!p) {
       // souris sans bouton : le pinceau montre où il va agir
-      if (e.pointerType === 'mouse' && !this.ptrs.size && this.painter) {
+      if (e.pointerType === 'mouse' && !this.ptrs.size && (this.painter || this.tapper)) {
         this.game.cursorOn = true;
         this.game.useTool('hover', e.clientX, e.clientY);
       }

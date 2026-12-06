@@ -71,6 +71,7 @@ export class Renderer {
       b.setTransform(1, 0, 0, 1, -ix, -iy);
       this.terrain.draw(b, ix, iy, bw, bh, bw * bh > CONFIG.GRASS.maxPixels ? 0 : t);
       if (game.kingdoms && game.mode === 'play') this.drawBorders(b, game);
+      game.effects.drawGround(b);
       this.drawScene(b, game, ix, iy, bw, bh, t);
       if (game.routeView && game.mode === 'play') this.drawRoutes(b, game, t);
       game.projectiles.draw(b, t);
