@@ -32,7 +32,7 @@ import { Roads } from '../systems/Roads.js';
 import { Camp } from '../entities/Camp.js';
 import { rollJob } from '../entities/jobs.js';
 import { MAX_LEVEL as MAX_HEIGHT } from '../world/tiles.js';
-import { buildTools } from '../tools/tools.js';
+import { buildCategories, PAN } from '../tools/tools.js';
 import { fromIso } from '../render/iso.js';
 import { MainMenu } from '../ui/MainMenu.js';
 import { HUD } from '../ui/HUD.js';
@@ -86,8 +86,9 @@ export class Game {
     this.spawnLevel = 0;   // 0 = villageois, 1 à 8 = soldats de ce niveau
     this.selected = null;  // soldat suivi (fiche)
     this.shakeAmt = 0;
-    this.tools = buildTools();
-    this.tool = this.tools[0];
+    this.toolCats = buildCategories();
+    this.tools = [PAN, ...this.toolCats.flatMap((c) => c.tools)]; // liste à plat
+    this.tool = PAN;
     this.input = new Input(canvas, this);
     this.loop = new Loop(CONFIG.SIM.step, CONFIG.SIM.maxSteps, (dt) => this.update(dt), (t) => { this.camera.tick(t); this.renderer.render(this, t); });
   }

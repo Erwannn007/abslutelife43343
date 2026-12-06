@@ -136,7 +136,7 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   (dresser, soigner, abattre, garder) via `fauna.hunterTask` / `herderTask` / `track` /
   `finish` appelés par `Work`. Produits : laine (`wool`), lait et œufs (`food`) ; chevaux
   (`c._horses`) : labours et campagnes plus rapides. Sauvegarde `fauna.encode` / `decode`.
-  Outil `animalTool` ; chronique `fauna`. Bêtes au plus : `MAX_ANIMALS`.
+  Outils `animalTool(espèce)` (onglet Animaux) ; chronique `fauna`. Bêtes au plus : `MAX_ANIMALS`.
 - Touffes d'herbe au vent (`render/Grass.js`, `Wind.js`), scène triée par diagonales.
 - Aperçu d'un monde sans navigateur : `node tools/worldview.mjs <taille> out.png [graine] [zoom]`.
 
@@ -311,6 +311,15 @@ Thème **bois, parchemin, or et tissu**, en pixel art généré par `js/ui/theme
 (1 pixel d'interface = 2 px CSS) : cadres de bois cloutés, parchemin pour les infos,
 emplacements creusés, boutons en relief, bannières de faction en tissu, icônes pixel.
 Toute nouvelle interface réutilise ces matières (`.wood`, `.parch`, `.slot`, `.wbtn`).
+
+**Barre d'outils** (`ui/Toolbar.js`, registre `js/tools/tools.js`) façon WorldBox : onglets
+de catégories (`.tool-tab`) au-dessus de la planche (`.hotbar`, page `.tool-page` qui défile).
+`buildCategories()` renvoie `{ id, label, icon, level?, tools }` : `peoples` (+ sélecteur de
+niveau), `animals`, `nature` (planter : `world.setObj`, défricher), `powers` (foudre
+`effects.bolt`, soin, fureur `o.buff`, élévation, gomme). `PAN` (« Regarder ») toujours en tête ;
+`game.tools` = liste à plat, `game.toolCats` = catégories. Un outil pinceau se fait avec
+`brush({ id, label, icon(game), spacing, act(game, w) })`. Une catégorie nouvelle : une entrée
+dans `buildCategories()` + son icône dans `ICONS` de `theme.js` (`#` couleur, `+` bois).
 
 ## 5. Méthode pour ajouter un personnage
 

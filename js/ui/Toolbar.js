@@ -2,37 +2,59 @@ import { el } from './dom.js';
 import { MAX_LEVEL } from '../entities/unitTypes.js';
 import { ICON_URL } from './theme.js';
 
-// Barre d'outils du bas : emplacements creusés dans une planche de bois,
-// étiquette de parchemin pour l'outil choisi, et sélecteur de niveau.
+// Barre d'outils du bas, façon WorldBox : une rangée d'onglets de catégories
+// (Peuples, Animaux, Nature, Pouvoirs), puis la planche des outils de la catégorie ouverte.
+// « Regarder » reste toujours en tête ; le sélecteur de niveau n'apparaît qu'avec les peuples.
 export class Toolbar {
   constructor(game) {
     this.game = game;
-    this.imgs = [];
-    this.buttons = game.tools.map((tool) => {
+    this.cats = game.toolCats;
+    this.slots = new Map(); // outil → { btn, img }
+    const slot = (tool) => {
       const img = el('img', { src: tool.icon(game), alt: tool.label });
-      this.imgs.push([tool, img]);
-      const b = el('button', { class: 'slot', onclick: () => this.select(tool) }, [img]);
-      b.dataset.tool = tool.id;
-      return b;
-    });
+      const btn = el('button', { class: 'slot', title: tool.label, onclick: () => this.select(tool) }, [img]);
+      this.slots.set(tool, { btn, img });
+      return btn;
+    };
+    this.pan = slot(game.tools[0]);
+    this.pages = new Map(this.cats.map((c) => [c, c.tools.map(slot)]));
+
     this.stars = el('div', { class: 'stars' });
     this.levelTxt = el('div');
     this.levelBtn = el('button', { class: 'slot level', onclick: () => this.cycleLevel() }, [el('div', {}, [this.stars, this.levelTxt])]);
+
+    this.tabs = new Map(this.cats.map((c) => {
+      const b = el('button', { class: 'wbtn tool-tab', title: c.label, onclick: () => this.open(c) }, [
+        el('img', { src: ICON_URL[c.icon], alt: '' }), el('span', {}, [c.label]),
+      ]);
+      return [c, b];
+    }));
     this.tag = el('div', { class: 'parch tool-tag' });
+    this.page = el('div', { class: 'tool-page' });
     this.root = el('div', { class: 'toolbar hidden' }, [
       this.tag,
-      el('div', { class: 'wood hotbar' }, [...this.buttons, this.levelBtn]),
+      el('div', { class: 'tool-tabs' }, [...this.tabs.values()]),
+      el('div', { class: 'wood hotbar' }, [this.pan, el('div', { class: 'tool-sep' }), this.page]),
     ]);
     game.ui.append(this.root);
+    this.open(this.cats[0]);
     this.select(game.tool);
     this.renderLevel();
+  }
+
+  // Ouvre une catégorie (la planche montre ses outils).
+  open(cat) {
+    this.cat = cat;
+    for (const [c, b] of this.tabs) b.classList.toggle('on', c === cat);
+    this.page.replaceChildren(...this.pages.get(cat), ...(cat.level ? [this.levelBtn] : []));
+    this.page.scrollLeft = 0;
   }
 
   cycleLevel() {
     this.game.spawnLevel = (this.game.spawnLevel + 1) % (MAX_LEVEL + 1); // 0 = villageois
     this.renderLevel();
     // les icônes des soldats montrent l'équipement du niveau choisi
-    for (const [tool, img] of this.imgs) if (tool.type) img.src = tool.icon(this.game);
+    for (const [tool, s] of this.slots) if (tool.type) s.img.src = tool.icon(this.game);
     this.renderTag();
   }
 
@@ -46,17 +68,13 @@ export class Toolbar {
     const t = this.game.tool;
     const n = this.game.spawnLevel;
     const lvl = t.type ? ` · ${n ? t.type.levels[n - 1].title : 'Villageois'}` : '';
-    this.tag.textContent = `${t.label}${lvl}`;
+    const cat = this.cats.find((c) => c.tools.includes(t));
+    this.tag.textContent = `${cat ? `${cat.label} · ` : ''}${t.label}${lvl}`;
   }
 
   select(tool) {
-    // l'outil des animaux, touché une seconde fois : l'espèce suivante
-    if (this.game.tool === tool && tool.cycle) {
-      tool.cycle();
-      for (const [t, img] of this.imgs) if (t === tool) img.src = tool.icon(this.game);
-    }
     this.game.tool = tool;
-    for (const b of this.buttons) b.classList.toggle('on', b.dataset.tool === tool.id);
+    for (const [t, s] of this.slots) s.btn.classList.toggle('on', t === tool);
     this.renderTag();
   }
 

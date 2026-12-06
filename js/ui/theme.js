@@ -197,16 +197,22 @@ const ICONS = {
   coin: ['..###..', '.#####.', '##.#.##', '##.#.##', '##.#.##', '.#####.', '..###..'],
   cart: ['.......', '#######', '#######', '.#####.', '.......', '.#...#.', '#.#.#.#'],
   road: ['#..#..#', '#.....#', '#..#..#', '#.....#', '#..#..#', '#.....#', '#..#..#'],
+  tree: ['..###..', '.#####.', '#######', '#######', '.#####.', '...+...', '..+++..'],
+  bolt: ['....##.', '...##..', '..##...', '.#####.', '...##..', '..##...', '.##....'],
+  cross: ['..###..', '..###..', '#######', '#######', '#######', '..###..', '..###..'],
+  fist: ['.#.#.#.', '#######', '#######', '#######', '.######', '.#####.', '..####.'],
+  axe: ['.###...', '#####..', '######.', '.####..', '..#.+..', '.....+.', '......+'],
 };
 const ICON_COLORS = {
   pause: '#f8efd4', play: '#f8efd4', fast: '#f8efd4', menu: '#f8efd4', pan: '#f8efd4',
-  erase: '#ec5a5e', star: '#ffe07a', skull: '#f8efd4', sword: '#dfe5ee', up: '#ffe07a', sun: '#ffd34a', moon: '#cfe0ff', home: '#ffb347', baby: '#ffb0c8', crown: '#ffd34a', chain: '#9aa1ae', heart: '#ec5a7a', paw: '#d0a050', scroll: '#bfe3ff', coin: '#ffd34a', cart: '#c89a62', road: '#c8ae8a',
+  erase: '#ec5a5e', star: '#ffe07a', skull: '#f8efd4', sword: '#dfe5ee', up: '#ffe07a', sun: '#ffd34a', moon: '#cfe0ff', home: '#ffb347', baby: '#ffb0c8', crown: '#ffd34a', chain: '#9aa1ae', heart: '#ec5a7a', paw: '#d0a050', scroll: '#bfe3ff', coin: '#ffd34a', cart: '#c89a62', road: '#c8ae8a', tree: '#73b84d', bolt: '#bfe3ff', cross: '#9dffa8', fist: '#ff6a50', axe: '#dfe5ee',
 };
 
 function icon(name) {
   const rows = ICONS[name], w = rows[0].length + 2, h = rows.length + 2, b = makeBuffer(w, h);
   const col = hex(ICON_COLORS[name]);
-  rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === '#') b.set(x + 1, y + 1, col); }));
+  const wood = hex('#946036'); // '+' : manche, tronc
+  rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === '#') b.set(x + 1, y + 1, col); else if (ch === '+') b.set(x + 1, y + 1, wood); }));
   return outlineBuffer(b, 0.2);
 }
 

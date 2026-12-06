@@ -166,7 +166,10 @@ Avec un historique consultable (livre des légendes).
 - **Fiche d'individu** enrichie : famille, clan, métier, mémoire, relations, renommée,
   surnoms, cicatrices.
 - **Frontières** colorées sur la carte, bannières des royaumes au-dessus des villes.
-- Pouvoirs de dieu (déjà : poser, gommer) — d'autres plus tard (bénir, maudire, foudre…).
+- **Barre d'outils à catégories** (façon WorldBox) : onglets Peuples (et niveau), Animaux
+  (une case par espèce), Nature (planter arbres, buissons, rochers, filons ; défricher),
+  Pouvoirs (foudre, soin divin, fureur divine, élévation, gomme). « Regarder » toujours en tête.
+  Plus tard : maudire, pluie, séisme, feu, catégories Civilisation et Terrain.
 
 ---
 
@@ -339,7 +342,7 @@ Et pour le monde :
      Usages : **laine** (moutons, plus de naissances l'hiver), **lait** (vaches), **œufs**
      (poules), **chevaux** (labours plus rapides, guerriers en campagne plus rapides), chiens
      qui gardent le troupeau contre les loups.
-   - Outil « animaux » (toucher à nouveau change d'espèce), chronique des bêtes.
+   - Outils « animaux » (une case par espèce, onglet Animaux), chronique des bêtes.
 6 sexies. ✅ **Commerce, routes, âges et technologie** (fait, `systems/Trade.js`,
    `systems/Roads.js`, `systems/Tech.js`, registre `entities/tech.js`) :
    - **Routes** : le sol s'use là où l'on passe (sentier, puis chemin) ; chaque village trace

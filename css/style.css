@@ -251,7 +251,26 @@ button { -webkit-appearance: none; appearance: none; }
   pointer-events: none;
 }
 .tool-tag { font-size: 10px; padding: 0 6px; }
-.hotbar { display: flex; gap: 2px; padding: 0; pointer-events: auto; max-width: calc(100vw - 12px); overflow-x: auto; }
+.tool-tabs { display: flex; gap: 2px; pointer-events: auto; max-width: calc(100vw - 12px); margin-bottom: -4px; position: relative; z-index: 1; }
+.tool-tab {
+  border-width: 6px;
+  border-image-width: 6px;
+  font-size: 9px;
+  padding: 0 2px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+}
+.tool-tab img { width: 15px; height: 15px; }
+.tool-tab span { display: none; }
+.tool-tab.on span { display: inline; }
+.tool-tab.on img { transform: translateY(-1px); }
+.hotbar { display: flex; gap: 2px; padding: 0; pointer-events: auto; max-width: calc(100vw - 12px); }
+.tool-sep { flex: 0 0 2px; align-self: stretch; margin: 6px 1px; background: rgba(30, 18, 10, 0.55); }
+.tool-page { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.tool-page::-webkit-scrollbar { display: none; }
 .hotbar .slot {
   width: 60px;
   height: 60px;
@@ -274,7 +293,7 @@ button { -webkit-appearance: none; appearance: none; }
 /* ---------------------------------------------------------- fiche du soldat */
 .unit-card {
   position: fixed;
-  bottom: calc(env(safe-area-inset-bottom) + 136px);
+  bottom: calc(env(safe-area-inset-bottom) + 164px);
   left: 50%;
   margin-left: calc(min(300px, 100vw - 16px) / -2);
   width: min(300px, calc(100vw - 16px));

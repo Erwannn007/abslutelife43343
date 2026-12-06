@@ -16,15 +16,24 @@ export class Effects {
     this.texts = [];
     this.rings = [];
     this.ghosts = [];
+    this.bolts = [];
   }
 
-  clear() { this.parts.length = 0; this.texts.length = 0; this.rings.length = 0; this.ghosts.length = 0; }
+  clear() { this.parts.length = 0; this.texts.length = 0; this.rings.length = 0; this.ghosts.length = 0; this.bolts.length = 0; }
 
   // Onde au sol (ellipse iso en pointillés qui s'étend et s'efface).
   ring(x, y, r, color, life = 0.4) { this.rings.push({ x, y, r, color, life, max: life }); }
 
   // Image rémanente d'un sprite (ruée du iaijutsu).
   ghost(spr, x, y) { this.ghosts.push({ spr, x, y, life: 0.25, max: 0.25 }); }
+
+  // Éclair (pouvoir de la foudre) : ligne brisée du ciel au point touché, qui clignote.
+  bolt(x, y, h = 150) {
+    const pts = [[x + rand(-14, 14), y - h]];
+    for (let k = 1; k <= 8; k++) pts.push([k === 8 ? x : x + rand(-9, 9) * (1 - k / 9), y - h + (h * k) / 8]);
+    const fork = 2 + ((Math.random() * 4) | 0), f = pts[fork];
+    this.bolts.push({ pts, branch: [f, [f[0] + rand(-20, 20), f[1] + rand(14, 26)]], life: 0.32, max: 0.32 });
+  }
 
   // Étincelles qui montent (soin, montée de niveau…).
   sparkle(x, y, colors, n = 12) {
@@ -154,6 +163,7 @@ export class Effects {
     }
     for (let i = this.rings.length - 1; i >= 0; i--) if ((this.rings[i].life -= dt) <= 0) this.rings.splice(i, 1);
     for (let i = this.ghosts.length - 1; i >= 0; i--) if ((this.ghosts[i].life -= dt) <= 0) this.ghosts.splice(i, 1);
+    for (let i = this.bolts.length - 1; i >= 0; i--) if ((this.bolts[i].life -= dt) <= 0) this.bolts.splice(i, 1);
     const T = this.texts;
     for (let i = T.length - 1; i >= 0; i--) {
       const t = T[i];
@@ -179,12 +189,30 @@ export class Effects {
         b.fillRect(Math.round(r.x + Math.cos(a) * rad), Math.round(r.y + Math.sin(a) * rad * 0.5), 1, 1);
       }
     }
+    for (const bo of this.bolts) {
+      const k = bo.life / bo.max;
+      if (k < 0.6 && ((k * 20) | 0) % 2) continue; // clignote en s'éteignant
+      b.globalAlpha = 1;
+      this.zigzag(b, bo.pts, 3, '#6fa8e8');
+      this.zigzag(b, bo.branch, 1, '#b4d8ff');
+      this.zigzag(b, bo.pts, 1, '#ffffff');
+    }
     for (const p of this.parts) {
       b.globalAlpha = p.stain && p.z === 0 ? Math.min(1, p.life / 1.5) * 0.85 : Math.min(1, (p.life / p.max) * 2);
       b.fillStyle = p.color;
       b.fillRect(Math.round(p.x), Math.round(p.y - p.z), p.size, p.size);
     }
     b.globalAlpha = 1;
+  }
+
+  // Ligne brisée en pixels pleins (sans anti-aliasing), épaisseur w.
+  zigzag(b, pts, w, color) {
+    b.fillStyle = color;
+    const o = (w - 1) >> 1;
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+      for (let j = 0; j <= n; j++) b.fillRect(Math.round(x0 + ((x1 - x0) * j) / n) - o, Math.round(y0 + ((y1 - y0) * j) / n), w, 1);
+    }
   }
 
   drawScreen(ctx, toScreen, z, dpr) {
