@@ -373,8 +373,9 @@ export class AISystem {
     u.wanderT -= dt;
     if (u.wanderT <= 0) {
       // un soldat qui a un campement patrouille autour
-      const c = u.home, cx = c ? c.x : u.x, cy = c ? c.y : u.y, r = c ? 5 : 3;
-      if (Math.random() < 0.4) { u.wx = null; u.wanderT = rand(1, 3); }
+      // (jusqu'aux limites du territoire : la garde fait sa ronde, elle ne reste pas plantée au feu)
+      const c = u.home, cx = c ? c.x : u.x, cy = c ? c.y : u.y, r = c ? Math.max(5, c.radius) : 3;
+      if (Math.random() < 0.2) { u.wx = null; u.wanderT = rand(0.8, 2); }
       else {
         // un point où l'on peut se tenir (pas dans une maison ni dans un arbre)
         u.wx = null;

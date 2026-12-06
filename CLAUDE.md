@@ -249,6 +249,15 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   (`Renderer.drawBorders`) : voile du royaume plus soutenu sur deux bandes le long de la
   frontière, frontière épaisse avec liseré sombre ; `drawLabels` : fanions de nom au-dessus
   des villages (la capitale porte le nom du royaume ; très dézoomé, capitales seules).
+- **Envies des peuples** (`entities/drives.js`, `DRIVES` / `driveOf(type)`) : `expand` (fréquence des
+  colonies), `build` (maisons plus tôt, chantiers plus rapides), `army` (part de l'armée en paix),
+  `reach` (distance des colonies), `max` (colonies au plus), `early` (essaime avant la grande salle),
+  `desc` (affiché dans `RealmPanel`). Romains, gobelins et Ottomans très expansionnistes, hommes-ours
+  casaniers. `Kingdoms` tente une colonie toutes les `COLONIZE_EVERY` (8 s) par colonie
+  (population voulue `max(7, 14 / expand)`) ; maisons en bois seul, grande salle `{ wood: 14, stone: 4 }` ;
+  `findSpot` cherche d'abord un terrain plat puis, à défaut, sur le relief (rayon 10). En paix, l'armée
+  suit le développement du village (`Population.armyTarget`) et les gardes patrouillent tout le
+  territoire (`AISystem.wander`).
 - **Esclavage** `systems/Slavery.js` : capture (choix `capture` dans `Nemesis.decide`), chasses
   aux esclaves (`u.raid`), destins annuels, libération, révolte (`u.rebel`), retour au village
   (`u.runTo`). Un esclave a `role: 'slave'`, `u.slave = { master, origin… }` et prend la faction

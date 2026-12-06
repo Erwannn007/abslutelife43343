@@ -1,4 +1,5 @@
 import { OBJECTS, OBJ, HARVEST } from '../world/objects.js';
+import { driveOf } from '../entities/drives.js';
 import { TILES } from '../world/tiles.js';
 import { JOBS } from '../entities/jobs.js';
 import { rand, pick } from '../core/rng.js';
@@ -10,7 +11,7 @@ import { SEASONS, WINTER } from './Time.js';
 //  pêcheur → bord de l'eau ; bâtisseur → élève maisons et grande salle (systems/Kingdoms.js).
 // Chacun va au travail, travaille (animation de son métier), rapporte sa récolte au
 // campement, puis recommence. La nuit, tout le monde se rassemble autour du feu.
-const WORK_TIME = { chop: 3.2, mine: 3.6, gather: 2.4, hoe: 3, fish: 7, hammer: 5 };
+const WORK_TIME = { chop: 3.2, mine: 3.6, gather: 2.4, hoe: 3, fish: 7, hammer: 3.4 };
 const SEARCH = 16;          // rayon de recherche autour du campement (cases)
 const GROW = {              // durées de pousse (secondes de jeu)
   stump: [60, 120], sapling: [90, 150], bush: [70, 110], wheat1: [22, 30], wheat2: [22, 30],
@@ -267,7 +268,7 @@ export class WorkSystem {
     else if (T.animal) u.face(T.animal.x - u.x, T.animal.y - u.y);
     T.work += dt;
     // les chevaux du village tirent la charrue : le paysan va plus vite
-    if (T.work < (T.time ?? WORK_TIME[T.anim] * (T.anim === 'hoe' && u.home && u.home._horses ? 0.6 : 1) * (T.kind === 'build' && u.home && u.home.kingdom ? u.home.kingdom.bonus.build : 1))) return;
+    if (T.work < (T.time ?? WORK_TIME[T.anim] * (T.anim === 'hoe' && u.home && u.home._horses ? 0.6 : 1) * (T.kind === 'build' && u.home ? (u.home.kingdom ? u.home.kingdom.bonus.build : 1) / driveOf(u.home.type).build : 1))) return;
 
     // un cycle de travail terminé
     const sx = u.sx, sy = u.sy;

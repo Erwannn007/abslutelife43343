@@ -6,8 +6,8 @@ export function reserveCampIds(max) { NEXT_CAMP = Math.max(NEXT_CAMP, max + 1); 
 
 // Ce que coûte chaque bâtiment (pris dans le stock) et le travail des bâtisseurs.
 export const BUILDINGS = {
-  house: { name: 'Maison', cost: { wood: 8, stone: 2 }, work: 5, cap: 4 },
-  hall: { name: 'Grande salle', cost: { wood: 14, stone: 8 }, work: 10, cap: 6 },
+  house: { name: 'Maison', cost: { wood: 8 }, work: 5, cap: 4 },             // du bois seulement : les villages poussent vite
+  hall: { name: 'Grande salle', cost: { wood: 14, stone: 4 }, work: 10, cap: 6 },
   wall: { name: 'Rempart', cost: { wood: 2, stone: 1 }, work: 2, cap: 0 },
   gate: { name: 'Porte', cost: { wood: 4 }, work: 3, cap: 0 },
   market: { name: 'Marché', cost: { wood: 10, stone: 6 }, work: 7, cap: 0 },   // commerce (technique « Marché »)
@@ -48,7 +48,7 @@ export class Camp {
   count(kind) { let n = 0; for (const b of this.buildings) if (b.kind === kind) n++; return n; }
   get cap() { return BASE_CAP + this.buildings.reduce((n, b) => n + BUILDINGS[b.kind].cap, 0); }
   // rayon du territoire (cases) : grandit avec les bâtiments
-  get radius() { return Math.min(9, 3 + this.buildings.length * 0.6 + (this.isVillage ? 1.5 : 0)); }
+  get radius() { return Math.min(10, 3 + this.buildings.length * 0.6 + (this.isVillage ? 1.5 : 0) + Math.min(2, this.population * 0.08)); }
 
   get population() { let n = 0; for (const u of this.members) if (u.alive || u.ko) n++; return n; }
 

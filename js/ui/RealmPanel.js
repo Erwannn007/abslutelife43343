@@ -1,4 +1,5 @@
 import { el } from './dom.js';
+import { driveOf } from '../entities/drives.js';
 import { bannerURL, ICON_URL } from './theme.js';
 import { RELATION_LABEL } from '../systems/Diplomacy.js';
 import { AGES, TECHS, TECH_KEYS } from '../entities/tech.js';
@@ -73,6 +74,7 @@ export class RealmPanel {
       el('div', { class: 'realm-body' }, [
         name, king,
         el('div', { class: 'realm-stats', text: `${k.settlements.length} ${k.settlements.length > 1 ? 'colonies' : 'colonie'} · ${members.length} hab. · ${soldiers} soldats${slaves ? ` · ${slaves} esclaves` : ''} · connaît ${[...(k.known || [])].filter((o) => !o.fallen).length} royaume${[...(k.known || [])].filter((o) => !o.fallen).length > 1 ? 's' : ''}` }),
+        el('div', { class: 'realm-sub realm-drive', text: `Envie : ${driveOf(k.type).desc}` }),
         this.researchBar(k, true),
       ]),
     ]);

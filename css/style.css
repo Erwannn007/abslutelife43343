@@ -507,3 +507,5 @@ img.save-thumb { background: none; }
 .save-stats.dim { color: #6a5640; }
 .save-del { background: none; border: 0; color: var(--ink-soft); font: inherit; font-size: 12px; padding: 6px; cursor: pointer; align-self: flex-start; }
 .save-msg { margin: 6px 2px 0; color: var(--cream-dim); min-height: 12px; text-align: center; }
+
+.realm-drive { font-style: italic; opacity: 0.85; }

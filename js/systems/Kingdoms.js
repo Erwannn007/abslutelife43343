@@ -4,6 +4,7 @@ import { clanName, resetNames } from '../entities/names.js';
 import { OBJ, OBJECTS } from '../world/objects.js';
 import { TILES } from '../world/tiles.js';
 import { pick, rand } from '../core/rng.js';
+import { driveOf } from '../entities/drives.js';
 
 // Villages et royaumes, façon WorldBox.
 //  - chaque groupe posé loin des autres fonde son campement et son royaume ;
@@ -14,7 +15,7 @@ import { pick, rand } from '../core/rng.js';
 //  - un village plein envoie un couple fonder une colonie plus loin, dans le même royaume.
 const PLAN_EVERY = 1.5;   // secondes entre deux décisions de chantier
 const MAX_HOUSES = 12;
-const MAX_SETTLEMENTS = 8;
+const COLONIZE_EVERY = 8; // secondes entre deux envies de colonie (selon le peuple, entities/drives.js)
 // Remparts : solidité d'un pan selon le peuple (pierre, plâtre, pieux…)
 export const WALL_HP = { knight: 170, samurai: 140, goblin: 80, orc: 110, bear: 120, roman: 190, ottoman: 170 };
 
@@ -53,6 +54,11 @@ export class Kingdoms {
   // ---------------------------------------------------------------- boucle
   update(dt) {
     this.t += dt;
+    this.ct = (this.ct || 0) + dt;
+    if (this.ct >= COLONIZE_EVERY) {
+      this.ct = 0;
+      for (const c of this.game.camps) if (!c.dead && c.kingdom) this.colonize(c);
+    }
     if (this.t < PLAN_EVERY) return;
     this.t = 0;
     const g = this.game;
@@ -83,11 +89,13 @@ export class Kingdoms {
     }
     const pop = c.population, houses = c.count('house');
     // on garde de quoi bâtir la grande salle avant de multiplier les maisons
-    const saving = !c.isVillage && pop >= 4 && c.stock.wood < BUILDINGS.hall.cost.wood + BUILDINGS.house.cost.wood;
+    // (seulement si la pierre de la salle est là : sinon on bâtit des maisons en attendant)
+    const D = driveOf(c.type);
+    const saving = !c.isVillage && pop >= 4 && c.stock.stone >= BUILDINGS.hall.cost.stone && c.stock.wood < BUILDINGS.hall.cost.wood + BUILDINGS.house.cost.wood;
     let kind = null;
     if (!c.isVillage && pop >= 4 && c.canAfford('hall')) kind = 'hall';
     else if (c.isVillage && pop >= 8 && !c.count('market') && this.game.tech.has(c.kingdom, 'market') && c.canAfford('market')) kind = 'market'; // un marché pour le commerce
-    else if (houses < MAX_HOUSES && c.canAfford('house') && !saving && (houses < Math.ceil(pop / 3) + 1 || pop >= c.cap - 4)) kind = 'house';
+    else if (houses < MAX_HOUSES && c.canAfford('house') && !saving && (houses < Math.ceil(pop / 3) + Math.round(D.build) || pop >= c.cap - 4)) kind = 'house';
     // un port pour prendre la mer : village côtier, ou royaume qui n'en a encore aucun
     let spot = null;
     if (!kind && (c.isVillage || (c.kingdom && c === c.kingdom.capital && pop >= 10)) && pop >= 6 && !c.count('port') && c.canAfford('port') && c.kingdom && (c._portT || 0) <= this.game.time) {
@@ -133,9 +141,12 @@ export class Kingdoms {
   }
 
   // Une case libre et plate autour du feu, sans coller un autre bâtiment (on garde des rues).
-  findSpot(c, kind) {
+  // En pays de collines (aucune case plate), on se contente d'une case en pente, un peu plus loin.
+  findSpot(c, kind) { return this.spotAround(c, kind, false) || this.spotAround(c, kind, true); }
+
+  spotAround(c, kind, loose) {
     const w = this.game.world, lv = w.level(c.tx, c.ty);
-    const rMax = Math.min(8, 5 + Math.floor(c.buildings.length / 3));
+    const rMax = Math.min(loose ? 10 : 8, 5 + Math.floor(c.buildings.length / 3) + (loose ? 3 : 0));
     for (let r = 2; r <= rMax; r++) {
       if (c.walls && r >= c.walls.R - 1) break; // on bâtit à l'abri des remparts
       const cands = [];
@@ -147,7 +158,7 @@ export class Kingdoms {
         // un buisson, une souche, des cailloux : on les dégage ; un arbre, un champ, un rocher : non
         const ob = OBJECTS[w.objs[i]];
         if (ob && (ob.solid || ob.building || ob.fire || ob.res.food || ob.key.startsWith('wheat'))) continue;
-        if (t.liquid || w.reserved.has(i) || Math.abs(w.levels[i] - lv) > 1 || c.badSpots?.has(i)) continue;
+        if (t.liquid || w.reserved.has(i) || (!loose && Math.abs(w.levels[i] - lv) > 1) || c.badSpots?.has(i)) continue;
         const own = w.owner[i];
         if (own && own !== c.id && this.byId.get(own)?.kingdom !== c.kingdom) continue;
         let ok = true, stand = 0;
@@ -157,7 +168,7 @@ export class Kingdoms {
         for (let ny = -1; ny <= 1 && ok; ny++) for (let nx = -1; nx <= 1; nx++) {
           const j = w.idx(tx + nx, ty + ny), o = OBJECTS[w.objs[j]];
           if (o && (o.building || o.fire) && (nx || ny)) { ok = false; break; }
-          if ((!nx || !ny) && (nx || ny) && (TILES[w.tiles[j]].liquid || w.levels[j] !== w.levels[i])) { ok = false; break; }
+          if ((!nx || !ny) && (nx || ny) && (TILES[w.tiles[j]].liquid || (!loose && w.levels[j] !== w.levels[i]))) { ok = false; break; }
         }
         if (ok) cands.push({ tx, ty });
       }
@@ -469,15 +480,21 @@ export class Kingdoms {
         const dream = (m) => (g.ambitions.wants(m, 'chief') ? 30 : 0);
         c.chief = all.sort((a, b) => this.score(b) + dream(b) - this.score(a) - dream(a))[0] || null;
       }
-      this.colonize(c);
     }
   }
 
-  // Un village à l'étroit envoie un couple (et un éventuel enfant) fonder une colonie.
+  // Un village qui grandit envoie un couple (et un éventuel enfant) fonder une colonie, selon
+  // l'envie de son peuple (entities/drives.js) : les Romains essaiment partout, les hommes-ours
+  // restent chez eux, gobelins et orcs n'attendent même pas d'avoir leur grande salle.
   colonize(c) {
-    const k = c.kingdom, g = this.game;
-    if (!c.isVillage || k.settlements.length >= MAX_SETTLEMENTS || c.population < c.cap - 2 || c.stock.food < 10) return;
-    if (Math.random() < 0.4) return;
+    const k = c.kingdom, g = this.game, D = driveOf(c.type);
+    if (k.settlements.length >= D.max || c.stock.food < 6) return;
+    if (!c.isVillage && !(D.early && c.population >= 9)) return;
+    // pas besoin d'être plein : un peuple conquérant part dès que le village prend de l'ampleur
+    const want = Math.max(7, Math.round(14 / D.expand)); // Romains dès 8 habitants, hommes-ours vers 23
+    if (c.population < want) return;
+    // un royaume en guerre garde ses gens ; sinon une chance par passage selon l'envie
+    if (Math.random() > 0.22 * D.expand * (g.diplomacy.relationsOf(k).some((r) => r.state === 'war') ? 0.4 : 1)) return;
     const adults = [...c.members].filter((m) => m.alive && m.role === 'civilian' && m.ageGroup === 'adult' && m !== k.king && m !== c.chief && !m.task);
     const men = adults.filter((m) => m.persona.sex === 'male'), women = adults.filter((m) => m.persona.sex === 'female');
     if (!men.length || !women.length) return;
@@ -491,6 +508,10 @@ export class Kingdoms {
     nc.kingdom = k;
     nc.stock.food = 6;
     c.stock.food -= 6;
+    // de quoi bâtir la première maison
+    const wood = Math.min(8, Math.floor(c.stock.wood / 2));
+    nc.stock.wood += wood;
+    c.stock.wood -= wood;
     k.settlements.push(nc);
     g.camps.push(nc);
     this.register(nc);
@@ -514,13 +535,13 @@ export class Kingdoms {
     const w = this.game.world, N = this.game.navy, home = N.isleAt(c.x, c.y);
     for (let tries = 0; tries < 90; tries++) {
       // plus de place sur l'île : on cherche plus loin, de l'autre côté de la mer (en navire)
-      const far = tries >= 60, a = rand(0, Math.PI * 2), d = far ? rand(16, 45) : rand(13, 22);
+      const R = driveOf(c.type).reach, far = tries >= 60, a = rand(0, Math.PI * 2), d = far ? rand(16, 45) : rand(R[0], R[1]);
       const tx = Math.floor(c.tx + Math.cos(a) * d), ty = Math.floor(c.ty + Math.sin(a) * d);
       if (tx < 4 || ty < 4 || tx >= w.w - 4 || ty >= w.h - 4) continue;
       const i = w.idx(tx, ty);
       if (w.objs[i] || !w.walkable(tx + 0.5, ty + 0.5) || !TILES[w.tiles[i]].grassy) continue;
       if (far && w.isle && (w.isle[i] === home || !c.kingdom || !N.canSail(c.kingdom, home, tx + 0.5, ty + 0.5))) continue;
-      if (this.game.camps.some((o) => !o.dead && Math.hypot(o.tx - tx, o.ty - ty) < 11)) continue;
+      if (this.game.camps.some((o) => !o.dead && Math.hypot(o.tx - tx, o.ty - ty) < Math.min(11, R[0]))) continue;
       // assez de place autour pour bâtir
       let free = 0;
       for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (w.walkable(tx + dx + 0.5, ty + dy + 0.5)) free++;

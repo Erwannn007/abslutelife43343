@@ -1,6 +1,7 @@
 import { Unit } from '../entities/Unit.js';
 import { ADULT_AT, ELDER_AT, rollJob } from '../entities/jobs.js';
 import { pick, rand } from '../core/rng.js';
+import { driveOf } from '../entities/drives.js';
 
 // La vie qui passe, façon WorldBox :
 //  - naissances tout au long de l'année : chaque couple du village peut avoir un enfant
@@ -13,7 +14,7 @@ import { pick, rand } from '../core/rng.js';
 const BIRTH_FOOD = 1;          // nourriture prise dans la réserve pour une naissance
 const MOTHER_REST = 30;        // secondes de jeu entre deux enfants d'une même mère
 const CHECK = 2;               // secondes entre deux passages
-const BIRTH_RATE = 0.045;      // chance par couple et par passage (≈ 1 enfant par an et par couple)
+const BIRTH_RATE = 0.06;       // chance par couple et par passage (≈ 1,3 enfant par an et par couple)
 
 export const FERTILITY = { goblin: 1.5, orc: 1.2, knight: 1, samurai: 0.9, bear: 0.7, roman: 1, ottoman: 1.1 };
 export const ARMY_SHARE = { orc: 0.4, goblin: 0.35, samurai: 0.35, knight: 0.3, bear: 0.3, roman: 0.4, ottoman: 0.35 };
@@ -62,6 +63,7 @@ export class Population {
     if (S.food < 4 + pop && food < Math.max(1, Math.ceil(civ.length / 3))) want = g.clock.isWinter ? (count('hunter') ? 'fisher' : 'hunter') : count('farmer') ? 'gatherer' : 'farmer';
     else if (S.wood < 12 && !count('lumberjack')) want = 'lumberjack';
     else if (S.stone < 6 && !count('miner')) want = 'miner';
+    else if (S.wood < 24 && count('lumberjack') < Math.ceil(civ.length / 4)) want = 'lumberjack'; // on bâtit : du bois !
     // un village qui grandit veut son chasseur et son berger (bêtes à dresser alentour)
     let spare = false; // pas urgent : on ne prend que dans un métier où l'on est plusieurs
     if (!want && pop >= 6 && !count('hunter') && Math.random() < 0.3) { want = 'hunter'; spare = true; }
@@ -76,7 +78,8 @@ export class Population {
       if (m.job === 'merchant') return false;                          // le marchand garde ses caravanes
       if (m.job === 'builder') return by.builder > 1;                  // jamais le dernier bâtisseur
       if (FOOD.includes(m.job)) return !forFood && food >= 2 && S.food > pop; // on mange assez
-      return (forFood && !spare) || by[m.job] >= 2;                    // on ne vide pas un métier pour du bois
+      if ((m.job === 'lumberjack' && S.wood > 30) || (m.job === 'miner' && S.stone > 20)) return true; // réserve pleine
+      return (forFood && !spare) || by[m.job] >= 2 || (!by[want] && !FOOD.includes(m.job) && m.job !== 'builder'); // on ne vide pas un métier pour du bois
     };
     const u = civ.filter(ok).sort((a, b) => (by[b.job] || 0) - (by[a.job] || 0))[0];
     if (!u) return;
@@ -168,8 +171,13 @@ export class Population {
     let share = ARMY_SHARE[c.type.id] || 0.3;
     const king = k && k.king;
     if (king && king.alive) share += (WARLIKE[king.persona.temper] || 0) + Math.min(0.1, king.level * 0.012);
-    if (k && g.diplomacy.relationsOf(k).some((r) => r.state === 'war')) share += 0.15;
-    return Math.max(adults >= 2 ? 1 : 0, Math.round(adults * Math.min(0.6, share)));
+    const war = k && g.diplomacy.relationsOf(k).some((r) => r.state === 'war');
+    if (war) share += 0.15;
+    share *= driveOf(c.type).army;
+    // un campement qui se bâtit garde ses bras pour le travail (une garde, pas une armée) :
+    // l'armée grossit avec le village (grande salle, maisons) ; la guerre fait tout changer
+    if (!war) share *= c.isVillage ? Math.min(1, 0.55 + c.count('house') * 0.1) : 0.35;
+    return Math.max(adults >= 3 ? 1 : 0, Math.round(adults * Math.min(0.6, share)));
   }
 
   enlist(c) {
