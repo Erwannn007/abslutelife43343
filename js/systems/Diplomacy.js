@@ -22,7 +22,7 @@ import { renownTier } from './Nemesis.js';
 //    l'ennemi quand tout semble perdu, un traître ouvre les portes.
 //  - Les esclavagistes envoient leurs esclaves en première ligne.
 const AGGR = { berserk: 0.25, cruel: 0.2, brave: 0.1, careful: -0.05, calm: -0.1, coward: -0.1 };
-const PEOPLE_AGGR = { orc: 0.14, goblin: 0.1, samurai: 0.05, knight: 0.03, bear: 0 }; // goût de la guerre
+const PEOPLE_AGGR = { orc: 0.14, goblin: 0.1, samurai: 0.05, knight: 0.03, bear: 0, roman: 0.1, ottoman: 0.09 }; // goût de la guerre
 const CAMPAIGN = 90;      // durée d'une campagne (s de jeu)
 const CONQUER = 6;        // secondes sans défenseur pour prendre un village
 const FODDER = 0.3;       // goût de l'esclavage à partir duquel on envoie ses esclaves au front

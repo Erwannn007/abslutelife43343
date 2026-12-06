@@ -1,6 +1,6 @@
 // Planche de sprites en PNG, sans navigateur (le moteur raster.js est du JS pur).
 // usage : node tools/sheet.mjs <modèle> <sortie.png> [anims séparées par des virgules]
-//  CIVS=west|east : villageois (métiers, femme, enfant, ancien) ; SLAVES=1 : en esclaves
+//  CIVS=west|east|rome|ottoman : villageois (métiers, femme, enfant, ancien) ; SLAVES=1 : en esclaves
 //  - sans anims : les 8 niveaux, de face et de profil
 //  - avec anims : chaque anim image par image, au niveau AL (8), direction D (1)
 import { writeFileSync } from 'node:fs';
@@ -17,7 +17,7 @@ const facing = (k) => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)]
 const cells = [];
 if (process.env.CIVS) {
   // villageois : chaque métier au travail, puis une femme, un enfant, un ancien
-  const culture = process.env.CIVS === 'east' ? 'east' : 'west';
+  const culture = process.env.CIVS;
   const rows = [
     ['lumberjack', 'male', 'adult', 'chop'], ['miner', 'male', 'adult', 'mine'], ['farmer', 'female', 'adult', 'hoe'],
     ['fisher', 'male', 'adult', 'fish'], ['builder', 'male', 'adult', 'hammer'], ['gatherer', 'female', 'adult', 'gather'],

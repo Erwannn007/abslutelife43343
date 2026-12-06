@@ -15,8 +15,8 @@ const MOTHER_REST = 30;        // secondes de jeu entre deux enfants d'une même
 const CHECK = 2;               // secondes entre deux passages
 const BIRTH_RATE = 0.045;      // chance par couple et par passage (≈ 1 enfant par an et par couple)
 
-export const FERTILITY = { goblin: 1.5, orc: 1.2, knight: 1, samurai: 0.9, bear: 0.7 };
-export const ARMY_SHARE = { orc: 0.4, goblin: 0.35, samurai: 0.35, knight: 0.3, bear: 0.3 };
+export const FERTILITY = { goblin: 1.5, orc: 1.2, knight: 1, samurai: 0.9, bear: 0.7, roman: 1, ottoman: 1.1 };
+export const ARMY_SHARE = { orc: 0.4, goblin: 0.35, samurai: 0.35, knight: 0.3, bear: 0.3, roman: 0.4, ottoman: 0.35 };
 // L'enfant tient de ses parents : tempérament, traits et carrure (le reste au hasard).
 function inherit(child, mother, father) {
   const P = child.persona, roll = Math.random();

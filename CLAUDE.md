@@ -157,8 +157,16 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   nourriture, bois, pierre), voyageurs du sexe qui manque (`wanderer`) ; chaque année (60 s de jeu) : âge
   adulte (métier ou les armes), anciens, mort de vieillesse.
 - Apparence d'un individu = `u.gfx` (`soldierGfx` / `civGfx` dans `SpriteCache.js`).
-- Planche des villageois : `CIVS=west node tools/sheet.mjs villager out.png` (ou `east`, ou un
-  autre modèle).
+- Planche des villageois : `CIVS=west node tools/sheet.mjs villager out.png` (ou `east`, `rome`,
+  `ottoman`, ou un autre modèle).
+- **Peuples** (7) : chevaliers, samouraïs, Romains (`roman`, faction `rome`), Ottomans (`ottoman`,
+  faction `ottomans`), gobelins, orcs, hommes-ours. Un peuple nouveau touche : `unitTypes.js`,
+  `factions.js`, son modèle, sa culture de villageois (`civLook`), ses coups (`moves.js`), ses
+  noms (`names.js`), le titre du souverain (`Kingdom.kingTitle`), les tables par peuple
+  (`FERTILITY`, `ARMY_SHARE`, `WALL_HP`, `PEOPLE_AGGR`, `SLAVER`, `CULTURE`), son architecture
+  (`BUILD`, `WALLS`, `AWNING` dans `buildingArt.js`) et `PEOPLES` dans `world/objects.js`
+  (**toujours en fin de liste**, ses objets sont ajoutés après tous les autres pour ne pas
+  décaler les numéros des sauvegardes). Planche : `P=roman,ottoman node tools/buildings.mjs out.png`.
 
 ## 3 ter. Villages et royaumes
 
@@ -251,6 +259,8 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   `k.bonus` (cache `_bonus`). Les effets se lisent dans `k.bonus` (atk, hp, grow, herd, build,
   lore, wall, gold, range, siege, births, life, recruit, bank). Une technique nouvelle : une
   entrée dans `TECHS` (+ lecture de son effet là où il agit). Événements `tech` (`learn`, `age`).
+- **Buff** de coup (`hit.buff`) : `damage`, `speed`, `guard` (dégâts reçus ×guard, tortue),
+  `label`, `color`, `r` (alliés). Projectiles : `bomb bolt axe spear pilum shot`.
 - **Interface** : `RealmPanel` à onglets `realm` / `tech` / `trade` ; `game.routeView` = royaume
   dont les routes commerciales sont tracées (`Renderer.drawRoutes`).
 

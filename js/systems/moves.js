@@ -61,4 +61,18 @@ export const MOVES = {
   gallop:    { name: 'Galop', anim: 'charge', hits: [{ f: 4, mult: 2, knock: 12 }], cd: 8, dash: { from: 0, to: 4, speed: 8 }, reach: 5 },
   rend:      { name: 'Lacération', anim: 'attack', hits: [{ f: 3, mult: 1.1, bleed: { dur: 5 } }], cd: 5 },
   ancestral: { name: 'Fureur ancestrale', anim: 'cast', hits: [{ f: 3, buff: { damage: 1.4, speed: 1.2, dur: 8 }, heal: { self: 0.25, allies: 0.1, r: 3 } }], cd: 18, self: true },
+
+  // ---- Romains : discipline, bouclier et glaive
+  thrust:    { name: 'Estoc', anim: 'attack', hits: [{ f: 3, mult: 1.05 }] },
+  bash:      { name: 'Coup de bouclier', anim: 'attack2', hits: [{ f: 3, mult: 0.85, knock: 8 }] },
+  pilum:     { name: 'Pilum', anim: 'throw', hits: [{ f: 3, projectile: { kind: 'pilum', count: 1, speed: 9, mult: 1.9 } }], cd: 6, reach: 6.5, minDist: 1.6 },
+  testudo:   { name: 'Tortue', anim: 'cast', hits: [{ f: 3, buff: { damage: 1, speed: 0.85, guard: 0.45, dur: 7, r: 3, label: 'Tortue !', color: '#e0b23a' } }], cd: 16, self: true },
+  imperium:  { name: 'Gloire de Rome', anim: 'special', hits: [{ f: 4, mult: 2.8, aoe: 2.4, knock: 12, shock: true }], cd: 10 },
+
+  // ---- Ottomans : sabre courbe, mousquets et marche guerrière
+  kilij:     { name: 'Coup de kilij', anim: 'attack', hits: [{ f: 3, mult: 1 }] },
+  tufek:     { name: 'Tüfek', anim: 'throw', hits: [{ f: 3, projectile: { kind: 'shot', count: 1, speed: 16, mult: 2 } }], cd: 5, reach: 7, minDist: 1.5 },
+  mehter:    { name: 'Marche mehter', anim: 'cast', hits: [{ f: 3, buff: { damage: 1.25, speed: 1.2, dur: 7, r: 3.5, label: 'Mehter !', color: '#46d080' } }], cd: 15, self: true },
+  volley:    { name: 'Salve', anim: 'throw', hits: [{ f: 3, projectile: { kind: 'shot', count: 3, spread: 0.9, speed: 16, mult: 1.5 } }], cd: 8, reach: 7.5, minDist: 1.5 },
+  conquest:  { name: 'Fetih', anim: 'special', hits: [{ f: 4, mult: 2.7, aoe: 1.6, knock: 12 }], cd: 9, dash: { from: 0, to: 4, speed: 8 }, reach: 4.5 },
 };

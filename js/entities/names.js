@@ -7,6 +7,8 @@ const SYL = {
   samurai: { a: ['Kawa', 'Yama', 'Taka', 'Matsu', 'Kiri', 'Hana', 'Kuro', 'Shira', 'Aka', 'Tsuki', 'Mori', 'Ishi'], b: ['mura', 'zawa', 'hara', 'saki', 'oka', 'shima', 'no', 'gawa', 'yama', 'da'] },
   goblin: { a: ['Krik', 'Grot', 'Snag', 'Mog', 'Zib', 'Rat', 'Gnar', 'Skab', 'Pus', 'Grub', 'Nok'], b: ['trou', 'fosse', 'crasse', 'tanière', 'bouge', 'terrier', 'cloaque', 'bourbier'] },
   orc: { a: ['Gor', 'Mor', 'Uruk', 'Drak', 'Grom', 'Thrak', 'Kar', 'Bol', 'Zug', 'Ash'], b: ['gash', 'nar', 'thul', 'krag', 'mok', 'dur', 'gor', 'bak', 'rok'] },
+  roman: { a: ['Aqu', 'Val', 'Cast', 'Nov', 'Port', 'Aug', 'Flav', 'Luc', 'Tib', 'Sabin', 'Ost', 'Vind'], b: ['ae', 'ium', 'um', 'a', 'ona', 'entum', 'inum', 'ia', 'acum', 'ella'] },
+  ottoman: { a: ['Kara', 'Ak', 'Yeni', 'Eski', 'Kızıl', 'Demir', 'Altın', 'Gök', 'Sarı', 'Bey', 'Taş', 'Su'], b: ['köy', 'hisar', 'kale', 'pazar', 'dere', 'tepe', 'şehir', 'su', 'abad', 'ova'] },
   bear: { a: ['Ours', 'Pin', 'Givre', 'Mousse', 'Croc', 'Fougère', 'Écorce', 'Bruine', 'Cendre', 'Miel'], b: ['-Noir', '-Gris', '-Vieux', '-Profond', '-Haut', '-Sombre', '-Clair', '-Fort'] },
 };
 const PREFIX = { goblin: ['Le ', 'La '], bear: ['Val-', 'Combe-', 'Bois-'] };
@@ -16,12 +18,16 @@ const KINGDOM = {
   goblin: ['Horde de ', 'Bande de ', 'Engeance de '],
   orc: ['Horde de ', 'Clan de ', 'Empire de '],
   bear: ['Tribu de ', 'Clan de ', 'Peuple de '],
+  roman: ['Empire de ', 'République de ', 'Province de '],
+  ottoman: ['Sultanat de ', 'Empire de ', 'Beylicat de '],
 };
 const CLANS = {
   knight: ['Dubois', 'Lefort', 'Montaigu', 'Beaurivage', 'Valmont', 'Rochebrune', 'Delaunay', 'Hautecour', 'Ferrand', 'Blancmanteau'],
   samurai: ['Takeda', 'Minamoto', 'Shimazu', 'Date', 'Uesugi', 'Mori', 'Hojo', 'Ashikaga', 'Sanada', 'Ii'],
   goblin: ['Mange-Rat', 'Dent-Pourrie', 'Œil-Crevé', 'Nez-Long', 'Croc-Jaune', 'Pied-Bot', 'Grise-Oreille'],
   orc: ['Crâne-Fendu', 'Poing-Noir', 'Mâchoire-de-Fer', 'Croc-Sanglant', 'Hache-Rouge', 'Os-Brisé', 'Œil-de-Feu'],
+  roman: ['Julius', 'Cornelius', 'Claudius', 'Flavius', 'Aurelius', 'Valerius', 'Fabius', 'Antonius', 'Aemilius', 'Septimius'],
+  ottoman: ['Osmanoğlu', 'Köprülü', 'Çandarlı', 'Sokollu', 'Barbaros', 'Karamanoğlu', 'Evrenos', 'Mihaloğlu', 'Turahan', 'Kösem'],
   bear: ['Griffe-de-Givre', 'Pelage-Gris', 'Patte-Lourde', 'Croc-de-Lune', 'Grand-Museau', 'Vieille-Écorce', 'Cœur-de-Pin'],
 };
 

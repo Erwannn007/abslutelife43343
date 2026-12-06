@@ -1,12 +1,15 @@
 // Planche des bâtiments (maison, grande salle, chantier) de chaque peuple, en PNG.
-// usage : node tools/buildings.mjs out.png [zoom]   (depuis une copie {"type":"module"})
+// usage : [P=roman,ottoman] node tools/buildings.mjs out.png [zoom]   (depuis une copie {"type":"module"})
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { buildingSprite, PEOPLES } from '../js/render/buildingArt.js';
 
 const [out = 'buildings.png', zArg] = process.argv.slice(2);
 const Z = +(zArg || 3), CW = 100, CH = 110;
-const arts = [...PEOPLES.flatMap((p) => [`house_${p}`, `house_${p}:1`, `hall_${p}`]), 'site'];
+const ONLY = process.env.P ? process.env.P.split(',') : PEOPLES; // P=roman,ottoman : ces peuples seulement (+ marché, rempart)
+const arts = process.env.P
+  ? ONLY.flatMap((p) => [`house_${p}`, `house_${p}:1`, `hall_${p}`, `market_${p}`, `wall_${p}_c2`, `gatec_${p}_u`])
+  : [...PEOPLES.flatMap((p) => [`house_${p}`, `house_${p}:1`, `hall_${p}`]), 'site'];
 const cols = 3, rows = Math.ceil(arts.length / cols);
 const W = cols * CW, H = rows * CH, img = new Uint8ClampedArray(W * H * 4);
 for (let i = 0; i < W * H; i++) img.set([96, 120, 64, 255], i * 4);

@@ -4,7 +4,9 @@ import { samurai } from './samurai.js';
 import { goblin } from './goblin.js';
 import { orc } from './orc.js';
 import { bear } from './bear.js';
+import { roman } from './roman.js';
+import { ottoman } from './ottoman.js';
 import { villager } from './villager.js';
 import { deer, boar, wolf, dog, sheep, cow, horse, chicken } from './beasts.js';
 
-export const MODELS = { knight, samurai, goblin, orc, bear, villager, deer, boar, wolf, dog, sheep, cow, horse, chicken };
+export const MODELS = { knight, samurai, goblin, orc, bear, roman, ottoman, villager, deer, boar, wolf, dog, sheep, cow, horse, chicken };

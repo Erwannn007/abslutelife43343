@@ -21,8 +21,9 @@ L'architecture doit le prévoir dès maintenant (voir §10).
 
 ## 2. Les peuples
 
-Peuples actuels : **humains (chevaliers)**, **samouraïs**, **gobelins**, **orcs**,
-**hommes-ours**. D'autres viendront (pop culture autorisée, voir `CLAUDE.md` §0).
+Peuples actuels : **humains (chevaliers)**, **samouraïs**, **Empire romain** (légionnaires),
+**Empire ottoman** (janissaires), **gobelins**, **orcs**, **hommes-ours**. D'autres viendront
+(pop culture autorisée, voir `CLAUDE.md` §0).
 
 Chaque peuple a :
 
@@ -360,5 +361,24 @@ Et pour le monde :
      âges, recherche en cours, toutes les techniques touchables (effet expliqué) ; caravanes
      en route à suivre, routes commerciales, routes du royaume, et routes commerciales tracées
      sur la carte (pointillés dorés qui défilent). Chronique des découvertes et des âges.
+6 septies. ✅ **Empire romain et Empire ottoman** (fait) :
+   - **Romains** : légionnaires en tunique rouge, lorica segmentata, galea et grand scutum
+     rouge et or, glaive en estoc ; grades Tiro, Légionnaire, Vétéran, Optio, Centurion (crête
+     transversale, phalères), Tribun et Légat (cuirasse musclée), César (couronne de laurier,
+     cuirasse d'or, aigle de la légion). Coups : estoc, coup de bouclier, **pilum** lancé,
+     **tortue** (boucliers serrés : les alliés proches encaissent moitié moins), Gloire de Rome.
+     Solides et disciplinés (armure, blocage), bâtisseurs de routes et de remparts, esclavagistes.
+     Villageois en tuniques à clavi, stola et palla, sandales. Domus de stuc blanc et tuiles
+     avec portique, **temple** de marbre à colonnes et fronton, remparts à chaînages de brique.
+     Souverain : Empereur / Impératrice.
+   - **Ottomans** : janissaires en dolama bleue, chalvar, bottes jaunes, börk blanc à cuiller
+     d'or, grande moustache, kilij ; grades Azap, Janissaire, Sipahi (maille, casque à turban,
+     kalkan), Ağa, Bey, Pacha (turban à aigrette), Grand Vizir (kavuk), Sultan (turban royal
+     à trois plumes, caftan d'or, kilij légendaire). Coups : kilij, **tüfek** (mousquet :
+     fumée et balle), **marche mehter** (les alliés frappent et courent plus vite), **salve**,
+     Fetih (ruée). Villageois en chalvar, ceinture, turban et voile. Maisons à étage en
+     encorbellement sous des toits en croupe, **grande salle à coupole** de plomb avec
+     demi-coupoles, croissant d'or et minaret ; remparts à tours rondes coiffées de plomb.
+     Souverain : Sultan / Sultane. Marchands et banquiers dans l'âme (marché, monnaie).
    Prochaines idées : cavalerie montée, religions qui réagissent au dieu.
 7. **Mode gestion** (plus tard) : prendre le contrôle d'un royaume.

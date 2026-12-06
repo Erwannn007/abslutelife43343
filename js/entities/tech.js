@@ -49,6 +49,8 @@ export const CULTURE = {
   samurai: { bronze: 1.4, iron: 1.5, steel: 1.8, writing: 1.5, masonry: 1.3, legend: 1.5 },
   goblin: { wheel: 1.8, market: 1.5, coinage: 1.5, engineering: 1.6, cartography: 1.4 },
   orc: { bronze: 1.8, iron: 1.8, steel: 1.6, engineering: 1.5, husbandry: 1.3, writing: 0.6, banking: 0.6 },
+  roman: { roads: 2, masonry: 1.6, engineering: 1.8, fortify: 1.5, writing: 1.4, iron: 1.3, steel: 1.2 },
+  ottoman: { market: 1.6, coinage: 1.6, banking: 1.4, steel: 1.5, engineering: 1.5, medicine: 1.4, cartography: 1.3 },
   bear: { husbandry: 1.8, agriculture: 1.5, masonry: 1.4, fortify: 1.4, medicine: 1.4 },
 };
 

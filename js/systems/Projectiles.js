@@ -14,6 +14,13 @@ export class Projectiles {
 
   // Tire depuis le soldat `a` vers sa cible (ou un point), selon la description `spec`.
   launch(a, target, spec) {
+    // tüfek : fumée et éclair au départ du coup
+    if (spec.kind === 'shot') {
+      const fx = this.game.effects, dx = target.x - a.x, dy = target.y - a.y, d = Math.hypot(dx, dy) || 1;
+      fx.dust(a.sx + ((dx - dy) / d) * 10, a.sy - 14 + ((dx + dy) / d) * 5, 8);
+      fx.sparks(a.sx, a.sy - 16, 5);
+      this.game.shake(1.5);
+    }
     for (let i = 0; i < (spec.count || 1); i++) {
       let tx = target.x, ty = target.y;
       if (spec.spread && i > 0) { tx += rand(-spec.spread, spec.spread); ty += rand(-spec.spread, spec.spread); }
@@ -49,7 +56,7 @@ export class Projectiles {
         // tir droit : touche le premier ennemi frôlé
         for (const o of g.grid.query(p.x, p.y, 0.6)) {
           if (o.alive && g.diplomacy.hostile(p.owner, o) && Math.hypot(o.x - p.x, o.y - p.y) < 0.55) {
-            g.combat.strike(p.owner, o, { mult: p.spec.mult, knock: p.kind === 'axe' ? 6 : 3 });
+            g.combat.strike(p.owner, o, { mult: p.spec.mult, knock: p.kind === 'axe' || p.kind === 'pilum' ? 6 : 3 });
             if (p.kind === 'bolt') g.effects.ring(sx, sy, 10, '#c87aff', 0.3);
             done = true;
             break;
@@ -95,6 +102,26 @@ export class Projectiles {
         b.fillStyle = '#dfe5ee';
         b.fillRect(Math.round(x + dx * 3), Math.round(y + dy * 3), 1, 1);
         b.fillRect(Math.round(x + dx * 4), Math.round(y + dy * 4), 1, 1);
+      } else if (p.kind === 'pilum') {
+        // pilum : longue hampe, long fer fin
+        let dx = (p.vx - p.vy) * 16, dy = (p.vx + p.vy) * 8;
+        const l = Math.hypot(dx, dy) || 1;
+        dx /= l; dy /= l;
+        b.fillStyle = '#2a1a0e';
+        for (let i = -6; i <= 5; i++) b.fillRect(Math.round(x + dx * i) - 1, Math.round(y + dy * i) - 1, 2, 2);
+        b.fillStyle = '#a87a52';
+        for (let i = -6; i <= 1; i++) b.fillRect(Math.round(x + dx * i), Math.round(y + dy * i), 1, 1);
+        b.fillStyle = '#9aa3b4';
+        for (let i = 2; i <= 5; i++) b.fillRect(Math.round(x + dx * i), Math.round(y + dy * i), 1, 1);
+        b.fillStyle = '#dfe5ee'; b.fillRect(Math.round(x + dx * 6), Math.round(y + dy * 6), 1, 1);
+      } else if (p.kind === 'shot') {
+        // balle de mousquet : trait de lumière très court
+        let dx = (p.vx - p.vy) * 16, dy = (p.vx + p.vy) * 8;
+        const l = Math.hypot(dx, dy) || 1;
+        dx /= l; dy /= l;
+        b.fillStyle = '#ffe07a';
+        for (let i = -3; i <= 0; i++) b.fillRect(Math.round(x + dx * i), Math.round(y + dy * i), 1, 1);
+        b.fillStyle = '#fff8e0'; b.fillRect(x, y, 2, 2);
       } else if (p.kind === 'axe') {
         // hache qui tournoie : manche + fer, 4 orientations
         const k = Math.floor(p.t * 16) % 4, dx = [1, 1, 0, -1][k], dy = [0, 1, 1, 1][k];

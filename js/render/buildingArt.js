@@ -5,9 +5,13 @@
 //  Gobelins : huttes rondes de terre sous un cône de chaume, totems de crânes
 //  Orcs     : longues maisons de planches noires sous des peaux tendues, défenses et pieux
 //  Ours     : cabanes de rondins sous des bardeaux, bois de cerf
+//  Romains  : domus de stuc blanc à soubassement rouge sous les tuiles, portique ; temple de
+//             marbre à colonnes et fronton ; remparts de pierre à chaînages de brique
+//  Ottomans : maisons à encorbellement (étage de colombages sur un rez de pierre), toit de
+//             tuiles en croupe ; grande salle à coupole de plomb, demi-coupoles et minaret
 // Une maison tient sur une case (16 unités). Repère : u, v au sol, z en haut.
 import { ramp, hash, hex } from './raster.js';
-import { box, cylinder, cone, capsule, gable, gableWall, pyramid, renderSolids } from './solids.js';
+import { box, cylinder, cone, capsule, ellipsoid, gable, gableWall, pyramid, renderSolids } from './solids.js';
 
 const PLASTER = ramp('#8f7f62', '#c2b08a', '#e3d4ae', '#f6ecd0');
 const TIMBER = ramp('#2e1c10', '#4a2e1a', '#6b4426', '#8a5c36');
@@ -27,8 +31,18 @@ const LACQ = ramp('#4a0c14', '#8a1626', '#c42838', '#ec5a5e');
 const BLUE = ramp('#1a2a4a', '#2a4474', '#3d62a0', '#5d88c8');
 const GOLD = ramp('#6b4a10', '#b0851e', '#e0b23a', '#ffe07a');
 const SHUTTER = ramp('#1c3a26', '#2a5636', '#3c7448', '#5a9462');
+const C_IRON = ramp('#1c1e24', '#33363e', '#4c505a', '#6c707c');
 const INTERIOR = [hex('#0c0806'), hex('#17100b'), hex('#221810'), hex('#2e2116')];
 const GLASS = hex('#1b2438'), GLINT = hex('#9fb6d8');
+const MARBLE = ramp('#8a8680', '#bcb8b0', '#e2ded4', '#faf8f2');
+const STUCCO = ramp('#9a8a70', '#cbbd9e', '#ecdfc2', '#fbf3df');
+const TEGULA = ramp('#4a1a0c', '#7e3018', '#b04a26', '#d8703e');
+const POMPEII = ramp('#3e0e0a', '#6e1a12', '#9a2a1c', '#c04a32');
+const LIME = ramp('#6e6450', '#a09478', '#c8bc9c', '#e8dec0');
+const LEAD = ramp('#2a3240', '#46526a', '#6a7a94', '#98a8c0');
+const TURQ = ramp('#0e3a3a', '#1a6262', '#2a8c88', '#58b8b0');
+const IMPERIAL = ramp('#240c34', '#4a1a64', '#723096', '#9c58c0');
+const EMERALD = ramp('#0a2a18', '#145a32', '#1e8a4a', '#46b46a');
 
 // Mur d'une boîte : matière + porte (face 'l' = côté +v) + fenêtres.
 // style : plaster | paper | planks | logs | stone
@@ -65,6 +79,25 @@ function wall(style, W, H, { door = [-2, 1.6, 6.5], windows = [], base = 0 } = {
       const row = Math.floor(z / 1.8), fr = z / 1.8 - row;
       if (corner) return fr < 0.5 ? Math.min(3, q.shade + 1) : Math.max(0, q.shade - 1);
       return fr < 0.22 ? Math.max(0, q.shade - 1) : fr > 0.75 ? Math.min(3, q.shade + 1) : q.shade;
+    }
+    if (style === 'stucco') { // stuc lisse, soubassement peint en rouge pompéien, corniche
+      if (z < base + 2.2) return POMPEII[q.shade];
+      if (H - z < 0.7) return Math.max(0, q.shade - 1);
+      return hash(q.x >> 1, q.y >> 1, 5) < 0.06 ? Math.max(0, q.shade - 1) : q.shade;
+    }
+    if (style === 'ashlar') { // grands blocs bien taillés
+      const row = Math.floor(z / 3.6), aa = a + (row & 1) * 2.6;
+      return z / 3.6 - row < 0.14 || ((aa % 5.2) + 5.2) % 5.2 < 0.3 ? Math.max(0, q.shade - 1) : q.shade;
+    }
+    if (style === 'banded') { // pierre et lits de brique alternés (remparts romains et ottomans)
+      const band = ((z % 6) + 6) % 6;
+      if (band < 1.4) return POMPEII[Math.max(1, q.shade - (((a + 20) % 1.6) < 0.3 ? 1 : 0))];
+      const row = Math.floor(z / 2.3), aa = a + (row & 1) * 1.7;
+      return z / 2.3 - row < 0.22 || ((aa % 3.4) + 3.4) % 3.4 < 0.35 ? Math.max(0, q.shade - 1) : q.shade;
+    }
+    if (style === 'frame') { // étage à colombages droits (maisons ottomanes)
+      if (corner || ((a + 40) % 3.2) < 0.5 || Math.abs(z - base - 0.4) < 0.5 || H - z < 0.6) return DARKWOOD[q.shade];
+      return q.shade;
     }
     if (style === 'stone') {
       const row = Math.floor(z / 3), aa = a + (row & 1) * 2;
@@ -195,6 +228,70 @@ const BUILD = {
       ];
     },
   },
+  roman: {
+    house: (v) => {
+      const W = 6.3, H = v % 2 ? 12 : 8.5;
+      const win = v % 2 ? [['r', -2, 0, 4, 6], ['r', -2, 0, 8, 10], ['l', 3, 5, 8, 10]] : [['r', -2.5, -0.5, 4, 6.5]];
+      return [
+        box(-W, W, -W, W, 0, H, STUCCO, wall('stucco', W, H, { door: [-1.8, 1.8, 6.5], windows: win })),
+        gable({ axis: 'u', a0: -W - 1.4, a1: W + 1.4, hw: W + 1.4, zb: H, rh: 4.5, ramp: TEGULA, kind: 'tile' }),
+        gableWall({ axis: 'u', a0: -W, a1: W, hw: W + 1.4, zb: H, rh: 4.5, wall: H, w: W, ramp: STUCCO }),
+        // petit portique : deux colonnes et un auvent de tuiles devant la porte
+        ...[-3.2, 3.2].map((u) => cylinder(u, W + 2, 0.75, 0, 7.2, MARBLE, (q) => (Math.abs(q.z - 6.8) < 0.5 ? Math.min(3, q.shade + 1) : q.shade))),
+        box(-4.2, 4.2, W, W + 3, 7.2, 8, MARBLE),
+        gable({ axis: 'u', a0: -4.4, a1: 4.4, c: W + 1.5, hw: 1.8, zb: 8, rh: 1.4, thick: 1, ramp: TEGULA, kind: 'tile' }),
+      ];
+    },
+    hall: () => {
+      // temple : podium, cella, péristyle de colonnes, fronton, statue dorée au faîte
+      const out = [
+        box(-9.5, 9.5, -9.5, 9.5, 0, 2.4, MARBLE, wall('ashlar', 9.5, 2.4, { door: null })),
+        box(-5, 5, 9.5, 11, 0, 1.2, MARBLE), box(-5, 5, 9.5, 10.2, 1.2, 2.4, MARBLE),            // marches
+        box(-6, 6, -7.5, 4.5, 2.4, 12.4, MARBLE, wall('ashlar', 6, 12.4, { door: [-2.2, 2.2, 9.5] })),
+        box(-8.8, 8.8, -8.8, 8.8, 12.4, 13.8, MARBLE, (q) => (Math.abs(q.z - 13.1) < 0.25 ? Math.max(0, q.shade - 1) : q.shade)),
+        gable({ axis: 'v', a0: -9.4, a1: 9.4, hw: 9.4, zb: 13.8, rh: 4.6, ramp: TEGULA, kind: 'tile' }),
+        gableWall({ axis: 'v', a0: -8.8, a1: 8.8, hw: 9.4, zb: 13.8, rh: 4.6, wall: 13.8, w: 8.8, ramp: MARBLE, mat: (q) => (q.z > 14.6 && q.face === 'l' ? Math.max(0, q.shade - 1) : q.shade) }),
+        capsule([0, 9.2, 18.6], [0, 9.2, 20], 0.9, GOLD),
+      ];
+      const fluted = (q) => ((((Math.atan2(q.v, q.u) * 8) % 1) + 1) % 1 < 0.2 ? Math.max(0, q.shade - 1) : q.z > 11.6 ? Math.min(3, q.shade + 1) : q.shade);
+      for (const u of [-7.6, -3.8, 0, 3.8, 7.6]) out.push(cylinder(u, 7.8, 0.95, 2.4, 12.4, MARBLE, fluted));
+      for (const v of [-7.6, -3.8, 0, 3.8]) for (const u of [-7.6, 7.6]) out.push(cylinder(u, v, 0.95, 2.4, 12.4, MARBLE, fluted));
+      out.push(...flag(-7.6, -7.6, 13.8, IMPERIAL));
+      return out;
+    },
+  },
+  ottoman: {
+    house: (v) => {
+      const W = 5.6, H0 = 5.2, H = 10.5, O = 1.2;
+      return [
+        box(-W, W, -W, W, 0, H0, LIME, wall('stone', W, H0, { door: [-1.8, 1.8, 4.8] })),
+        box(-W - O, W + O, -W - O, W + O, H0, H, STUCCO, wall('frame', W + O, H, { door: null, base: H0, windows: [['l', -4, -1.6, 6.8, 9.2], ['l', 1.6, 4, 6.8, 9.2], ['r', -1.2, 1.2, 6.8, 9.2]] })),
+        ...(v % 2
+          ? [gable({ axis: 'v', a0: -W - O - 1.4, a1: W + O + 1.4, hw: W + O + 1.4, zb: H, rh: 4.2, ramp: TEGULA, kind: 'tile' }),
+            gableWall({ axis: 'v', a0: -W - O, a1: W + O, hw: W + O + 1.4, zb: H, rh: 4.2, wall: H, w: W + O, ramp: STUCCO })]
+          : [pyramid(W + O + 1.6, H, 4.2, 1.6, TEGULA)]),
+        box(2, 3.4, -3.6, -2.2, H + 2, H + 6, STUCCO), // cheminée
+      ];
+    },
+    hall: () => {
+      // grande salle à coupole : salle de pierre, tambour, coupole de plomb nervurée, croissant d'or,
+      // demi-coupoles aux angles, minaret à balcon coiffé d'une flèche
+      const ribs = (q) => ((((Math.atan2(q.v, q.u) * 10) / (Math.PI * 2)) % 1 + 1) % 1 < 0.12 ? Math.max(0, q.shade - 1) : q.shade);
+      const out = [
+        box(-8, 8, -8, 8, 0, 10, LIME, wall('ashlar', 8, 10, { door: [-2.4, 2.4, 7.5], windows: [['l', -6.4, -4.4, 4, 7], ['l', 4.4, 6.4, 4, 7], ['r', -6.4, -4.4, 4, 7], ['r', 4.4, 6.4, 4, 7]] })),
+        box(-3.4, 3.4, 8, 9.4, 0, 9, TURQ, (q) => (q.face === 'l' && Math.abs(q.u) < 2 && q.z < 7.5 ? DOOR[q.shade] : q.shade)), // portail de faïence
+        cylinder(0, 0, 6.2, 10, 12.6, LIME, (q) => (q.z > 11 && q.z < 12 && ((((Math.atan2(q.v, q.u) * 12) / (Math.PI * 2)) % 1 + 1) % 1) < 0.35 ? GLASS : q.shade)),
+        ellipsoid(0, 0, 12.6, 6.4, 6.4, 6, LEAD, ribs, 12.6),
+        capsule([0, 0, 18.4], [0, 0, 20.4], 0.45, GOLD),
+        capsule([0, -1, 21], [0, -0.3, 22.6], 0.45, GOLD), capsule([0, 1, 21], [0, 0.3, 22.6], 0.45, GOLD), capsule([0, -1, 21], [0, 1, 21], 0.45, GOLD),
+      ];
+      for (const [u, v] of [[-6.2, -6.2], [6.2, -6.2], [-6.2, 6.2], [6.2, 6.2]]) out.push(ellipsoid(u, v, 10, 2.4, 2.4, 2.4, LEAD, null, 10));
+      out.push(cylinder(10, -9.5, 1.3, 0, 29, LIME, (q) => (Math.abs(q.z - 12) < 0.4 ? Math.max(0, q.shade - 1) : q.shade)));
+      out.push(cylinder(10, -9.5, 2, 21.5, 22.6, LIME), cone(10, -9.5, 1.6, 29, 36, LEAD, null, 1.4), capsule([10, -9.5, 36], [10, -9.5, 37.6], 0.35, GOLD));
+      out.push(...flag(-6.5, -6.5, 10, EMERALD));
+      return out;
+    },
+  },
 };
 
 // Marché (commun à tous les peuples, aux couleurs du peuple) : deux étals sous des auvents
@@ -202,6 +299,7 @@ const BUILD = {
 const AWNING = {
   knight: BLUE, samurai: LACQ, goblin: ramp('#1e2a08', '#3e5a10', '#6a8c1e', '#9cc54a'),
   orc: ramp('#2a1206', '#5a2a0e', '#8a4a1a', '#b8742c'), bear: ramp('#0e2a2c', '#1e5a5e', '#2e8288', '#5ab4b8'),
+  roman: IMPERIAL, ottoman: EMERALD,
 };
 const CLOTH = ramp('#8f7f62', '#c2b08a', '#e3d4ae', '#f6ecd0');
 const FRUIT = [ramp('#4a0c14', '#8a1626', '#c42838', '#ec5a5e'), ramp('#6b4a10', '#b0851e', '#e0b23a', '#ffe07a'), ramp('#1c3a26', '#2a5636', '#3c7448', '#5a9462')];
@@ -370,6 +468,52 @@ const WALLS = {
       out.push(along(axis, -6.4, 6.4, 1.2, 10.5, 12.2, LOGS));
       const [u, v] = at(axis, 0); out.push(capsule([u - (axis === 'u' ? 2.5 : 0), v - (axis === 'v' ? 2.5 : 0), 12.5], [u - (axis === 'u' ? 4.5 : 0), v - (axis === 'v' ? 4.5 : 0), 15.5], 0.4, BONE), capsule([u + (axis === 'u' ? 2.5 : 0), v + (axis === 'v' ? 2.5 : 0), 12.5], [u + (axis === 'u' ? 4.5 : 0), v + (axis === 'v' ? 4.5 : 0), 15.5], 0.4, BONE));
       if (closed) out.push(along(axis, -3.6, 3.6, 1, 0, 10, LOGS, wall('logs', 99, 10, { door: null })));
+      return out;
+    },
+  },
+  roman: {
+    run: (axis, a0, a1) => {
+      const H = 10.5, out = [along(axis, a0, a1, 2.3, 0, H, LIME, wall('banded', 99, H, { door: null }))];
+      for (let a = Math.ceil(a0 / 4) * 4; a <= a1 - 1.5; a += 4) out.push(along(axis, a, a + 2.2, 2.3, H, H + 2, LIME));
+      return out;
+    },
+    tower: () => {
+      const W = 4.8, H = 15.5;
+      return [
+        box(-W, W, -W, W, 0, H, LIME, wall('banded', W, H, { door: null, windows: [['l', -0.9, 0.9, 9.5, 12.5], ['r', -0.9, 0.9, 9.5, 12.5]] })),
+        pyramid(W + 1.4, H, 4.6, 1.6, TEGULA),
+        ...flag(0, 0, H + 4, IMPERIAL),
+      ];
+    },
+    gate: (axis, closed) => {
+      const H = 13, out = [];
+      for (const [b0, b1] of [[-HALF, -4.4], [4.4, HALF]]) out.push(along(axis, b0, b1, 2.8, 0, H, LIME, wall('banded', 99, H, { door: null })));
+      out.push(along(axis, -4.4, 4.4, 2.8, 9, H, LIME, wall('ashlar', 99, H, { door: null })));
+      out.push(along(axis, -4.6, 4.6, 3, 10.4, 11.4, GOLD));                       // inscription dorée
+      out.push(along(axis, -HALF, HALF, 3, H, H + 1, MARBLE));
+      if (closed) out.push(along(axis, -4.4, 4.4, 0.8, 0, 9, DOOR, (q) => ((((axis === 'u' ? q.u : q.v) + 20) % 2.2) < 0.4 || hash(q.x, q.y, 3) < 0.05 ? Math.max(0, q.shade - 1) : q.shade)));
+      return out;
+    },
+  },
+  ottoman: {
+    run: (axis, a0, a1) => {
+      const H = 11, out = [along(axis, a0, a1, 2.4, 0, H, LIME, wall('banded', 99, H, { door: null }))];
+      // merlons arrondis
+      for (let a = Math.ceil(a0 / 3.2) * 3.2 + 0.8; a <= a1 - 0.8; a += 3.2) { const [u, v] = at(axis, a); out.push(capsule([u, v, H + 0.6], [u, v, H + 1.6], 1.1, LIME)); }
+      return out;
+    },
+    tower: () => [
+      cylinder(0, 0, 4.8, 0, 15, LIME, wall('banded', 99, 15, { door: null })),
+      cylinder(0, 0, 5.3, 15, 16.2, LIME),
+      cone(0, 0, 5.6, 16.2, 23, LEAD, null, 1.6),
+      capsule([0, 0, 23], [0, 0, 24.6], 0.4, GOLD),
+    ],
+    gate: (axis, closed) => {
+      const out = [];
+      for (const a of [-5.6, 5.6]) { const [u, v] = at(axis, a); out.push(cylinder(u, v, 2.4, 0, 14, LIME, wall('banded', 99, 14, { door: null })), cone(u, v, 2.8, 14, 18.5, LEAD, null, 1.4)); }
+      out.push(along(axis, -3.4, 3.4, 2.2, 9.5, 12.5, LIME, wall('ashlar', 99, 12.5, { door: null })));
+      out.push(along(axis, -3.6, 3.6, 2.4, 9.6, 10.4, TURQ));                       // frise de faïence
+      if (closed) out.push(along(axis, -3.4, 3.4, 0.8, 0, 9.5, DOOR, (q) => (hash(Math.floor(q.z / 1.6), Math.floor((axis === 'u' ? q.u : q.v) / 1.6), 4) < 0.25 ? C_IRON[q.shade] : q.shade)));
       return out;
     },
   },

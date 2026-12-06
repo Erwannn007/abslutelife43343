@@ -66,6 +66,52 @@ export const UNIT_TYPES = {
     namesF: ['Tomoe', 'Nakano', 'Ginchiyo', 'Hangaku', 'Akemi', 'Sakura', 'Kaede', 'Yuki', 'Ayame', 'Chiyo', 'Hana', 'Masako', 'Ine', 'Rin', 'Tsubaki', 'Otsu'],
   },
 
+  roman: {
+    id: 'roman',
+    name: 'Légionnaire',
+    plural: 'Romains',
+    faction: 'rome',
+    model: 'roman',
+    civ: { model: 'villager', culture: 'rome' }, // villageois de ce peuple
+    stats: { hp: 120, armor: 3, damage: [10, 15], range: 0.7, cooldown: 1.05, speed: 1.3, block: 0.32, dodge: 0, mass: 1.35 },
+    levels: [
+      { title: 'Tiro', moves: ['thrust'] },
+      { title: 'Légionnaire', moves: ['thrust', 'bash'] },
+      { title: 'Vétéran', moves: ['thrust', 'bash', 'combo'] },
+      { title: 'Optio', moves: ['thrust', 'bash', 'combo', 'pilum'] },
+      { title: 'Centurion', moves: ['thrust', 'bash', 'combo', 'pilum', 'testudo'] },
+      { title: 'Tribun', moves: ['thrust', 'bash', 'combo', 'pilum', 'testudo', 'charge'] },
+      { title: 'Légat', moves: ['thrust', 'bash', 'combo', 'pilum', 'testudo', 'charge', 'rally'] },
+      { title: 'César', moves: ['thrust', 'bash', 'combo', 'pilum', 'testudo', 'charge', 'rally', 'imperium'] },
+    ],
+    names: ['Marcus', 'Gaius', 'Lucius', 'Titus', 'Quintus', 'Publius', 'Gnaeus', 'Decimus', 'Sextus', 'Aulus',
+      'Tiberius', 'Servius', 'Maximus', 'Cassius', 'Brutus', 'Severus', 'Hadrianus', 'Agrippa', 'Scipio', 'Varro'],
+    namesF: ['Julia', 'Livia', 'Cornelia', 'Claudia', 'Aurelia', 'Octavia', 'Valeria', 'Flavia', 'Agrippina', 'Lucretia', 'Portia', 'Antonia', 'Drusilla', 'Fulvia', 'Messalina', 'Tullia'],
+  },
+
+  ottoman: {
+    id: 'ottoman',
+    name: 'Janissaire',
+    plural: 'Ottomans',
+    faction: 'ottomans',
+    model: 'ottoman',
+    civ: { model: 'villager', culture: 'ottoman' }, // villageois de ce peuple
+    stats: { hp: 100, armor: 1, damage: [12, 18], range: 0.8, cooldown: 0.95, speed: 1.55, block: 0.05, dodge: 0.1, mass: 1.1 },
+    levels: [
+      { title: 'Azap', moves: ['kilij'] },
+      { title: 'Janissaire', moves: ['kilij', 'slash2'] },
+      { title: 'Sipahi', moves: ['kilij', 'slash2', 'combo'] },
+      { title: 'Ağa', moves: ['kilij', 'slash2', 'combo', 'tufek'] },
+      { title: 'Bey', moves: ['kilij', 'slash2', 'combo', 'tufek', 'spin'] },
+      { title: 'Pacha', moves: ['kilij', 'slash2', 'combo', 'tufek', 'spin', 'mehter'] },
+      { title: 'Grand Vizir', moves: ['kilij', 'slash2', 'combo', 'tufek', 'spin', 'mehter', 'volley'] },
+      { title: 'Sultan', moves: ['kilij', 'slash2', 'combo', 'tufek', 'mehter', 'volley', 'conquest'] },
+    ],
+    names: ['Osman', 'Orhan', 'Murad', 'Bayezid', 'Mehmed', 'Selim', 'Süleyman', 'Ahmed', 'Mustafa', 'Ibrahim',
+      'Kemal', 'Hayreddin', 'Turgut', 'Evrenos', 'Mahmud', 'Ali', 'Hasan', 'Yusuf', 'Kasım', 'Davud'],
+    namesF: ['Hürrem', 'Mihrimah', 'Kösem', 'Nurbanu', 'Safiye', 'Hafsa', 'Gülbahar', 'Mahidevran', 'Turhan', 'Ayşe', 'Fatma', 'Zeynep', 'Leyla', 'Esma', 'Şah', 'Hatice'],
+  },
+
   goblin: {
     id: 'goblin',
     name: 'Gobelin',

@@ -15,7 +15,7 @@ if ('serviceWorker' in navigator) {
 if (location.hash === '#demo') {
   // un campement de chaque peuple, quelques villageois, et des soldats pour animer la carte
   game.newWorld('small');
-  const w = game.world, types = ['knight', 'samurai', 'goblin', 'orc', 'bear'];
+  const w = game.world, types = ['knight', 'samurai', 'roman', 'ottoman', 'goblin', 'orc', 'bear'];
   types.forEach((t, k) => {
     const a = (k / types.length) * Math.PI * 2, cx = w.w / 2 + Math.cos(a) * 14, cy = w.h / 2 + Math.sin(a) * 14;
     for (let i = 0; i < 5; i++) game.spawnUnit(t, cx + (i % 3) * 0.8, cy + Math.floor(i / 3) * 0.8, 0);

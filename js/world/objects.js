@@ -27,8 +27,11 @@ export const OBJECTS = [
 ];
 
 // Maison et grande salle de chaque peuple : house_knight, hall_orc…
-export const PEOPLES = ['knight', 'samurai', 'goblin', 'orc', 'bear'];
-for (const people of PEOPLES) {
+// Les peuples d'origine d'abord ; un peuple ajouté plus tard reçoit tous ses objets en fin de liste
+// (addPeople), pour que les numéros des sauvegardes ne bougent jamais.
+const FIRST = ['knight', 'samurai', 'goblin', 'orc', 'bear'];
+export const PEOPLES = [...FIRST, 'roman', 'ottoman'];
+function addBase(people) {
   for (const [kind, name] of [['house', 'Maison'], ['hall', 'Grande salle']]) {
     const id = OBJECTS.length, key = `${kind}_${people}`;
     OBJECTS.push({ id, key, name, art: key, solid: true, building: true, kind, people, res: {} });
@@ -46,9 +49,11 @@ for (const people of PEOPLES) {
     }
   }
 }
-
-// Ajoutés après coup : toujours en fin de liste (les numéros des sauvegardes ne bougent pas)
-for (const people of PEOPLES) OBJECTS.push({ id: OBJECTS.length, key: `market_${people}`, name: 'Marché', art: `market_${people}`, solid: true, building: true, kind: 'market', people, res: {} });
+const addMarket = (people) => OBJECTS.push({ id: OBJECTS.length, key: `market_${people}`, name: 'Marché', art: `market_${people}`, solid: true, building: true, kind: 'market', people, res: {} });
+for (const people of FIRST) addBase(people);
+for (const people of FIRST) addMarket(people); // marchés : ajoutés après coup
+// nouveaux peuples (Romains, Ottomans…) : toujours en fin de liste
+for (const people of PEOPLES.slice(FIRST.length)) { addBase(people); addMarket(people); }
 
 // Ce que chaque métier récolte (clés d'objets), et ce que ça rapporte.
 export const HARVEST = {

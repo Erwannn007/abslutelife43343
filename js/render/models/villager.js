@@ -1,5 +1,6 @@
 // Villageois humains (port des habitants de BRAINLESS) : hommes, femmes, enfants, anciens,
-// avec leur métier (outil, tenue). Deux cultures : 'west' (Royaume) et 'east' (Shogunat).
+// avec leur métier (outil, tenue). Cultures : 'west' (Royaume), 'east' (Shogunat), 'rome' (Empire
+// romain : tuniques à clavi, stola, sandales) et 'ottoman' (chalvar, ceinture, turban, voile).
 import { rotZ, add, ik, hash, ramp } from '../raster.js';
 import { C, TAU, front, heightOn, keyed, applyBlood, applyFall, liftAll, weapon, applyVariant, workPose, HUMAN_ANIMS, WORK_ANIMS } from './common.js';
 
@@ -12,6 +13,8 @@ const TEAL = ramp('#163a3a', '#245858', '#357a74', '#52a094');
 const OCHRE = ramp('#4a3010', '#7a5420', '#a87a34', '#d0a050');
 const MAROON = ramp('#3a1018', '#622030', '#8a3442', '#b0505c');
 const KIMONO = [C.INDIGO, ramp('#3a1a1a', '#6a2a26', '#94403a', '#c06050'), TEAL, ramp('#2a2a1a', '#4a4a2c', '#6a6a40', '#90905a')];
+const TERRA = ramp('#4a2014', '#7a3a22', '#a85a36', '#d0805a');
+const SKY = ramp('#2a3e56', '#466a8a', '#6a94b4', '#9cc0d8');
 const CHECK = ramp('#3a0a10', '#7a1620', '#b02a30', '#d85a58');
 
 const TOOLS = {
@@ -36,32 +39,47 @@ export function slaveLook(L) {
 
 export function civLook(who) {
   const { sex, age, job, seed, culture } = who;
-  const east = culture === 'east', fem = sex === 'female';
+  const east = culture === 'east', rome = culture === 'rome', ott = culture === 'ottoman', fem = sex === 'female';
+  const skin = pick(SKINS, seed, 1);
   const L = {
     scale: age === 'child' ? 0.66 : fem ? 0.95 : 1,
     head: age === 'child' ? 3.7 : 3.1,
-    skin: pick(SKINS, seed, 1),
+    skin,
     hair: age === 'elder' ? GREY : pick(HAIRS, seed, 2),
-    legs: east ? C.INDIGO : BROWN,
-    shoe: east ? C.STRAW : C.SHOE,
-    top: east ? pick(KIMONO, seed, 3) : pick([GREEN, BROWN, C.CREAM, TEAL, OCHRE, MAROON], seed, 3),
+    legs: east ? C.INDIGO : rome ? skin : ott ? pick([C.CREAM, C.INDIGO, MAROON, TEAL], seed, 9) : BROWN,
+    shoe: east ? C.STRAW : rome ? C.LEATHER : ott ? pick([C.RED, OCHRE], seed, 10) : C.SHOE,
+    top: east ? pick(KIMONO, seed, 3) : rome ? pick([C.CREAM, C.CREAM, OCHRE, TERRA, SKY], seed, 3) : ott ? pick([TEAL, MAROON, C.INDIGO, GREEN, OCHRE], seed, 3) : pick([GREEN, BROWN, C.CREAM, TEAL, OCHRE, MAROON], seed, 3),
     weapon: age === 'adult' ? TOOLS[job] || null : age === 'elder' ? { kind: 'cane' } : null,
     twoHand: ['lumberjack', 'miner', 'farmer', 'fisher'].includes(job),
     bent: age === 'elder' ? 1.6 : 0,
     culture,
   };
-  if (fem && age !== 'child') {
+  if (rome) {
+    // tunique à bandes (clavi) ; la femme porte la stola longue et parfois la palla sur la tête
+    L.clavi = pick([C.RED, MAROON, C.INDIGO], seed, 11);
+    if (fem && age !== 'child') { L.dress = pick([C.CREAM, TEAL, MAROON, C.RED, SKY], seed, 4); L.scarf = hash(seed, 5, 1) < 0.5 ? pick([C.CREAM, TERRA, C.INDIGO], seed, 6) : null; }
+    else { L.dress = L.top; L.short = true; }
+    if (job === 'farmer' || job === 'fisher' || job === 'herder') L.hat = 'straw';
+    else if (job === 'builder') L.apron = C.LEATHER;
+  } else if (ott) {
+    // chalvar, large ceinture de tissu ; turban pour les hommes, voile pour les femmes
+    L.sash = pick([C.RED, C.CREAM, OCHRE, GREEN], seed, 12);
+    if (fem && age !== 'child') { L.dress = pick([C.RED, MAROON, TEAL, C.INDIGO, SKY], seed, 4); L.scarf = pick([C.CREAM, C.RED, TEAL, OCHRE], seed, 6); }
+    else if (age === 'elder') L.dress = L.top;
+    if (!fem && age !== 'child') L.hat = job === 'miner' || job === 'builder' || job === 'lumberjack' ? null : 'turban';
+    if (!fem && age !== 'child') L.headband = !L.hat;
+  } else if (fem && age !== 'child') {
     L.dress = east ? L.top : pick([C.RED, MAROON, TEAL, C.INDIGO], seed, 4);
     if (!east) { L.top = C.CREAM; L.apron = C.CREAM; L.scarf = hash(seed, 5, 1) < 0.5 ? pick([C.RED, TEAL, OCHRE], seed, 6) : null; }
     else L.bun = true;
   }
   if (!fem && age === 'elder') L.beard = GREY;
-  if (!fem && age === 'adult' && hash(seed, 7, 1) < 0.3) L.beard = L.hair;
+  if (!fem && age === 'adult' && hash(seed, 7, 1) < (ott ? 0.7 : rome ? 0.15 : 0.3)) L.beard = L.hair;
   if (east) {
     if (job === 'farmer' || job === 'fisher' || job === 'gatherer') L.hat = 'kasa';
     else if (job === 'builder' || job === 'miner' || job === 'lumberjack') L.headband = true;
     L.obi = true;
-  } else {
+  } else if (!rome && !ott) {
     if (job === 'farmer' || job === 'fisher') L.hat = 'straw';
     else if (job === 'miner') L.hat = 'cap';
     else if (job === 'lumberjack') L.checks = true;
@@ -71,7 +89,7 @@ export function civLook(who) {
   if (job === 'merchant' && age === 'adult') {
     if (!fem) L.top = pick([MAROON, TEAL, C.INDIGO], seed, 8);
     L.scarf = C.GOLD || OCHRE;
-    L.hat = east ? 'kasa' : 'cap';
+    L.hat = east ? 'kasa' : ott ? 'turban' : 'cap';
   }
   return L;
 }
@@ -140,14 +158,16 @@ function parts(P, L) {
       if (L.apron && front(p, 0.45) && Math.abs(p.ex) < p.r * 0.5) return L.apron[Math.min(3, p.shade + 1)];
       if (L.checks && ((((p.x >> 1) + (p.y >> 1)) & 1) === 0)) return CHECK[p.shade]; // chemise à carreaux
       if (L.obi && Math.abs(p.t - 0.12) < 0.09) return C.CREAM[Math.max(1, p.shade)];
+      if (L.sash && p.t < 0.24) return L.sash[p.shade];                                                      // ceinture ottomane
+      if (L.clavi && front(p, 0.3) && Math.abs(Math.abs(p.ex / p.r) - 0.36) < 0.08) return L.clavi[p.shade]; // clavi romains
       if (L.culture === 'east' && front(p, 0.5) && Math.abs(p.ex / p.r + (p.t - 0.7) * 0.8) < 0.08) return Math.max(0, p.shade - 1); // col croisé du kimono
-      if (Math.abs(p.t - 0.05) < 0.08 && !L.obi) return BROWN[Math.max(1, p.shade)];
+      if (Math.abs(p.t - 0.05) < 0.08 && !L.obi && !L.sash) return BROWN[Math.max(1, p.shade)];
       return p.shade;
     },
   });
   if (L.dress) {
     const hem = P.hem || 0;
-    parts.push({ a: U([0, 0, 12.5]), b: [hem * 0.7, 0.3 + lean * 0.3 + Math.abs(hem) * 0.5, 3.4 + P.bob * 0.5], r1: 3, r2: 4, ramp: L.dress, group: 1,
+    parts.push({ a: U([0, 0, 12.5]), b: [hem * 0.7, 0.3 + lean * 0.3 + Math.abs(hem) * 0.5, (L.short ? 7.2 : 3.4) + P.bob * 0.5], r1: 3, r2: 4, ramp: L.dress, group: 1,
       tex: (p) => (L.apron && front(p, 0.45) && Math.abs(p.ex) < p.r * 0.45 && p.t < 0.85 ? L.apron[Math.min(3, p.shade + 1)] : p.shade) });
   }
 
@@ -191,6 +211,9 @@ function parts(P, L) {
   } else if (L.hat === 'kasa') {
     parts.push({ a: add(head, [0, 0, hr * 0.55]), b: add(head, [0, 0, hr * 1.4]), r1: hr + 2.6, r2: 0.4, ramp: C.STRAW, group: 10,
       tex: (p) => (hash(p.x, p.y, 8) < 0.12 ? Math.max(0, p.shade - 1) : p.shade) });
+  } else if (L.hat === 'turban') {
+    parts.push({ a: add(head, [0, -0.1, hr * 0.45]), r1: hr * 0.98, ramp: C.CREAM, group: 10,
+      tex: (p) => (front(p, -0.2) && heightOn(p) < 0.4 ? null : ((heightOn(p) * 3 + (p.ex / p.r) * 1.4 + 20) % 1 < 0.16 ? Math.max(0, p.shade - 1) : p.shade)) });
   } else if (L.hat === 'cap') {
     parts.push({ a: add(head, [0, -0.2, 0.6]), r1: hr + 0.25, ramp: C.LEATHER, group: 10, tex: (p) => (heightOn(p) < 0.4 ? null : p.shade) });
   }

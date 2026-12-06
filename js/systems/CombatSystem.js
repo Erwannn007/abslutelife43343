@@ -65,10 +65,10 @@ export class CombatSystem {
     const color = b.r ? '#ffb347' : '#ff4a3a';
     const who = b.r ? g.grid.query(a.x, a.y, b.r).filter((o) => o.alive && !g.diplomacy.hostile(a, o) && Math.hypot(o.x - a.x, o.y - a.y) <= b.r) : [a];
     if (!who.includes(a)) who.push(a);
-    for (const o of who) o.buff = { damage: b.damage, speed: b.speed, left: b.dur, color };
-    fx.ring(a.sx, a.sy, (b.r || 1.4) * 22, color, 0.6);
+    for (const o of who) o.buff = { damage: b.damage, speed: b.speed, guard: b.guard || 0, left: b.dur, color: b.color || color };
+    fx.ring(a.sx, a.sy, (b.r || 1.4) * 22, b.color || color, 0.6);
     fx.ring(a.sx, a.sy, 18, '#ffe0c0', 0.4);
-    fx.text(a.sx, a.sy - 46, b.r ? 'Cri de guerre !' : 'Fureur !', color, true);
+    fx.text(a.sx, a.sy - 46, b.label || (b.r ? 'Cri de guerre !' : 'Fureur !'), b.color || color, true);
     g.shake(4);
   }
 
@@ -137,6 +137,7 @@ export class CombatSystem {
     }
 
     let dmg = rand(a.stats.damage[0], a.stats.damage[1]) * hit.mult * a.damageMul;
+    if (t.buff && t.buff.guard) dmg *= t.buff.guard; // tortue romaine : boucliers serrés
     // courageux : plus fort quand il est en infériorité numérique
     if (a.temper.braveBonus && g.ai.enemiesNear(a, 2.5) > g.ai.count(a, 2.5, false) + 1) dmg *= a.temper.braveBonus;
     const crit = Math.random() < (hit.crit ?? 0.1) + (a.stats.crit || 0);

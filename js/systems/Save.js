@@ -330,7 +330,15 @@ export function deserialize(game, bytes) {
       Object.assign(k, { settlements: [], king: null, founded: 0, kings: [], player: false, policy: {}, fallen: false, captains: [] });
       D.assign(k, r, skipT);
       k.faction = k.type.faction;
+      k._bonus = null;
     }
+  }
+  // 3 bis) les vivants une fois leur royaume relu : la vie dépend de ses techniques (médecine, acier)
+  for (const [kind, r] of doc.ents) {
+    if (kind !== 'u' || r.g || r.hp == null) continue;
+    const u = D.units.get(r.id);
+    u.setLevel(u.level || 1);
+    u.hp = Math.min(u.maxHp, r.hp);
   }
 
   // 4) les systèmes

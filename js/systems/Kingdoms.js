@@ -16,7 +16,7 @@ const PLAN_EVERY = 1.5;   // secondes entre deux décisions de chantier
 const MAX_HOUSES = 12;
 const MAX_SETTLEMENTS = 8;
 // Remparts : solidité d'un pan selon le peuple (pierre, plâtre, pieux…)
-export const WALL_HP = { knight: 170, samurai: 140, goblin: 80, orc: 110, bear: 120 };
+export const WALL_HP = { knight: 170, samurai: 140, goblin: 80, orc: 110, bear: 120, roman: 190, ottoman: 170 };
 
 export class Kingdoms {
   constructor(game) {
