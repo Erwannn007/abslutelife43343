@@ -84,6 +84,7 @@ export class Grass {
   draw(b, tx, ty, t) {
     const o = (ty * this.world.w + tx) * 4, D = this.data;
     if (!D[o]) return;
+    if (this.world.road[ty * this.world.w + tx] >= 60) return; // foulée par les passants (TRAIL)
     const x = tx + D[o + 1], y = ty + D[o + 2];
     const sx = (x - y) * 16, sy = (x + y) * 8 - this.world.level(tx, ty) * 8;
     const v = D[o + 3] | 0;

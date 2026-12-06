@@ -1,8 +1,9 @@
 import { CONFIG } from '../config.js';
 import { TILES, MAX_LEVEL } from '../world/tiles.js';
-import { tileBuffer, waterBuffer } from './tileArt.js';
+import { tileBuffer, waterBuffer, roadBuffer } from './tileArt.js';
 import { hash } from './raster.js';
 import { STAGES } from './seasonMix.js';
+import { TRAIL } from '../world/World.js';
 
 const N = 8;                    // tuiles par côté de morceau
 const TOP = MAX_LEVEL * 8;      // marge en haut pour les cases surélevées
@@ -55,7 +56,8 @@ export class Terrain {
     if (from === this.from && to === this.to) return;
     this.from = from; this.to = to;
     for (const [k, c] of this.art) {
-      const ch = k.charCodeAt(0) - 48;
+      let ch = k.charCodeAt(0) - 48;
+      if (k[0] === 'r') ch = k.charCodeAt(k.length - 1) - 48; // routes : la saison est à la fin
       if (ch >= 0 && ch < 4 && ch !== from && ch !== to) { c.width = 0; c.height = 0; this.art.delete(k); }
     }
   }
@@ -76,6 +78,13 @@ export class Terrain {
       }
     }
     return i * 2;
+  }
+
+  roadArt(stage, mask, v, season) {
+    const key = `r${stage}|${mask}|${v}|${season}`;
+    let c = this.art.get(key);
+    if (!c) { c = toCanvas(roadBuffer(stage, mask, v, season)); this.art.set(key, c); }
+    return c;
   }
 
   waterArt(id, v, f) {
@@ -138,7 +147,7 @@ export class Terrain {
     if (mix.blending) this.builds -= 3; // le fondu demande plus de cuissons
     const st = mix.stage / STAGES;
     for (const [cx, cy, o] of vis) {
-      const ci = cy * this.ncx + cx, base = (cy * 4096 + cx) * 64;
+      const ci = cy * this.ncx + cx, base = (ci * 4096 + (this.world.ver[cy * this.world.cw + cx] & 4095)) * 64;
       let from = mix.from, stage = mix.stage;
       if (stage) {
         const r = this.range(cx, cy);
@@ -178,6 +187,17 @@ export class Terrain {
           const edge = tx === w.w - 1 || ty === w.h - 1;
           const season = stage && thr[ty * w.w + tx] < st ? to : from;
           ctx.drawImage(this.tileArt(id, v, lv * 8 + (edge ? EDGE_H : 0), season), x, y);
+          const i = ty * w.w + tx, rs = w.road[i] >= TRAIL ? w.roadStage(i) : 0;
+          if (rs) {
+            // bras vers les voisins de même hauteur qui ont une route
+            let mask = 0;
+            const link = (j, bit) => { if (w.road[j] >= TRAIL && w.levels[j] === lv && !TILES[w.tiles[j]].liquid) mask |= bit; };
+            if (ty > 0) link(i - w.w, 1);
+            if (tx < w.w - 1) link(i + 1, 2);
+            if (ty < w.h - 1) link(i + w.w, 4);
+            if (tx > 0) link(i - 1, 8);
+            ctx.drawImage(this.roadArt(rs, mask, v & 3, season), x, y);
+          }
         }
       }
     }

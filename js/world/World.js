@@ -1,6 +1,10 @@
 import { TILES } from './tiles.js';
 import { OBJECTS } from './objects.js';
 
+// usure d'un sentier, d'un chemin ; au-delà de BUILT, une route tracée exprès (rues, routes
+// commerciales) qui ne s'efface pas ; les passants seuls ne dépassent jamais WORN
+export const TRAIL = 60, ROAD = 150, WORN = 190, BUILT = 210;
+
 // Le monde : grille de cases avec un type de sol, une hauteur (marches de 8 px) et un
 // objet éventuel (arbre, rocher…). Positions des entités en tuiles.
 export class World {
@@ -16,6 +20,53 @@ export class World {
     this.owner = new Uint16Array(w * h); // case -> id de la colonie qui la possède (territoire)
     this.ownerVersion = 0;
     this._walk = null;                   // case praticable (1 octet par case), tenue à jour par setObj
+    // routes : usure du sol (0..255) laissée par les passants, pavage (chaussées)
+    this.road = new Uint8Array(w * h);
+    this.pave = new Uint8Array(w * h);
+    // version de chaque bloc de 8×8 cases : le sol est redessiné quand une route y change
+    this.cw = Math.ceil(w / 8);
+    this.ver = new Uint16Array(this.cw * Math.ceil(h / 8));
+  }
+
+  // ---- routes
+  // palier d'une case : 0 rien, 1 sentier, 2 chemin, 3 route pavée
+  roadStage(i) { const v = this.road[i]; return v >= ROAD ? (this.pave[i] ? 3 : 2) : v >= TRAIL ? 1 : 0; }
+
+  // un passant use le sol (n = 1, un marchand et sa bête plus)
+  wear(x, y, n = 1) {
+    const i = (y | 0) * this.w + (x | 0), v = this.road[i];
+    if (v >= WORN) return;
+    const nv = v + n > WORN ? WORN : v + n;
+    this.road[i] = nv;
+    if ((v < TRAIL) !== (nv < TRAIL) || (v < ROAD) !== (nv < ROAD)) this.touch(i);
+  }
+
+  // le bloc de la case et ceux d'à côté (les bras des routes voisines changent aussi)
+  // trace une route (rue, route commerciale) sur une suite de cases
+  layRoad(cells, v = BUILT) {
+    for (const c of cells) {
+      const i = (c.y | 0) * this.w + (c.x | 0);
+      if (i < 0 || i >= this.road.length || TILES[this.tiles[i]].liquid) continue;
+      if (this.road[i] >= v) continue;
+      const s0 = this.roadStage(i);
+      this.road[i] = v;
+      if (this.roadStage(i) !== s0) this.touch(i);
+    }
+  }
+
+  touch(i) {
+    const tx = i % this.w, ty = (i - tx) / this.w, H = this.ver.length / this.cw;
+    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const bx = (tx + dx) >> 3, by = (ty + dy) >> 3;
+      if ((bx !== tx >> 3 || by !== ty >> 3 || (!dx && !dy)) && bx >= 0 && by >= 0 && bx < this.cw && by < H) this.ver[by * this.cw + bx]++;
+    }
+  }
+
+  // vitesse sur la case (sentier, chemin, route pavée)
+  roadSpeed(x, y) {
+    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return 1;
+    const i = (y | 0) * this.w + (x | 0), v = this.road[i];
+    return v < TRAIL ? 1 : v < ROAD ? 1.12 : this.pave[i] ? 1.35 : 1.22;
   }
 
   // Pose (ou retire, id = 0) un objet, avec sa réserve de ressources.
@@ -69,7 +120,7 @@ export class World {
     }
     const P = this.pf, G = P.g, FROM = P.from, SEEN = P.seen, SHUT = P.shut;
     if (++P.stamp >= 0xfffffff0) { SEEN.fill(0); SHUT.fill(0); P.stamp = 1; }
-    const st = P.stamp, lv = this.levels, ok = this.walkGrid();
+    const st = P.stamp, lv = this.levels, ok = this.walkGrid(), rd = this.road;
     const start = sy * W + sx, goal = gy * W + gx;
     let heap = P.heap, hf = P.hf, hn = 0;
     const push = (node, f) => {
@@ -125,7 +176,8 @@ export class World {
           if (ni !== goal && !ok[ni]) continue;
           if (dx && dy && (!ok[cy * W + nx] || !ok[ny * W + cx])) continue;
           const d = lv[ni] - lc;
-          const ng = gc + (dx && dy ? 1.414 : 1) + (d < 0 ? -d : d) * 0.5;
+          // on préfère les routes (les chemins se renforcent d'eux-mêmes)
+          const rv = rd[ni], ng = gc + (dx && dy ? 1.414 : 1) * (rv >= ROAD ? 0.6 : rv >= TRAIL ? 0.8 : 1) + (d < 0 ? -d : d) * 0.5;
           if (SEEN[ni] === st && G[ni] <= ng) continue;
           SEEN[ni] = st; G[ni] = ng; FROM[ni] = cur;
           push(ni, ng + hdist(nx, ny));

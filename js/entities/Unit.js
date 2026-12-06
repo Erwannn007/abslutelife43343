@@ -152,7 +152,8 @@ export class Unit {
   get traitLabels() { return this.persona.traits.map((t) => TRAITS[t].label); }
 
   // Multiplicateurs du moment (fureur, rage).
-  get damageMul() { return (this.buff ? this.buff.damage : 1) * (this.raging ? 1.35 : 1) * this.morale; }
+  // armes du royaume (bronze, fer, acier : systems/Tech.js)
+  get damageMul() { const k = this.home && this.home.kingdom; return (this.buff ? this.buff.damage : 1) * (this.raging ? 1.35 : 1) * this.morale * (k && this.role === 'soldier' ? k.bonus.atk : 1); }
   // en campagne, les chevaux de la colonie portent les guerriers (systems/Fauna.js recense _horses)
   get speedMul() { return (this.buff ? this.buff.speed : 1) * (this.raging ? 1.15 : 1) * (this.raid && this.home && this.home._horses ? 1.2 : 1); }
 
@@ -170,6 +171,8 @@ export class Unit {
       s.speed *= this.ageGroup === 'adult' ? 0.9 : 0.75;
       if (this.role === 'slave') s.speed *= 0.8; // les fers aux chevilles
     }
+    const kb = this.home && this.home.kingdom && this.home.kingdom.bonus; // médecine, acier
+    if (kb && kb.hp !== 1) this.stats.hp = Math.round(this.stats.hp * kb.hp);
     this.maxHp = this.stats.hp;
     this.refreshLook();
     this.hp = Math.min(this.maxHp, Math.round(this.maxHp * Math.min(1, ratio + 0.35)));
@@ -318,7 +321,13 @@ export class Unit {
       const st = w.steer(this.x, this.y, this.vx, this.vy, this.steerSide || 1);
       if (st) { this.vx = st[0]; this.vy = st[1]; if (st[2]) this.steerSide = st[2]; }
     }
-    const nx = this.x + (this.vx + this.kx) * dt, ny = this.y + (this.vy + this.ky) * dt;
+    // les routes : on y va plus vite, et en marchant on les trace (sentiers, puis chemins)
+    let rs = 1;
+    if ((this.vx || this.vy) && this.z <= 0.5) {
+      rs = w.roadSpeed(this.x, this.y);
+      if (this.alive && Math.random() < dt * 1.6) w.wear(this.x, this.y, this.job === 'merchant' ? 3 : 1);
+    }
+    const nx = this.x + (this.vx * rs + this.kx) * dt, ny = this.y + (this.vy * rs + this.ky) * dt;
     if (w.walkable(nx, ny)) { this.x = nx; this.y = ny; }
     else if (w.walkable(nx, this.y)) this.x = nx;
     else if (w.walkable(this.x, ny)) this.y = ny;

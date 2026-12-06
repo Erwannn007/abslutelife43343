@@ -279,6 +279,11 @@ const LOAD_ART = {
   iron: (a) => [{ a: add(a, [0, 0, 1.3]), r1: 1.4, ramp: ramp('#2e1a10', '#6e3a1e', '#a55a2e', '#d88a5a') }],
   gold: (a) => [{ a: add(a, [0, 0, 1.3]), r1: 1.3, ramp: C.GOLD }],
   food: (a) => [{ a: add(a, [0, 0, 1.2]), r1: 1.6, ramp: C.STRAW, tex: (p) => (p.nz > 0.6 && hash(p.x, p.y, 5) < 0.5 ? [200, 30, 50] : p.shade) }],
+  // marchandises : ballot de toile ficelé sur un coffret
+  goods: (a) => [
+    { a: add(a, [0, 0, 0.6]), b: add(a, [0, 0, 1.6]), r1: 1.7, ramp: C.WOOD, tex: (p) => (Math.abs(p.t - 0.5) < 0.12 ? 3 : p.shade) },
+    { a: add(a, [-0.4, 0.1, 3]), r1: 1.9, ramp: ramp('#5a3a24', '#8a6040', '#b88a5e', '#dcb88a'), tex: (p) => (Math.abs(p.x - a[0] + 0.4) < 0.35 || Math.abs(p.z - a[2] - 3) < 0.3 ? [120, 30, 30] : p.shade) },
+  ],
 };
 
 // ---------------------------------------------------------------- variantes d'individu

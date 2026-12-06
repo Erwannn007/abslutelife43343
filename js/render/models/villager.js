@@ -67,6 +67,12 @@ export function civLook(who) {
     else if (job === 'lumberjack') L.checks = true;
     else if (job === 'builder') L.apron = C.LEATHER;
   }
+  // marchand : habit de belle couleur, écharpe dorée, chapeau de voyage
+  if (job === 'merchant' && age === 'adult') {
+    if (!fem) L.top = pick([MAROON, TEAL, C.INDIGO], seed, 8);
+    L.scarf = C.GOLD || OCHRE;
+    L.hat = east ? 'kasa' : 'cap';
+  }
   return L;
 }
 

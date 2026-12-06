@@ -197,6 +197,38 @@ const BUILD = {
   },
 };
 
+// Marché (commun à tous les peuples, aux couleurs du peuple) : deux étals sous des auvents
+// rayés, marchandises sur le comptoir, caisses, tonneau et sacs.
+const AWNING = {
+  knight: BLUE, samurai: LACQ, goblin: ramp('#1e2a08', '#3e5a10', '#6a8c1e', '#9cc54a'),
+  orc: ramp('#2a1206', '#5a2a0e', '#8a4a1a', '#b8742c'), bear: ramp('#0e2a2c', '#1e5a5e', '#2e8288', '#5ab4b8'),
+};
+const CLOTH = ramp('#8f7f62', '#c2b08a', '#e3d4ae', '#f6ecd0');
+const FRUIT = [ramp('#4a0c14', '#8a1626', '#c42838', '#ec5a5e'), ramp('#6b4a10', '#b0851e', '#e0b23a', '#ffe07a'), ramp('#1c3a26', '#2a5636', '#3c7448', '#5a9462')];
+function market(people) {
+  const A = AWNING[people] || BLUE;
+  // auvent rayé : une bande sur deux en toile claire
+  const stripes = (axis) => (q) => ((((axis === 'u' ? q.u : q.v) + 20) / 2.2) | 0) % 2 ? CLOTH[q.shade] : A[q.shade];
+  const stall = (axis, c) => {
+    const P = [];
+    const at = (a, w, z) => (axis === 'u' ? [a, c + w, z] : [c + w, a, z]);
+    const bx = (a0, a1, w0, w1, z0, z1, R, mat) => (axis === 'u' ? box(a0, a1, c + w0, c + w1, z0, z1, R, mat) : box(c + w0, c + w1, a0, a1, z0, z1, R, mat));
+    P.push(bx(-5.5, 5.5, -1.6, 1.6, 0, 4.2, WOOD, wall('planks', 5.5, 4.2, { door: null })));     // comptoir
+    for (const a of [-5.5, 5.5]) for (const w of [-1.8, 3.2]) P.push(capsule(at(a, w, 0), at(a, w, 10.5 - (w > 0 ? 1.4 : 0)), 0.45, WOOD));
+    P.push(bx(-6.6, 6.6, -2.6, 4, 9.2, 10, A, stripes(axis === 'u' ? 'u' : 'v')));                 // auvent
+    for (let i = 0; i < 5; i++) P.push(capsule(at(-4 + i * 2, 0, 4.9), at(-4 + i * 2, 0.3, 5.3), 0.9, FRUIT[i % 3])); // fruits, pots
+    return P;
+  };
+  return [
+    box(-7, 7, -7, 7, 0, 0.5, STONE),
+    ...stall('u', -2.5),
+    ...stall('v', 3.5).map((p) => p),
+    box(3.5, 6.5, -6.5, -3.5, 0.5, 3.5, WOOD, wall('planks', 1.5, 3.5, { door: null })),                 // caisse
+    cylinder(-5, 5, 1.6, 0.5, 4.5, WOOD, (q) => (Math.abs(q.z - 1.5) < 0.3 || Math.abs(q.z - 3.6) < 0.3 ? Math.max(0, q.shade - 1) : q.shade)), // tonneau
+    capsule([5.2, 4.6, 1.2], [5.2, 4.6, 2.2], 1.5, CLOTH), capsule([3.4, 5.6, 1], [3.4, 5.6, 1.8], 1.3, CLOTH), // sacs
+  ];
+}
+
 // Chantier commun : poteaux, planches à mi-hauteur, échafaudage.
 function site() {
   const W = 6.5, prims = [box(-W, W, -W, W, 0, 0.6, WOOD)];
@@ -358,6 +390,7 @@ function wallSprite(people, o, gate, closed) {
 export function buildingSprite(art, v = 0) {
   if (art === 'site') return site();
   const [kind, people, o] = art.split('_');
+  if (kind === 'market') return solid(market(people));
   if (kind === 'wall' || kind === 'gate' || kind === 'gatec') return wallSprite(people, o, kind !== 'wall', kind === 'gatec');
   return solid(BUILD[people][kind](v));
 }

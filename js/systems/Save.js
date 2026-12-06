@@ -177,6 +177,7 @@ function encodeDoc(game, E) {
     world: {
       w: w.w, h: w.h, seed: w.seed,
       tiles: E.val(w.tiles), levels: E.val(w.levels), objs: E.val(w.objs), objHp: E.val(w.objHp), owner: E.val(w.owner),
+      road: E.val(w.road), pave: E.val(w.pave),
     },
     time: round(game.time),
     clock: { t: round(game.clock.t), day: game.clock.day, year: game.clock.year },
@@ -275,6 +276,7 @@ export function deserialize(game, bytes) {
   world.objs = typed(W.objs, Uint8Array);
   world.objHp = typed(W.objHp, Uint8Array);
   world.owner = typed(W.owner, Uint16Array);
+  if (W.road) { world.road = typed(W.road, Uint8Array); world.pave = typed(W.pave, Uint8Array); }
   game.loadWorld(world);
 
   const D = new Decoder(raw);

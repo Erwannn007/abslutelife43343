@@ -76,6 +76,8 @@ export class Diplomacy {
       const s = this.rel(ka, ko).state;
       if (s === 'war') return true;
       if (s === 'alliance') return false;
+      // un marchand en voyage est respecté tant qu'on commerce avec son royaume
+      if ((a.job === 'merchant' || o.job === 'merchant') && this.rel(ka, ko).opinion > -20) return false;
       return a.faction !== o.faction; // méfiance entre peuples différents
     }
     return areHostile(a.faction, o.faction);

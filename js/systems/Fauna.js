@@ -213,9 +213,11 @@ export class Fauna {
     // suit son berger, ou le chasseur pour un chien
     if (a.follow) {
       const f = a.follow;
-      const keep = f.alive && dist(a, f) < 30 && (a.species === 'dog' ? f.task && (f.task.kind === 'hunt' || f.task.kind === 'butcher') : !(a.camp && dist(a, a.camp) < 3));
+      // cheval de bât : il suit le marchand le temps de son voyage
+      const keep = f.alive && dist(a, f) < 30 && (a.species === 'dog' ? f.task && (f.task.kind === 'hunt' || f.task.kind === 'butcher')
+        : a.caravan ? !!(f.task && f.task.trade) : !(a.camp && dist(a, a.camp) < 3));
       if (keep) { if (a.state !== 'follow') this.set(a, 'follow'); return; }
-      a.follow = null;
+      a.follow = null; a.caravan = false;
     }
     if ((a.state === 'idle' || a.state === 'eat') && a.stateT > 0) return;
     if (a.state === 'walk' || a.state === 'home') return;
@@ -542,7 +544,7 @@ export class Fauna {
   // Bêtes d'une colonie (recensées chaque seconde).
   herdOf(c) { return this.byCamp.get(c) || []; }
   // Combien de bêtes une colonie peut nourrir.
-  capOf(c) { return 4 + Math.floor(c.population * 0.6); }
+  capOf(c) { return Math.floor((4 + c.population * 0.6) * (c.kingdom ? c.kingdom.bonus.herd : 1)); }
 
   herdLabel(c) {
     const h = c._herd;

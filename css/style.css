@@ -355,7 +355,7 @@ button { -webkit-appearance: none; appearance: none; }
   position: fixed;
   top: calc(env(safe-area-inset-top) + 100px);
   right: calc(env(safe-area-inset-right) + 6px);
-  width: min(280px, calc(100vw - 12px));
+  width: min(320px, calc(100vw - 12px));
   max-height: calc(100vh - 290px);
   overflow-y: auto;
   padding: 6px;
@@ -390,6 +390,53 @@ button { -webkit-appearance: none; appearance: none; }
 .realm-rel.alliance b { color: #227a4e; }
 .realm-face .slot img { width: 22px; height: 22px; max-width: none; max-height: none; object-fit: contain; }
 .realm-face.big .slot img { width: 30px; height: 30px; }
+
+/* âge, recherche, onglets (savoir et commerce) */
+.realm-name { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.age-badge { font-size: 7px; color: var(--ink); padding: 1px 3px; box-shadow: inset 0 0 0 1px rgba(30, 18, 10, 0.55), 0 1px 0 rgba(30, 18, 10, 0.4); text-transform: uppercase; }
+.research { display: flex; align-items: center; gap: 4px; color: #2a4474; margin: 2px 0; }
+.research img { width: 12px; height: 12px; flex: none; }
+.research span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%; }
+.research.small { font-size: 8px; }
+.bar { flex: 1; height: 6px; min-width: 30px; background: #3b2a1a; box-shadow: inset 0 0 0 1px #1e120a; position: relative; }
+.bar-fill { position: absolute; left: 1px; top: 1px; bottom: 1px; max-width: calc(100% - 2px); background: linear-gradient(#bfe3ff 0 50%, #6fa8e8 50%); }
+.realm-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: 2px 0 0; }
+.realm-tab {
+  font-family: inherit; font-size: 8px; color: var(--cream); text-shadow: var(--shadow-text); text-transform: uppercase;
+  border: 8px solid transparent; border-image: var(--tex-btn) 10 / 8px stretch; background: var(--tex-wood-tile) repeat; background-size: 64px 64px; background-clip: padding-box;
+  padding: 0 2px; display: flex; align-items: center; justify-content: center; gap: 3px; cursor: pointer; pointer-events: auto; image-rendering: pixelated;
+}
+.realm-tab img { width: 12px; height: 12px; }
+.realm-tab.on { border-image-source: var(--tex-btn-down); color: var(--gold); filter: brightness(0.85); transform: translateY(1px); }
+.realm-stock { display: flex; flex-wrap: wrap; gap: 2px 6px; font-size: 8px; color: #5a4630; }
+.res-gold { color: #8a6410; } .res-iron { color: #6e3a1e; } .res-food { color: #3c7448; }
+.age-strip { display: flex; justify-content: space-between; position: relative; margin: 2px 2px 6px; }
+.age-strip::before { content: ''; position: absolute; left: 8px; right: 8px; top: 5px; height: 2px; background: #c2a874; }
+.age-node { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 7px; color: #8a7458; position: relative; }
+.age-dot { width: 12px; height: 12px; background: #d8c8a0; box-shadow: inset 0 0 0 2px #8a7458; }
+.age-node.past { color: #4a3018; } .age-node.past .age-dot { box-shadow: inset 0 0 0 2px #4a3018; }
+.age-node.now { color: var(--ink); } .age-node.now .age-dot { width: 14px; height: 14px; margin-top: -1px; box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 2px #ffe07a; }
+.tech-head b { color: var(--ink); }
+.tech-detail { background: rgba(255, 244, 210, 0.7); box-shadow: inset 0 0 0 1px #b0851e; padding: 3px 4px; margin: 3px 0; color: #3b2a1a; }
+.tech-hint { color: #8a7458; margin: 3px 0; }
+.tech-row { display: flex; gap: 4px; align-items: flex-start; margin-top: 3px; }
+.tech-age { width: 34px; flex: none; font-size: 7px; color: #6b4a10; padding-top: 3px; text-transform: uppercase; }
+.tech-chips { display: flex; flex-wrap: wrap; gap: 2px; }
+.tech-chip {
+  font-family: inherit; font-size: 7px; padding: 2px 3px; border: 0; cursor: pointer; position: relative; overflow: hidden; pointer-events: auto;
+  background: #e6d6ae; color: #4a3018; box-shadow: inset 0 0 0 1px #8a7458;
+}
+.tech-chip.known { background: #e0b23a; color: #3a2408; box-shadow: inset 0 0 0 1px #6b4a10, inset 0 -2px 0 #b0851e; }
+.tech-chip.cur { background: #cfe2f4; color: #1a2a4a; box-shadow: inset 0 0 0 1px #2a4474; }
+.tech-chip.open { background: #f4ead0; }
+.tech-chip.locked { background: #cdbf9c; color: #8a7a5e; box-shadow: inset 0 0 0 1px #a89878; }
+.tech-chip.sel { outline: 2px solid #c42838; outline-offset: -2px; }
+.chip-fill { position: absolute; left: 0; top: 0; bottom: 0; background: #8cc0ee; z-index: -0; opacity: 0.8; }
+.tech-chip.cur { isolation: isolate; } .tech-chip.cur .chip-fill { z-index: -1; }
+.trade-sum { display: flex; flex-direction: column; gap: 2px; color: #3b2a1a; }
+.trade-sum img, .inline-ic { width: 12px; height: 12px; vertical-align: -2px; }
+.road-stats { color: #3b2a1a; }
+.route-btn { font-size: 8px; margin-top: 5px; width: 100%; }
 
 /* ---- mondes sauvegardés */
 .menu-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }

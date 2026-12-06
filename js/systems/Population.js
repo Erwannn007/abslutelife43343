@@ -73,6 +73,7 @@ export class Population {
     const FOOD = ['farmer', 'gatherer', 'fisher', 'hunter', 'herder'], forFood = FOOD.includes(want);
     const ok = (m) => {
       if (m.job === want) return false;
+      if (m.job === 'merchant') return false;                          // le marchand garde ses caravanes
       if (m.job === 'builder') return by.builder > 1;                  // jamais le dernier bâtisseur
       if (FOOD.includes(m.job)) return !forFood && food >= 2 && S.food > pop; // on mange assez
       return (forFood && !spare) || by[m.job] >= 2;                    // on ne vide pas un métier pour du bois
@@ -105,7 +106,7 @@ export class Population {
     if (!weight) return;
     // l'hiver, sans laine pour vêtir les petits, on attend le printemps (moins de naissances)
     const cold = this.game.clock.isWinter && !(c.stock.wool > 0);
-    const p = Math.min(0.5, BIRTH_RATE * (FERTILITY[c.type.id] || 1) * weight) * (hungry ? 0.3 : 1) * (cold ? 0.5 : 1);
+    const p = Math.min(0.5, BIRTH_RATE * (FERTILITY[c.type.id] || 1) * weight * (c.kingdom ? c.kingdom.bonus.births : 1)) * (hungry ? 0.3 : 1) * (cold ? 0.5 : 1);
     if (Math.random() >= p) return;
     let r = Math.random() * weight, i = 0;
     while (i < women.length - 1 && (r -= ws[i]) > 0) i++;
@@ -177,7 +178,7 @@ export class Population {
     for (const m of c.members) if (m.alive && m.role === 'soldier') soldiers++;
     if (soldiers >= this.armyTarget(c)) return;
     // les plus belliqueux d'abord ; on garde au moins un bâtisseur et le chef à son poste
-    const civ = [...c.members].filter((m) => m.alive && m.role === 'civilian' && m.ageGroup === 'adult' && !m.runTo && m !== c.chief);
+    const civ = [...c.members].filter((m) => m.alive && m.role === 'civilian' && m.ageGroup === 'adult' && !m.runTo && m !== c.chief && m.job !== 'merchant');
     const builders = civ.filter((m) => m.job === 'builder').length;
     const pickable = civ.filter((m) => !(m.job === 'builder' && builders <= 1));
     if (pickable.length < 2) return; // il faut bien que quelqu'un travaille
@@ -191,7 +192,8 @@ export class Population {
     g.work.release(u);
     u.role = 'soldier';
     u.job = null;
-    u.setLevel(1);
+    // une recrue reçoit les armes de son âge (bronze, fer, acier…)
+    u.setLevel(g.tech.recruitLevel(u.home && u.home.kingdom));
     u.hp = u.maxHp;
     g.effects.text(u.sx, u.sy - 40, pick(['Aux armes !', 'Je m\'enrôle !', 'Pour le royaume !']), '#ffe08a');
     g.bus.emit('life', { kind: 'arms', u });
@@ -203,7 +205,7 @@ export class Population {
     for (const u of g.units) {
       if (!u.alive) continue;
       // l'âge a déjà avancé (Time) : on regarde les étapes de la vie
-      if (u.age >= u.lifespan) { this.oldDeath(u); continue; }
+      if (u.age >= u.lifespan + (u.home && u.home.kingdom ? u.home.kingdom.bonus.life : 0)) { this.oldDeath(u); continue; } // médecine
       if (u.age === ADULT_AT) this.comeOfAge(u);
       else if (u.age === ELDER_AT && u.isCivilian) u.setLevel(u.level);
     }

@@ -26,6 +26,9 @@ import { Social } from '../systems/Social.js';
 import { Ambitions } from '../systems/Ambitions.js';
 import { Fauna } from '../systems/Fauna.js';
 import { Diplomacy } from '../systems/Diplomacy.js';
+import { Tech } from '../systems/Tech.js';
+import { Trade } from '../systems/Trade.js';
+import { Roads } from '../systems/Roads.js';
 import { Camp } from '../entities/Camp.js';
 import { rollJob } from '../entities/jobs.js';
 import { MAX_LEVEL as MAX_HEIGHT } from '../world/tiles.js';
@@ -68,7 +71,10 @@ export class Game {
     this.diplomacy = new Diplomacy(this); // relations, guerres, conquêtes, duels, sécessions
     this.social = new Social(this);       // opinions, amour, mariages, liaisons, deuils
     this.ambitions = new Ambitions(this); // rêves personnels (couronne, gloire, village…)
-    this.fauna = new Fauna(this);         // animaux sauvages et domestiques, chasse, élevage
+    this.fauna = new Fauna(this);
+    this.tech = new Tech(this);       // âges et techniques des royaumes
+    this.trade = new Trade(this);     // marchands et caravanes
+    this.roads = new Roads(this);     // usure et pavage des routes         // animaux sauvages et domestiques, chasse, élevage
     this.animals = [];
     this.camps = [];
     this.world = null;
@@ -336,6 +342,8 @@ export class Game {
     this.work.update(dt);
     this.fauna.update(dt);
     this.kingdoms.update(dt);
+    this.tech.update(dt);
+    this.trade.update(dt);
     this.population.update(dt);
     this.slavery.update(dt);
     this.diplomacy.update(dt);

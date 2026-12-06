@@ -86,6 +86,7 @@ export class Kingdoms {
     const saving = !c.isVillage && pop >= 4 && c.stock.wood < BUILDINGS.hall.cost.wood + BUILDINGS.house.cost.wood;
     let kind = null;
     if (!c.isVillage && pop >= 4 && c.canAfford('hall')) kind = 'hall';
+    else if (c.isVillage && pop >= 8 && !c.count('market') && this.game.tech.has(c.kingdom, 'market') && c.canAfford('market')) kind = 'market'; // un marché pour le commerce
     else if (houses < MAX_HOUSES && c.canAfford('house') && !saving && (houses < Math.ceil(pop / 3) + 1 || pop >= c.cap - 4)) kind = 'house';
     if (!kind) { this.planWalls(c); return; }
     const spot = this.findSpot(c, kind);
@@ -162,6 +163,7 @@ export class Kingdoms {
     w.setObj(s.tx, s.ty, OBJ[`${s.kind}_${c.type.id}`] || OBJ[`${s.kind}_knight`]);
     c.buildings.push({ kind: s.kind, tx: s.tx, ty: s.ty });
     c.site = null;
+    if (s.kind !== 'wall' && s.kind !== 'gate') g.roads.street(c, s.tx, s.ty); // une rue jusqu'au feu
     const sx = (s.tx - s.ty) * 16, sy = (s.tx + s.ty + 1) * 8 - w.level(s.tx, s.ty) * 8;
     g.effects.dust(sx, sy, 16);
     g.effects.sparkle(sx, sy - 20, ['#ffe07a', '#ffffff', '#e0b23a'], 14);
@@ -232,7 +234,7 @@ export class Kingdoms {
     const w = this.game.world, p = c.type.id;
     const key = t.gate ? `${c.siege ? 'gatec' : 'gate'}_${p}_${t.o}` : `wall_${p}_${t.o}`;
     w.setObj(t.tx, t.ty, OBJ[key] ?? OBJ[key.replace(p, 'knight')]);
-    c.walls.hp.set(w.idx(t.tx, t.ty), WALL_HP[p] || 120);
+    c.walls.hp.set(w.idx(t.tx, t.ty), Math.round((WALL_HP[p] || 120) * (c.kingdom ? c.kingdom.bonus.wall : 1))); // fortifications
     const sx = (t.tx - t.ty) * 16, sy = (t.tx + t.ty + 1) * 8 - w.level(t.tx, t.ty) * 8;
     this.game.effects.dust(sx, sy, 8);
   }
@@ -298,7 +300,8 @@ export class Kingdoms {
     const s = a.wallTarget, g = this.game, w = g.world;
     if (!s || !this.wallStands(s)) return;
     const c = s.c, i = w.idx(s.t.tx, s.t.ty), o = OBJECTS[w.objs[i]];
-    const dmg = Math.round(((a.stats.damage[0] + a.stats.damage[1]) / 2) * a.damageMul * (o.gate ? 1.3 : 1));
+    const ka = a.home && a.home.kingdom; // génie : béliers
+    const dmg = Math.round(((a.stats.damage[0] + a.stats.damage[1]) / 2) * a.damageMul * (o.gate ? 1.3 : 1) * (ka ? ka.bonus.siege : 1));
     const hp = (c.walls.hp.get(i) ?? (WALL_HP[o.people] || 120)) - dmg;
     const sx = (s.t.tx - s.t.ty) * 16, sy = (s.t.tx + s.t.ty + 1) * 8 - w.level(s.t.tx, s.t.ty) * 8;
     g.effects.dust(sx, sy - 6, 5);

@@ -8,6 +8,7 @@ export const JOBS = {
   builder: { label: ['Bâtisseur', 'Bâtisseuse'], anim: 'hammer', weight: 15 },
   hunter: { label: ['Chasseur', 'Chasseuse'], anim: 'attack', weight: 10 },   // épieu : cerfs et sangliers
   herder: { label: ['Berger', 'Bergère'], anim: 'gather', weight: 12 },       // dresse, soigne et garde les bêtes
+  merchant: { label: ['Marchand', 'Marchande'], anim: 'gather', weight: 0 },  // caravanes (systems/Trade.js), jamais tiré au hasard
 };
 
 export const AGE_LABEL = { child: ['Enfant', 'Enfant'], elder: ['Ancien', 'Ancienne'] };

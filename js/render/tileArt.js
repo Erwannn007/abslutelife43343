@@ -79,3 +79,54 @@ export function waterBuffer(tile, frame, v) {
   }
   return Object.assign(b, { ox: 16, oy: 0 });
 }
+
+// ---- routes : sentier (terre battue trouée d'herbe), chemin (terre), route pavée (pavés et
+// bordure). mask : voisins reliés (1 = ty-1, 2 = tx+1, 4 = ty+1, 8 = tx-1), chaque bras va
+// du centre de la case au milieu du bord commun ; distances mesurées en iso (y × 2).
+const DIRT = ramp('#4e3420', '#6e4e32', '#8c6a46', '#a8845a');
+const DIRT_SNOW = ramp('#5c5e6c', '#7c8090', '#9ea4b4', '#c4cad8');
+const COBBLE = ramp('#4a3a2c', '#76604a', '#a08668', '#c8ae8a'); // pierre chaude : se détache de la roche grise
+const ARMS = [[1, 24, 4], [2, 24, 12], [4, 8, 12], [8, 8, 4]];
+
+export function roadBuffer(stage, mask, v, season = 1) {
+  const b = makeBuffer(TILE_W, TILE_H), seed = 900 + v * 13 + stage;
+  const R = stage === 1 ? 3.6 : stage === 2 ? 5.6 : 6.4;
+  const segs = [];
+  for (const [bit, mx, my] of ARMS) if (mask & bit) segs.push([16 + (mx - 16) * 1.25, (8 + (my - 8) * 1.25) * 2]);
+  const D = season === 3 && stage < 3 ? DIRT_SNOW : DIRT;
+  for (let r = 0; r < 16; r++) {
+    const [x0, x1] = rowSpan(r);
+    for (let x = x0; x <= x1; x++) {
+      const px = x + 0.5, py = (r + 0.5) * 2;
+      let d = Math.hypot(px - 16, py - 16) * (segs.length ? 1 : 0.9);
+      for (const [ex, ey] of segs) {
+        const ax = ex - 16, ay = ey - 16, t = Math.max(0, Math.min(1, ((px - 16) * ax + (py - 16) * ay) / (ax * ax + ay * ay)));
+        const dd = Math.hypot(px - 16 - ax * t, py - 16 - ay * t);
+        if (dd < d) d = dd;
+      }
+      // bord un peu irrégulier
+      const lim = R + (hash(x, r, seed + 5) - 0.5) * 1.4;
+      if (d > lim) continue;
+      const h = hash(x, r, seed), edge = d > lim - 1.6;
+      let c;
+      if (stage === 1) {
+        if (h < (edge ? 0.55 : 0.22)) continue;  // l'herbe perce le sentier
+        c = D[h > 0.9 ? 2 : 1];
+      } else if (stage === 2) {
+        let s = edge ? 1 : 2;
+        if (h < 0.15) s--; else if (h > 0.93) s++;
+        if (!edge && Math.abs(d - R * 0.45) < 0.6 && hash(x, r, seed + 7) < 0.7) s = 1; // ornières
+        c = D[Math.max(0, Math.min(3, s))];
+      } else {
+        if (edge) c = COBBLE[h < 0.5 ? 0 : 1];      // bordure
+        else {
+          const joint = r % 2 === 0 || (x + ((r >> 1) & 1) * 2) % 4 === 0;
+          c = joint ? COBBLE[1] : COBBLE[h < 0.2 ? 1 : h > 0.8 ? 3 : 2];
+          if (season === 3 && !joint && hash(x >> 1, r, seed + 9) < 0.3) c = SNOW[2];
+        }
+      }
+      b.set(x, r, c);
+    }
+  }
+  return Object.assign(b, { ox: 16, oy: 0 });
+}

@@ -233,6 +233,27 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   (naissances). Un nouveau rêve : une entrée dans `AMBITIONS` + son geste dans `pursue`.
 - Événements `ambition` : `done frustrated giveup unfulfilled` (chronique).
 
+## 3 ter quater. Commerce, routes, âges et technologie
+
+- **Routes** (`world/World.js`) : `world.road` (usure 0–255) et `world.pave` ; seuils `TRAIL`,
+  `ROAD`, `WORN` (plafond de l'usure naturelle), `BUILT` (routes tracées, jamais effacées) ;
+  `roadStage(i)` 0–3, `roadSpeed`, `wear`, `layRoad`, `touch` (recuit des morceaux de terrain,
+  `world.ver`). A* moins cher sur les routes. Dessin `roadBuffer` (`tileArt.js`) d'après les 4
+  voisines. Système `systems/Roads.js` : rues des villages (`street`), routes commerciales
+  (`link`), effacement et pavage annuels, `stats(k)`.
+- **Commerce** `systems/Trade.js` : métier `merchant`, `GOODS`, réserves, `partner`,
+  `merchantTask` (cheval de bât `a.caravan`), `finish` aller / retour, `c.routes` (Map village →
+  `{ trips, value, year }`), `routesOf(k)`, `caravans(k)`. Bâtiment `market`. Événement
+  `trade` (`first`).
+- **Technologie** : registre `entities/tech.js` (`AGES`, `TECHS` avec `age cost needs desc fx`,
+  `CULTURE`, `bonusOf`) ; système `systems/Tech.js` (`has`, `bonusAt`, `rate`, `learn`, `ageUp`,
+  `rearm`, `recruitLevel`). Royaume : `k.age`, `k.techs`, `k.lore`, `k.research`, `k.ages`,
+  `k.bonus` (cache `_bonus`). Les effets se lisent dans `k.bonus` (atk, hp, grow, herd, build,
+  lore, wall, gold, range, siege, births, life, recruit, bank). Une technique nouvelle : une
+  entrée dans `TECHS` (+ lecture de son effet là où il agit). Événements `tech` (`learn`, `age`).
+- **Interface** : `RealmPanel` à onglets `realm` / `tech` / `trade` ; `game.routeView` = royaume
+  dont les routes commerciales sont tracées (`Renderer.drawRoutes`).
+
 ## 3 quater. Sauvegardes (façon WorldBox)
 
 - **Encodeur** `systems/Save.js` : `serialize(game)` → paquet binaire (JSON + tableaux bruts de

@@ -10,6 +10,7 @@ export const BUILDINGS = {
   hall: { name: 'Grande salle', cost: { wood: 14, stone: 8 }, work: 10, cap: 6 },
   wall: { name: 'Rempart', cost: { wood: 2, stone: 1 }, work: 2, cap: 0 },
   gate: { name: 'Porte', cost: { wood: 4 }, work: 3, cap: 0 },
+  market: { name: 'Marché', cost: { wood: 10, stone: 6 }, work: 7, cap: 0 },   // commerce (technique « Marché »)
 };
 const BASE_CAP = 8;
 

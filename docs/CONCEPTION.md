@@ -339,5 +339,26 @@ Et pour le monde :
      (poules), **chevaux** (labours plus rapides, guerriers en campagne plus rapides), chiens
      qui gardent le troupeau contre les loups.
    - Outil « animaux » (toucher à nouveau change d'espèce), chronique des bêtes.
+6 sexies. ✅ **Commerce, routes, âges et technologie** (fait, `systems/Trade.js`,
+   `systems/Roads.js`, `systems/Tech.js`, registre `entities/tech.js`) :
+   - **Routes** : le sol s'use là où l'on passe (sentier, puis chemin) ; chaque village trace
+     ses rues vers ses bâtiments ; une route commerciale empruntée deux fois devient une vraie
+     route ; avec les **Chaussées**, les routes du royaume sont pavées. On y marche plus vite
+     (jusqu'à +35 %) et les chemins (A*) les préfèrent ; les sentiers oubliés s'effacent.
+   - **Commerce** : avec **la roue**, un village de 5 habitants envoie un marchand (deux avec un
+     marché) vers le village le plus complémentaire (surplus contre besoins : nourriture,
+     bois, pierre, laine, fer, or), même d'un autre royaume en paix ; cheval de bât s'il y en
+     a ; il revient avec ce qui manque et de l'or. Les échanges rapprochent les royaumes ; un
+     marchand n'est pas attaqué en temps de paix. Bâtiment **marché** propre à chaque peuple.
+   - **Âges** : pierre, bronze, fer, acier, âge d'or. Le savoir vient des habitants, des
+     villages, du commerce (et de l'or des coffres avec la banque) ; 18 techniques
+     (agriculture, élevage, roue, marché, écriture, fer, fortifications, monnaie, médecine,
+     acier, cartographie, banque, génie, légendes…) choisies selon les goûts du peuple. Trois
+     techniques d'un âge font passer au suivant ; les recrues entrent au niveau de l'âge
+     (équipement de bronze, de fer, d'acier) et les soldats sont rééquipés.
+   - **Interface** : panneau des royaumes à onglets (Royaume, Savoir, Commerce) : frise des
+     âges, recherche en cours, toutes les techniques touchables (effet expliqué) ; caravanes
+     en route à suivre, routes commerciales, routes du royaume, et routes commerciales tracées
+     sur la carte (pointillés dorés qui défilent). Chronique des découvertes et des âges.
    Prochaines idées : cavalerie montée, religions qui réagissent au dieu.
 7. **Mode gestion** (plus tard) : prendre le contrôle d'un royaume.

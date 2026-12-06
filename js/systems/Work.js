@@ -32,7 +32,8 @@ export class WorkSystem {
   // ---------------------------------------------------------------- nature
   // durée de pousse selon la saison (plus vite au printemps, plus lent à l'automne)
   grow(i, kind) {
-    const [a, b] = GROW[kind], k = SEASONS[this.game.clock.season].grow || 1;
+    // le blé pousse plus vite chez un royaume qui connaît l'agriculture
+    const [a, b] = GROW[kind], k = (SEASONS[this.game.clock.season].grow || 1) * (kind.startsWith('wheat') ? this.game.tech.bonusAt(i).grow : 1);
     this.growing.set(i, this.game.time + rand(a, b) * k);
   }
 
@@ -58,6 +59,8 @@ export class WorkSystem {
     const g = this.game;
     if (!u.home || !g.camps.includes(u.home)) g.assignHome(u);
     if (!u.home) { g.ai.wander(u, dt); return; }
+    // un marchand en voyage continue sa route, même la nuit
+    if (u.task && u.task.trade && u.ageGroup === 'adult') { this.doTask(u, dt); return; }
     const night = g.clock.isNight;
     // enfants et anciens : ils restent près du feu (les enfants jouent)
     if (u.ageGroup !== 'adult' || night) {
@@ -104,7 +107,7 @@ export class WorkSystem {
     else if (moved && g.pathBudget <= 0) { u.path = []; u.pathGoal = null; } // tout droit en attendant son tour
     else if ((moved || now - u.pathT > 4) && g.pathBudget > 0) {
       g.pathBudget--;
-      const p = g.world.findPath(u.x, u.y, x, y, 1500);
+      const p = g.world.findPath(u.x, u.y, x, y, u.task && u.task.trade ? 6000 : 1500);
       u.noPath = !p && d0 > 2.5; // but inaccessible (rocher sur une île, arbre emmuré…)
       u.path = p || [];
       u.pathGoal = 1;
@@ -161,6 +164,7 @@ export class WorkSystem {
     const c = u.home, p = c.dropPoint(this.game.world, u);
     // au bord du feu, ça suffit : on pose sa charge
     if (Math.hypot(u.x - c.x, u.y - c.y) > 1.5 && !this.goTo(u, p.x, p.y, 0.7)) return;
+    if (u.load === 'goods') { this.game.trade.unload(u, c); u.state = 'idle'; u.setAnim('idle'); return; } // marchandises d'un voyage interrompu
     c.deposit(this.game.world, u.load, u.loadN || 1);
     u.deeds.work = (u.deeds.work || 0) + 1; // l'ouvrage d'une vie (ambition : maître de son métier)
     this.game.effects.bits(u.sx, u.sy - 6, BITS[u.load] || BITS.food, 5);
@@ -188,6 +192,7 @@ export class WorkSystem {
     // chasseur et berger : leurs tâches suivent des bêtes qui bougent (systems/Fauna.js)
     if (job === 'hunter') return this.game.fauna.hunterTask(u);
     if (job === 'herder') return this.game.fauna.herderTask(u);
+    if (job === 'merchant') return this.game.trade.merchantTask(u);
     if (job === 'fisher') {
       const spot = this.shoreNear(c);
       return spot ? { kind: 'fish', x: spot.x, y: spot.y, face: spot.face, anim: 'fish' } : null;
@@ -237,7 +242,8 @@ export class WorkSystem {
       if (!atSite && !this.goTo(u, T.x, T.y, T.near || 0.25)) {
         T.walk = (T.walk || 0) + dt;
         // chemin introuvable ou trop long : il abandonne, et personne ne vise plus cette case un moment
-        if (u.noPath || T.walk > 25) {
+        if (u.noPath || T.walk > (T.trade ? 150 : 25)) {
+          if (T.trade) g.trade.abort(u, T);
           if (T.idx != null) this.unreachable.set(T.idx, g.time + 90);
           u.noPath = false;
           this.release(u);
@@ -254,7 +260,7 @@ export class WorkSystem {
     else if (T.animal) u.face(T.animal.x - u.x, T.animal.y - u.y);
     T.work += dt;
     // les chevaux du village tirent la charrue : le paysan va plus vite
-    if (T.work < (T.time ?? WORK_TIME[T.anim] * (T.anim === 'hoe' && u.home && u.home._horses ? 0.6 : 1))) return;
+    if (T.work < (T.time ?? WORK_TIME[T.anim] * (T.anim === 'hoe' && u.home && u.home._horses ? 0.6 : 1) * (T.kind === 'build' && u.home && u.home.kingdom ? u.home.kingdom.bonus.build : 1))) return;
 
     // un cycle de travail terminé
     const sx = u.sx, sy = u.sy;
@@ -274,6 +280,10 @@ export class WorkSystem {
       this.release(u);
     } else if (T.kind === 'fish') {
       if (Math.random() < 0.65) { u.loadN = 3; this.release(u); u.setLoad('food'); g.effects.bits(sx, sy - 10, ['#8cc6ee', '#ffffff', '#b8c4d0'], 6); }
+      else this.release(u);
+    } else if (T.trade) {
+      // arrivé au marché d'en face (on vend, on rachète) ou de retour au village
+      if (g.trade.finish(u, T)) { u.state = 'idle'; u.setAnim(u.load ? 'carry' : 'idle'); T.work = 0; T.walk = 0; }
       else this.release(u);
     } else if (T.fauna) {
       // épieu lancé, bête ramenée au village : la tâche continue ; sinon elle est finie

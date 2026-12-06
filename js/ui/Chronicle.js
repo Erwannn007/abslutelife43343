@@ -1,4 +1,5 @@
 import { el } from './dom.js';
+import { AGES, TECHS } from '../entities/tech.js';
 import { ICON_URL } from './theme.js';
 import { FACTIONS } from '../entities/factions.js';
 import { renownTier } from '../systems/Nemesis.js';
@@ -89,6 +90,15 @@ export class Chronicle {
     const LINK = { spouse: ['son mari', 'sa femme'], child: ['son fils', 'sa fille'], parent: ['son père', 'sa mère'], sibling: ['son frère', 'sa sœur'], friend: ['son ami', 'son amie'] };
     const of = (link, v) => LINK[link][v.persona.sex === 'female' ? 1 : 0];
     // la faune : premières bêtes dressées, loups au village, petits du printemps
+    // savoir et commerce
+    game.bus.on('tech', (e) => {
+      const K = (k) => this.realm(k);
+      if (e.kind === 'age') this.add('scroll', [K(e.k), ` entre dans l'${AGES[e.age].name.replace(/^Âge/, 'âge')} !`]);
+      else if (TECHS[e.tech].age >= 1 || e.k.techs.length <= 2) this.add('scroll', [K(e.k), ` découvre : ${TECHS[e.tech].name}`]);
+    });
+    game.bus.on('trade', (e) => {
+      if (e.kind === 'first') this.add('coin', [`Première caravane entre ${e.a.name} et ${e.b.name}`]);
+    });
     game.bus.on('fauna', (e) => {
       const P = { horse: 'ses premiers chevaux', cow: 'ses premières vaches', sheep: 'ses premiers moutons', chicken: 'ses premières poules', dog: 'son premier chien' };
       switch (e.kind) {

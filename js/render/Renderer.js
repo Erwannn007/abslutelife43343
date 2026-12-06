@@ -72,6 +72,7 @@ export class Renderer {
       this.terrain.draw(b, ix, iy, bw, bh, bw * bh > CONFIG.GRASS.maxPixels ? 0 : t);
       if (game.kingdoms && game.mode === 'play') this.drawBorders(b, game);
       this.drawScene(b, game, ix, iy, bw, bh, t);
+      if (game.routeView && game.mode === 'play') this.drawRoutes(b, game, t);
       game.projectiles.draw(b, t);
       game.effects.drawWorld(b);
       this.drawBars(b, game);
@@ -135,6 +136,26 @@ export class Renderer {
       b.fill(e.line);
     }
     b.globalAlpha = 1;
+  }
+
+  // Routes commerciales d'un royaume (onglet Commerce) : pointillés dorés qui défilent d'un
+  // village à l'autre, plus épais quand la route est très fréquentée.
+  drawRoutes(b, game, t) {
+    const k = game.routeView, w = this.world;
+    if (k.fallen) { game.routeView = null; return; }
+    const P = (c) => [(c.tx - c.ty) * 16, (c.tx + c.ty + 1) * 8 - w.level(c.tx, c.ty) * 8 - 6];
+    for (const r of game.trade.routesOf(k)) {
+      const [x0, y0] = P(r.a), [x1, y1] = P(r.b), d = Math.hypot(x1 - x0, y1 - y0);
+      if (d < 4) continue;
+      const n = Math.floor(d / 8), sz = r.trips >= 6 ? 4 : 3, off = (t * 16) % 8;
+      const foreign = r.a.kingdom !== r.b.kingdom;
+      for (let i = 0; i <= n; i++) {
+        const f = Math.min(1, (i * 8 + off) / d), x = Math.round(x0 + (x1 - x0) * f), y = Math.round(y0 + (y1 - y0) * f);
+        b.fillStyle = '#3a2408'; b.fillRect(x - 1, y - 1, sz + 2, sz + 2);
+        b.fillStyle = foreign ? '#ffe07a' : '#f4ecd8'; b.fillRect(x, y, sz, sz);
+      }
+      for (const [x, y] of [[x0, y0], [x1, y1]]) { b.fillStyle = '#3a2408'; b.fillRect(x - 3, y - 3, 7, 7); b.fillStyle = '#e0b23a'; b.fillRect(x - 2, y - 2, 5, 5); b.fillStyle = '#ffe07a'; b.fillRect(x - 2, y - 2, 2, 2); }
+    }
   }
 
   // Plaques de nom au-dessus des villages (bannière du royaume) ; la capitale porte aussi le

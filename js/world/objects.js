@@ -47,6 +47,9 @@ for (const people of PEOPLES) {
   }
 }
 
+// Ajoutés après coup : toujours en fin de liste (les numéros des sauvegardes ne bougent pas)
+for (const people of PEOPLES) OBJECTS.push({ id: OBJECTS.length, key: `market_${people}`, name: 'Marché', art: `market_${people}`, solid: true, building: true, kind: 'market', people, res: {} });
+
 // Ce que chaque métier récolte (clés d'objets), et ce que ça rapporte.
 export const HARVEST = {
   lumberjack: ['oak', 'pine'],

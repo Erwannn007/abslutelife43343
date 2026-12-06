@@ -1,5 +1,6 @@
 import { KINGDOM_COLORS, kingdomName } from './names.js';
 import { FACTIONS } from './factions.js';
+import { bonusOf } from './tech.js';
 
 let NEXT_KINGDOM = 1;
 export function reserveKingdomIds(max) { NEXT_KINGDOM = Math.max(NEXT_KINGDOM, max + 1); }
@@ -28,7 +29,20 @@ export class Kingdom {
     this.policy = {};
     this.fallen = false;
     this.captains = [];            // les guerriers les plus en vue (tableau de hiérarchie)
+    // savoir (systems/Tech.js) : âge, techniques connues, recherche en cours
+    this.age = 0;
+    this.techs = [];
+    this.lore = 0;
+    this.research = null;
+    this.ages = [];                // { age, year } : quand chaque âge a été atteint
+    // commerce (systems/Trade.js) : valeur échangée cette année et l'an dernier, or gagné
+    this.tradeY = 0;
+    this.tradeLast = 0;
+    this.tradeGold = 0;
   }
+
+  // effets cumulés des techniques (cache, refait à chaque découverte)
+  get bonus() { return this._bonus || (this._bonus = bonusOf(this.techs || [])); }
 
   get alive() { return !this.fallen; }
 
