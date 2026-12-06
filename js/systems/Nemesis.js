@@ -84,6 +84,7 @@ export class Nemesis {
   // ---- combats
   // un chasseur d'esclaves frappe pour assommer, pas pour tuer (surtout un villageois)
   canKnockOut(t, a) {
+    if (t.queen) return false; // la reine des fourmis ne se rend pas
     let p = KO_CHANCE;
     if (a && a.raid && a.raid.kind !== 'war') p = t.isCivilian ? 0.85 : 0.6;
     else if (a && this.game.slavery) p += (SLAVER[a.type.id] || 0) * 0.3;

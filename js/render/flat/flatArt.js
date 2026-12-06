@@ -729,9 +729,10 @@ function hen(b, d, anim, f) {
 // le cheval d'abord, puis le cavalier dessiné à part (jambes cachées) et posé sur la selle
 const HORSE_ANIM = { idle: 'idle', walk: 'run', cheer: 'idle', attack: 'attack', hurt: 'hurt' };
 function rider(b, d, anim, f) {
-  const sp = LEVELS[d.type][Math.max(0, Math.min(7, d.level - 1))];
+  const sp = LEVELS[d.type] && LEVELS[d.type][Math.max(0, Math.min(7, d.level - 1))];
   const ha = HORSE_ANIM[anim] || 'idle';
-  quad(b, { kind: 'animal', species: 'horse', coat: HORSES[sp.horse || 0], tame: true }, ha, ha === 'run' ? f % 4 : f % 2);
+  const coat = Array.isArray(d.mount) ? d.mount : HORSES[(sp && sp.horse) || 0];
+  quad(b, { kind: 'animal', species: 'horse', coat, tame: true }, ha, ha === 'run' ? f % 4 : f % 2);
   const t = makeBuffer(FW, FH);
   figure(t, { ...d, mounted: true }, anim, f);
   const bob = ha === 'run' ? (f & 1) : 0, dy = -5 + bob;
@@ -742,6 +743,54 @@ function rider(b, d, anim, f) {
     if (y > AY - 2) continue;
     b.set(x, y + dy, [t.data[o], t.data[o + 1], t.data[o + 2]]);
   }
+}
+
+// ---------------------------------------------------------------- la Reine des fourmis
+// Couchée sur son énorme abdomen annelé (à gauche), buste dressé, petite tête au visage pâle,
+// quatre bras, ailes repliées. Pond (cast / special) : un œuf sort au bout de l'abdomen.
+const QBELLY = ramp('#4a2a20', '#8a5038', '#c48a5a', '#ecc490');
+const QSKIN = ramp('#3a4a3a', '#6a8a70', '#a4c4a4', '#d4ecd0');
+function queen(b, d, anim, f, dead = false) {
+  const { px, rect, line } = P(b);
+  const breathe = anim === 'idle' || anim === 'walk' ? f & 1 : 0;
+  const lay = anim === 'cheer';
+  const strike = anim === 'attack';
+  // abdomen : ellipse couchée, anneaux sombres, dessus éclairé, ventre dans l'ombre
+  const cx = 6, cy = AY - 4.5, rx = 6.5 + breathe * 0.5, ry = 4.2 + breathe * 0.4;
+  for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+    const nx = (x - cx) / rx, ny = (y - cy) / ry, e = nx * nx + ny * ny;
+    if (e > 1) continue;
+    let t = ny < -0.45 ? 3 : ny < 0.25 ? 2 : 1;
+    if (nx > 0.55 && ny > -0.2) t = Math.max(1, t - 1);
+    if ((x + 1) % 3 === 0 && e < 0.92) t = Math.max(0, t - 1);          // anneaux
+    if (hash(x, y, 41) < 0.08) t = Math.max(0, t - 1);
+    px(x, y, QBELLY[t]);
+  }
+  if (lay && f >= 1) { rect(0, AY - 2, 2, 2, [244, 236, 208]); px(0, AY - 2, [255, 255, 240]); } // l'œuf
+  // pattes sous le corps
+  for (const x of [4, 7, 10]) line(x, AY - 1, x - 1, AY, CHITIN[1]);
+  const lean = dead ? 3 : strike && f >= 1 ? 1 : 0, low = dead ? 5 : 0;
+  // ailes repliées sur le dos : deux voiles pâles nervurés, couchés vers l'arrière
+  for (let x = 3; x <= 11; x++) {
+    px(x, AY - 9 + (x < 6 ? 1 : 0), x === 3 ? QSKIN[2] : QSKIN[3]);
+    px(x, AY - 8 + (x < 6 ? 1 : 0), (x & 1) ? QSKIN[1] : QSKIN[2]);
+  }
+  // buste dressé (chitine), collier aux couleurs du royaume
+  const tx = 12 + lean, ty = AY - 11 + low;
+  rect(tx, ty, 4, 8 - low, CHITIN[2]); line(tx + 3, ty, tx + 3, AY - 4, CHITIN[1]); line(tx, ty, tx + 2, ty, CHITIN[3]);
+  line(tx, ty + 1, tx + 3, ty + 1, d.banner ? d.banner[2] : CHITIN[3]);
+  // tête : visage pâle, grands yeux noirs, mandibules
+  const hx = tx + 1, hy = ty - 5;
+  rect(hx, hy, 5, 5, QSKIN[2]); line(hx, hy, hx + 3, hy, QSKIN[3]); line(hx, hy + 1, hx, hy + 3, QSKIN[3]); line(hx + 4, hy + 1, hx + 4, hy + 4, QSKIN[1]);
+  px(hx + 2, hy + 2, [18, 14, 22]); px(hx + 4, hy + 2, [18, 14, 22]); px(hx + 2, hy + 1, [60, 50, 70]);
+  px(hx + 5, hy + 4, CHITIN[2]); px(hx + 5, hy + 3, CHITIN[1]);
+  // longues antennes rejetées en arrière
+  line(hx + 1, hy - 1, hx - 2, hy - 4, CHITIN[2]); px(hx - 3, hy - 4, CHITIN[3]);
+  line(hx + 3, hy - 1, hx + 1, hy - 5, CHITIN[1]); px(hx, hy - 5, CHITIN[3]);
+  // quatre bras fins
+  const ax = strike && f >= 1 ? 4 : 2;
+  line(tx + 3, ty + 2, tx + 3 + ax, ty + 4 - (strike ? 2 : 0), QSKIN[1]);
+  line(tx + 3, ty + 4, tx + 3 + ax, ty + 6, QSKIN[1]);
 }
 
 // ---------------------------------------------------------------- mort, chute
@@ -772,14 +821,19 @@ function laid(src, beast, blood) {
 export function bakeFlat(d, anim) {
   const A = FLAT_ANIMS[anim], frames = [];
   const draw = (b, a, f) => {
-    if (d.kind === 'animal') (d.species === 'chicken' ? hen : quad)(b, d, a, f);
-    else if (d.role === 'soldier' && PEOPLE[d.type] && PEOPLE[d.type].mounted) rider(b, d, a, f);
+    if (d.queen) queen(b, d, a, f);
+    else if (d.kind === 'animal') (d.species === 'chicken' ? hen : quad)(b, d, a, f);
+    // en selle : le cheval dompté de l'individu (d.mount = sa robe), ou par défaut le peuple cavalier (planches, icônes)
+    else if (d.role === 'soldier' && (d.mount || (d.mount === undefined && PEOPLE[d.type] && PEOPLE[d.type].mounted))) rider(b, d, a, f);
     else figure(b, d, a, f);
     outlineBuffer(b, 0.35);
   };
   for (let f = 0; f < A.frames; f++) {
     const b = makeBuffer(FW, FH);
-    if (anim === 'die' || anim === 'ko') {
+    if ((anim === 'die' || anim === 'ko') && d.queen) {
+      if (f) for (let i = -4; i <= 6; i++) b.set(AX + i, AY, C.BLOOD[hash(i, 5, 7) < 0.5 ? 2 : 1]);
+      queen(b, d, 'hurt', 0, f > 0); outlineBuffer(b, 0.35);
+    } else if (anim === 'die' || anim === 'ko') {
       if (f === 0) {
         // genoux à terre / la bête qui flanche
         if (d.kind === 'animal') draw(b, 'hurt', 0);

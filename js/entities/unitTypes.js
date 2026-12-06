@@ -21,7 +21,7 @@ export const LEVEL_BONUS = {
 
 export const UNIT_TYPES = {
   knight: {
-    id: 'knight',
+    id: 'knight', riders: true,
     name: 'Chevalier',
     plural: 'Chevaliers',
     faction: 'kingdom',
@@ -44,7 +44,7 @@ export const UNIT_TYPES = {
   },
 
   samurai: {
-    id: 'samurai',
+    id: 'samurai', riders: true,
     name: 'Samouraï',
     plural: 'Samouraïs',
     faction: 'shogunate',
@@ -67,7 +67,7 @@ export const UNIT_TYPES = {
   },
 
   roman: {
-    id: 'roman',
+    id: 'roman', riders: true,
     name: 'Légionnaire',
     plural: 'Romains',
     faction: 'rome',
@@ -90,7 +90,7 @@ export const UNIT_TYPES = {
   },
 
   ottoman: {
-    id: 'ottoman',
+    id: 'ottoman', riders: true,
     name: 'Janissaire',
     plural: 'Ottomans',
     faction: 'ottomans',
@@ -184,7 +184,7 @@ export const UNIT_TYPES = {
   // ---- Peuples ajoutés en sprites plats seulement (flatOnly) : le modèle détaillé `model`
   // ne sert qu'aux durées d'animation et aux sauvegardes ; ils sont toujours dessinés à plat.
   viking: {
-    id: 'viking',
+    id: 'viking', raider: true,
     name: 'Viking',
     plural: 'Vikings',
     faction: 'vikings',
@@ -206,7 +206,7 @@ export const UNIT_TYPES = {
   },
 
   elf: {
-    id: 'elf',
+    id: 'elf', archer: true,
     life: [220, 120],
     name: 'Elfe',
     plural: 'Elfes sylvains',
@@ -274,7 +274,7 @@ export const UNIT_TYPES = {
   },
 
   egypt: {
-    id: 'egypt',
+    id: 'egypt', riders: true,
     name: 'Égyptien',
     plural: 'Égyptiens',
     faction: 'egypt',
@@ -300,25 +300,25 @@ export const UNIT_TYPES = {
     name: 'Cavalier mongol',
     plural: 'Mongols',
     faction: 'mongols',
-    model: 'roman', flatOnly: true,
+    model: 'roman', flatOnly: true, riders: true, horseFolk: true, archer: true,
     civ: { model: 'villager', culture: 'mongol' },
-    stats: { hp: 105, armor: 1, damage: [11, 16], range: 0.8, cooldown: 1, speed: 2.2, block: 0.05, dodge: 0.15, mass: 1.8 },
+    stats: { hp: 105, armor: 1, damage: [11, 16], range: 0.8, cooldown: 1, speed: 2.5, block: 0.05, dodge: 0.15, mass: 1.8 },
     levels: [
       { title: 'Arat', moves: ['slash', 'horsebow'] },
-      { title: 'Cavalier', moves: ['slash', 'horsebow'] },
-      { title: 'Archer monté', moves: ['slash', 'horsebow', 'slash2'] },
-      { title: 'Noyan', moves: ['slash', 'horsebow', 'slash2', 'charge'] },
-      { title: 'Keshig', moves: ['slash', 'horsebow', 'slash2', 'charge', 'arrowrain'] },
-      { title: 'Chef de mille', moves: ['slash', 'horsebow', 'slash2', 'charge', 'arrowrain', 'feint'] },
-      { title: 'Orlok', moves: ['slash', 'horsebow', 'slash2', 'charge', 'arrowrain', 'feint', 'rally'] },
-      { title: 'Grand Khan', moves: ['slash', 'horsebow', 'slash2', 'charge', 'arrowrain', 'feint', 'rally', 'horde'] },
+      { title: 'Cavalier', moves: ['slash', 'horsebow', 'parthian'] },
+      { title: 'Archer monté', moves: ['slash', 'slash2', 'horsebow', 'parthian'] },
+      { title: 'Noyan', moves: ['slash', 'slash2', 'charge', 'horsebow', 'parthian'] },
+      { title: 'Keshig', moves: ['slash', 'slash2', 'charge', 'horsebow', 'parthian', 'arrowrain'] },
+      { title: 'Chef de mille', moves: ['slash', 'slash2', 'charge', 'feint', 'horsebow', 'parthian', 'arrowrain'] },
+      { title: 'Orlok', moves: ['slash', 'slash2', 'charge', 'feint', 'rally', 'horsebow', 'parthian', 'arrowrain'] },
+      { title: 'Grand Khan', moves: ['slash', 'slash2', 'charge', 'feint', 'rally', 'horde', 'horsebow', 'parthian', 'arrowrain'] },
     ],
     names: ['Temüjin', 'Subötaï', 'Djebé', 'Ögödei', 'Tolui', 'Möngke', 'Kubilaï', 'Batu', 'Djötchi', 'Djaghataï', 'Qasar', 'Mukali', 'Boortchou', 'Hulegu', 'Arik', 'Berke', 'Toghril', 'Jamukha', 'Kaidu', 'Nogaï'],
     namesF: ['Börte', 'Khutulun', 'Sorghaghtani', 'Hoelun', 'Töregene', 'Oghul', 'Altani', 'Checheyigen', 'Khulan', 'Yesui', 'Mandukhai', 'Alaqai', 'Ebegei', 'Sarangerel', 'Tuya', 'Odval'],
   },
 
   undead: {
-    id: 'undead',
+    id: 'undead', riders: true,
     life: [900, 100],
     name: 'Mort-vivant',
     plural: 'Morts-vivants',
@@ -382,7 +382,7 @@ export const UNIT_TYPES = {
       { title: 'Garde royal', moves: ['stab', 'gash', 'sting', 'acid', 'pounce', 'swarm', 'frenzy'] },
       { title: 'Roi des fourmis', moves: ['stab', 'gash', 'sting', 'acid', 'pounce', 'swarm', 'frenzy', 'tailstrike'] },
     ],
-    names: ['Meruem', 'Pouf', 'Youpi', 'Pitou', 'Colt', 'Leol', 'Welfin', 'Cheetu', 'Zazan', 'Hagya', 'Bloster', 'Ikalgo', 'Meleoron', 'Rammot', 'Flutter', 'Koala', 'Bizeff', 'Gyro', 'Owl', 'Peggy'],
+    names: ['Pouf', 'Youpi', 'Pitou', 'Colt', 'Leol', 'Welfin', 'Cheetu', 'Zazan', 'Hagya', 'Bloster', 'Ikalgo', 'Meleoron', 'Rammot', 'Flutter', 'Koala', 'Bizeff', 'Gyro', 'Owl', 'Peggy'],
     namesF: ['Komugi', 'Zazanne', 'Reina', 'Palm', 'Vinca', 'Mantis', 'Ishka', 'Thrixa', 'Chitra', 'Velka', 'Zirra', 'Aphis', 'Myrma', 'Vespa', 'Lumi', 'Kiri'],
   },
 };

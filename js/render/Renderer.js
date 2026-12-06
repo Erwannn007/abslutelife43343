@@ -413,6 +413,7 @@ export class Renderer {
     }
     // les animaux, triés avec les gens
     if (game.animals) for (const a of game.animals) {
+      if (a.rider) continue; // monté : dessiné avec son cavalier
       const sx = a.sx, sy = a.sy;
       if (sx < ix - 40 || sx > ix + bw + 40 || sy < iy - 20 || sy > iy + bh + 60) continue;
       (a.alive ? live : dead).push(a);
@@ -480,14 +481,22 @@ export class Renderer {
   }
 
   drawUnit(b, game, u) {
-    const spr = ((prefs.flat || (u.type && u.type.flatOnly)) && this.flat.forUnit(u)) || game.sprites.forUnit(u);
+    const flat = prefs.flat || (u.type && u.type.flatOnly);
+    const spr = (flat && this.flat.forUnit(u)) || game.sprites.forUnit(u);
+    // modèle détaillé : le cheval d'abord, le cavalier posé sur la selle
+    let lift = 0;
+    if (u.mount && u.alive && !flat) {
+      const h = game.sprites.forUnit(u.mount);
+      drawSprite(b, h, Math.round(u.sx) - h.ox, Math.round(u.sy - u.z) - h.oy, u.flash > 0);
+      lift = 9;
+    }
     let alpha = 1;
     if (!u.alive) {
       const left = CONFIG.UNITS.corpseTime - u.deadTime;
       if (left < 3) alpha = Math.max(0, left / 3);
     }
     b.globalAlpha = alpha;
-    drawSprite(b, spr, Math.round(u.sx) - spr.ox, Math.round(u.sy - u.z) - spr.oy, u.flash > 0);
+    drawSprite(b, spr, Math.round(u.sx) - spr.ox, Math.round(u.sy - u.z) - spr.oy - lift, u.flash > 0);
     b.globalAlpha = 1;
   }
 

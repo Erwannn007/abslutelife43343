@@ -161,7 +161,7 @@ export class WarMarks {
     // flèches des campagnes
     const camps = this.campaigns(game);
     for (const e of camps) {
-      const r = e.r, war = r.kind === 'war', k = war ? r.k : r.from && r.from.kingdom;
+      const r = e.r, war = r.kind === 'war' || r.kind === 'pillage', k = r.kind === 'war' ? r.k : r.from && r.from.kingdom; // raid viking : comme une armée
       const col = (k && k.color) || '#c42838';
       const [ax, ay] = S(e.x, e.y), [tx, ty] = P(r.target);
       const d = Math.hypot(tx - ax, ty - ay), gap = 14 * u;
@@ -177,12 +177,13 @@ export class WarMarks {
 
     // villages assiégés : anneau rouge qui bat + flammes
     const hit = new Set();
-    for (const e of camps) if (e.r.kind === 'war') hit.add(e.r.target);
+    const sacked = new Set(); // pillé par les Vikings : flammes comme pendant un siège
+    for (const e of camps) if (e.r.kind === 'war' || e.r.kind === 'pillage') { hit.add(e.r.target); if (e.r.sacked) sacked.add(e.r.target); }
     for (const c of hit) {
       if (c.dead) continue;
       const [cx, cy] = P(c);
       if (cx < -80 || cy < -80 || cx > W + 80 || cy > H + 80) continue;
-      const R = Math.max(10 * u, c.radius * 16 * z), on = c.siege;
+      const R = Math.max(10 * u, c.radius * 16 * z), on = c.siege || sacked.has(c);
       ctx.globalAlpha = fade * (on ? 0.6 + 0.4 * pulse : 0.45 + 0.3 * pulse);
       this.ring(ctx, cx, cy, R, R / 2, u, on ? '#ec5a5e' : '#c42838');
       ctx.globalAlpha = fade;

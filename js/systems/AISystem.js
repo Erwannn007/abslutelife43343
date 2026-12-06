@@ -145,6 +145,8 @@ export class AISystem {
       u.cooldown -= dt;
       u.retarget -= dt;
       if (u.state === 'attack' || u.state === 'hurt' || u.state === 'cheer') { u.vx = u.vy = 0; continue; }
+      // la Reine des fourmis ne bouge pas : elle frappe ce qui l'approche (systems/Peoples.js)
+      if (u.queen) { this.queen(u); continue; }
       // relevé après un K.O. : il fuit en boitant vers le bord du monde (et reviendra)
       if (u.escaping) { this.escape(u); continue; }
       // libéré ou évadé : il rentre chez les siens (en évitant ses anciens maîtres)
@@ -293,6 +295,9 @@ export class AISystem {
         this.shout(u, pick([`Tu te souviens de moi, ${t.name} ?`, "Tu aurais dû m'achever !", `${t.name} ! Je suis revenu pour toi.`]), '#ff8a6a');
       }
 
+      // ---- archer (Mongols, elfes) : garde ses distances, recule en tirant face à un adversaire au corps à corps
+      if (u.type.archer && !u.raging && this.kite(u, t, d, dx, dy, speed)) continue;
+
       // ---- prudent : recule après un coup, attend sa recharge hors de portée
       if (u.backoff > 0 || (T.backoff && u.cooldown > 0.35 && d < u.stats.range * 1.6)) {
         if (d < u.stats.range * 1.8) {
@@ -318,6 +323,42 @@ export class AISystem {
         u.setState('idle');
       }
     }
+  }
+
+  // Archer : trop près d'un fantassin, il recule (au plus 1,6 s d'affilée, puis il se bat) ;
+  // à bonne distance, il attend que son arc soit prêt au lieu de charger.
+  kite(u, t, d, dx, dy, speed) {
+    const dt = this.dt, close = t.stats && t.stats.range < 2 && !(t.type && t.type.archer);
+    if (close && d < 3 && (u._kite || 0) < 1.6) {
+      u._kite = (u._kite || 0) + dt;
+      u.vx = (-dx / d) * speed; u.vy = (-dy / d) * speed;
+      u.setState('walk');
+      return true;
+    }
+    if (d >= 3) u._kite = Math.max(0, (u._kite || 0) - dt * 0.6);
+    if (d < 3 || d > 7.5 || u.cooldown > 0.2) return false;
+    // un tir à l'arc bientôt prêt : on l'attend sur place
+    for (const name of u.moves) {
+      const m = MOVES[name];
+      if (!m.reach || m.self) continue;
+      if (u.moveReady(name)) return false;
+      if ((u.moveCd[name] || 0) < 1.2) { u.vx = u.vy = 0; u.setState('idle'); return true; }
+    }
+    return false;
+  }
+
+  queen(u) {
+    u.vx = u.vy = 0;
+    let t = u.target;
+    if (!t || !t.alive || Math.hypot(t.x - u.x, t.y - u.y) > u.stats.range + 1) {
+      t = u.target = this.pickEnemy(u, this.game.grid.query(u.x, u.y, 2.2, this.qa));
+    }
+    if (!t) { if (u.state !== 'idle') u.setState('idle'); return; }
+    const dx = t.x - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy) || 1;
+    u.face(dx, dy);
+    const move = u.cooldown <= 0 && d <= u.stats.range + 0.6 ? this.chooseMove(u, Math.min(d, u.stats.range)) : null;
+    if (move) u.startMove(move, this.game);
+    else if (u.state !== 'idle') u.setState('idle');
   }
 
   // Un obstacle entre lui et sa cible ? (quelques points sur la ligne droite)

@@ -35,7 +35,7 @@ export function civGfx(type, who, size = 'normal') {
 // Hauteur du haut de la tête au-dessus des pieds, en pixels (barres de vie, toucher).
 export function headHeightOf(u) {
   if ((prefs.flat || (u.type && u.type.flatOnly)) && u._fH) return u._fH; // sprites plats (render/flat/)
-  return Math.round((MODELS[u.gfx.model].headHeight || HEAD_HEIGHT) * u.gfx.scale);
+  return Math.round((MODELS[u.gfx.model].headHeight || HEAD_HEIGHT) * u.gfx.scale) + (u.mount ? 9 : 0);
 }
 export function scaleOf(u) { return u.gfx.scale; }
 

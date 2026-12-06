@@ -157,7 +157,7 @@ export class Unit {
   // armes du royaume (bronze, fer, acier : systems/Tech.js)
   get damageMul() { const k = this.home && this.home.kingdom; return (this.buff ? this.buff.damage : 1) * (this.raging ? 1.35 : 1) * this.morale * (k && this.role === 'soldier' ? k.bonus.atk : 1); }
   // en campagne, les chevaux de la colonie portent les guerriers (systems/Fauna.js recense _horses)
-  get speedMul() { return (this.buff ? this.buff.speed : 1) * (this.raging ? 1.15 : 1) * (this.raid && this.home && this.home._horses ? 1.2 : 1); }
+  get speedMul() { return (this.buff ? this.buff.speed : 1) * (this.raging ? 1.15 : 1) * (this.mount ? (this.type.horseFolk ? 1.6 : 1.45) : this.raid && this.home && this.home._horses ? 1.2 : 1); }
 
   setLevel(level) {
     const ratio = this.maxHp ? this.hp / this.maxHp : 1;
@@ -175,6 +175,7 @@ export class Unit {
     }
     const kb = this.home && this.home.kingdom && this.home.kingdom.bonus; // médecine, acier
     if (kb && kb.hp !== 1) this.stats.hp = Math.round(this.stats.hp * kb.hp);
+    if (this.queen) { this.stats.hp *= 6; this.stats.armor += 4; this.stats.speed = 0; } // reine des fourmis : énorme, immobile
     this.maxHp = this.stats.hp;
     this.refreshLook();
     this.hp = Math.min(this.maxHp, Math.round(this.maxHp * Math.min(1, ratio + 0.35)));

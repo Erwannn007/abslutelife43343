@@ -38,7 +38,7 @@ export class Slavery {
   // Le vainqueur a-t-il envie d'enchaîner son vaincu ?
   wantsCapture(a, t) {
     const c = a.home;
-    if (!c || c.dead || !c.kingdom || t.ruler || t.type.id === a.type.id && t.home && t.home.kingdom === c.kingdom) return false;
+    if (!c || c.dead || !c.kingdom || t.ruler || t.queen || t.type.id === a.type.id && t.home && t.home.kingdom === c.kingdom) return false;
     let p = (SLAVER[a.type.id] ?? 0.1) + (TEMPER_CAPTURE[a.persona.temper] || 0);
     if (a.raid && a.raid.kind !== 'war') p += 0.35; // c'est pour ça qu'il est venu
     if (t.isCivilian) p += 0.1;            // un villageois se capture mieux qu'un guerrier
@@ -203,7 +203,7 @@ export class Slavery {
     if (c.dead || !c.kingdom || (!force && c.raidCd > g.time)) return;
     const taste = SLAVER[c.type.id] ?? 0.1;
     if (!force && Math.random() > taste * 0.6) return;
-    const soldiers = [...c.members].filter((m) => m.alive && m.role === 'soldier' && !m.raid && m.hp > m.maxHp * 0.6);
+    const soldiers = [...c.members].filter((m) => m.alive && m.role === 'soldier' && !m.raid && !m.queen && m.hp > m.maxHp * 0.6);
     if (soldiers.length < 2) return;
     let target = null, bd = 34;
     for (const o of g.camps) {
@@ -226,9 +226,10 @@ export class Slavery {
   updateRaid(u) {
     const r = u.raid;
     if (r.kind === 'war') return; // campagnes de guerre : systems/Diplomacy.js
+    const pil = r.kind === 'pillage'; // raid viking (systems/Peoples.js) : butin d'abord, esclaves en plus
     // fin de la chasse : temps écoulé, prises suffisantes, cible disparue, ou trop blessé
-    if (r.t <= 0 || r.taken >= 3 || r.target.dead || !u.alive || u.hp < u.maxHp * 0.35) {
-      if (!r.over) { r.over = true; if (r.taken) this.emit('raidback', { c: r.from, target: r.target, n: r.taken, u }); }
+    if (r.t <= 0 || r.taken >= (pil ? 6 : 3) || (pil && r.loot >= r.goal) || r.target.dead || !u.alive || u.hp < u.maxHp * 0.35) {
+      if (!r.over) { r.over = true; if (pil) this.game.peoples.pillageOver(r); else if (r.taken) this.emit('raidback', { c: r.from, target: r.target, n: r.taken, u }); }
       u.raid = null;
     }
   }

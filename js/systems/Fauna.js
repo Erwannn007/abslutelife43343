@@ -167,6 +167,7 @@ export class Fauna {
   }
 
   step(a, dt) {
+    if (a.rider) { this.carry(a, dt); return; }
     if (!a.alive) {
       a.deadTime += dt;
       if (!a.still && a.tick(dt)) a.still = true;
@@ -195,6 +196,27 @@ export class Fauna {
     a.tick(dt);
   }
 
+  // Monté : le cheval est là où est son cavalier, et va à son pas.
+  carry(a, dt) {
+    const u = a.rider;
+    if (!a.alive || !u.alive || u.remove || u.aboard || u.mount !== a) { this.dismount(a); return; }
+    a.x = u.x; a.y = u.y; a.gz = u.gz; a.dir = u.dir;
+    const run = u.vx || u.vy, want = run ? 'run' : 'idle';
+    if (a.anim !== want) a.setAnim(want);
+    a.vx = a.vy = 0;
+    a.tick(dt);
+    // la colonie du cavalier change (conquête, exil) : le cheval le suit
+    if (u.home && !u.home.dead && a.camp !== u.home) a.camp = u.home;
+  }
+
+  // Le cavalier met pied à terre (mort, embarquement) : le cheval reste là, puis rentre.
+  dismount(a) {
+    const u = a.rider;
+    a.rider = null;
+    if (u && u.mount === a) u.mount = null;
+    if (a.alive) { a.follow = null; a.mountFor = null; this.set(a, 'idle', 1.5); }
+  }
+
   set(a, state, t = 0) {
     a.state = state;
     a.stateT = t;
@@ -218,10 +240,10 @@ export class Fauna {
     if (a.follow) {
       const f = a.follow;
       // cheval de bât : il suit le marchand le temps de son voyage
-      const keep = f.alive && dist(a, f) < 30 && (a.species === 'dog' ? f.task && (f.task.kind === 'hunt' || f.task.kind === 'butcher')
+      const keep = a.mountFor ? a.mountFor === f && f.alive && !f.mount && !f.aboard && f.home === a.camp : f.alive && dist(a, f) < 30 && (a.species === 'dog' ? f.task && (f.task.kind === 'hunt' || f.task.kind === 'butcher')
         : a.caravan ? !!(f.task && f.task.trade) : !(a.camp && dist(a, a.camp) < 3));
       if (keep) { if (a.state !== 'follow') this.set(a, 'follow'); return; }
-      a.follow = null; a.caravan = false;
+      a.follow = null; a.caravan = false; a.mountFor = null;
     }
     if ((a.state === 'idle' || a.state === 'eat') && a.stateT > 0) return;
     if (a.state === 'walk' || a.state === 'home') return;
@@ -355,7 +377,7 @@ export class Fauna {
     let best = null, bd = 1e9;
     for (const o of this.grid.query(a.x, a.y, 11, this.buf)) {
       const p = PREY[o.species];
-      if (!p || !o.alive || (p === 'young' && !o.young)) continue;
+      if (!p || !o.alive || o.rider || (p === 'young' && !o.young)) continue;
       // près du feu, les gens font peur aux loups : seules les bêtes égarées sont en danger
       if (o.camp && dist(o, o.camp) < 5.5) continue;
       const d = dist(a, o) + (o.camp ? 3 : 0);
@@ -548,7 +570,13 @@ export class Fauna {
   // Bêtes d'une colonie (recensées chaque seconde).
   herdOf(c) { return this.byCamp.get(c) || []; }
   // Combien de bêtes une colonie peut nourrir.
-  capOf(c) { return Math.floor((4 + c.population * 0.6) * (c.kingdom ? c.kingdom.bonus.herd : 1)); }
+  capOf(c) { return Math.floor((4 + c.population * 0.6) * (c.kingdom ? c.kingdom.bonus.herd : 1)) + (c.type && c.type.horseFolk ? 10 : c.type && c.type.riders ? 4 : 0); }
+  // Bêtes d'une espèce qu'une colonie garde au plus (les peuples cavaliers veulent des chevaux).
+  maxOf(c, sp) {
+    const S = SPECIES[sp], m = S.max || 4;
+    if (sp !== 'horse' || !c || !c.type) return m;
+    return c.type.horseFolk ? 16 : c.type.riders ? 8 : m;
+  }
 
   herdLabel(c) {
     const h = c._herd;
@@ -583,15 +611,15 @@ export class Fauna {
     const c = u.home, g = this.game, now = g.time, herd = this.herdOf(c), h = c._herd || {};
     for (const a of herd) {
       const P = a.S.product;
-      if (!P || a.young || !a.alive || (P.female && a.male) || (a.ready || 0) > now || a.heldUntil > now) continue;
+      if (!P || a.young || !a.alive || a.rider || (P.female && a.male) || (a.ready || 0) > now || a.heldUntil > now) continue;
       return { kind: 'tend', fauna: true, animal: a, x: a.x, y: a.y, anim: 'gather', time: 3, near: 0.5 };
     }
     // trop de bêtes d'une espèce (ou la salaison d'automne) : on en abat une, la plus vieille
     for (const sp in h) {
-      const S = SPECIES[sp], max = S.max || 4, autumn = g.clock.season === AUTUMN && h[sp] >= max - 1 && c._saltY !== g.clock.year && sp !== 'dog' && sp !== 'horse';
+      const S = SPECIES[sp], max = this.maxOf(c, sp), autumn = g.clock.season === AUTUMN && h[sp] >= max - 1 && c._saltY !== g.clock.year && sp !== 'dog' && sp !== 'horse';
       if (h[sp] <= max && !autumn) continue;
       const males = herd.filter((a) => a.species === sp && a.male && !a.young).length;
-      const v = herd.filter((a) => a.species === sp && !a.young && (males > 1 || !a.male)).sort((a, b) => b.age - a.age)[0];
+      const v = herd.filter((a) => a.species === sp && !a.young && !a.rider && !a.mountFor && (males > 1 || !a.male)).sort((a, b) => b.age - a.age)[0];
       if (!v) continue;
       if (autumn) c._saltY = g.clock.year;
       return { kind: 'cull', fauna: true, animal: v, x: v.x, y: v.y, anim: 'attack', time: 0.7, near: 0.5 };
@@ -603,10 +631,10 @@ export class Fauna {
       // d'abord le mâle ou la femelle qui manque au troupeau (pour qu'il ait des petits)
       const sx = c._sex || {};
       const want = (a) => { const k = a.young ? 0 : a.male ? 1 : 2, have = sx[a.species === 'wolf' ? 'dog' : a.species] || 0; return h[a.species] ? (k && !(have & k) ? 14 : 4) : 0; };
-      const t = this.findWild(c, u, (a) => (a.S.tamable && (h[a.species] || 0) < (a.S.max || 4)) || (a.species === 'wolf' && a.young && (h.dog || 0) < 2), 18, want);
+      const t = this.findWild(c, u, (a) => (a.S.tamable && (h[a.species] || 0) < this.maxOf(c, a.species)) || (a.species === 'wolf' && a.young && (h.dog || 0) < 2), 18, want);
       if (t) return { kind: 'tame', fauna: true, animal: t, x: t.x, y: t.y, anim: 'gather', time: 3.5, near: 0.5 };
     }
-    if (herd.length) { const a = pick(herd); return { kind: 'watch', fauna: true, animal: a, x: a.x, y: a.y, anim: 'idle', time: rand(4, 8), near: 1.4 }; }
+    if (herd.length) { const a = pick(herd); if (a.rider) return null; return { kind: 'watch', fauna: true, animal: a, x: a.x, y: a.y, anim: 'idle', time: rand(4, 8), near: 1.4 }; }
     return null;
   }
 
@@ -715,7 +743,7 @@ export class Fauna {
           const h = m.camp._herd || (m.camp._herd = {});
           let n = 0;
           for (const sp in h) n += h[sp];
-          if ((h[m.species] || 0) >= (S.max || 4) || n >= this.capOf(m.camp) || Math.random() > 0.8) continue;
+          if ((h[m.species] || 0) >= this.maxOf(m.camp, m.species) || n >= this.capOf(m.camp) || Math.random() > 0.8) continue;
           h[m.species] = (h[m.species] || 0) + 1; // compté tout de suite (plusieurs mères dans le troupeau)
         } else if ((wild[m.species] || 0) >= (this.caps[m.species] || 4) * 1.2 || Math.random() > 0.7) continue;
         const k = 1 + Math.floor(Math.random() * S.litter);

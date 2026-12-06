@@ -40,6 +40,14 @@ if (what === 'peoples') {
     const a = (o) => ({ kind: 'animal', species: sp, coat: COAT[sp], coatIdx: 0, young: false, male: true, tame: false, ...o });
     rows.push([[a({}), 'idle', 0], [a({ male: false }), 'walk', 0], [a({}), 'walk', 2], [a({}), 'run', 0], [a({}), 'eat', 0], [a({}), 'attack', 1], [a({}), 'sleep', 0], [a({}), 'die', 1], [a({ young: true }), 'idle', 0], [a({ tame: true }), 'idle', 0]]);
   }
+} else if (what === 'riders') {
+  // cavaliers de chaque peuple cavalier (robes de cheval) + la Reine des fourmis et son Roi
+  const HC = [ramp('#2e160c', '#552a14', '#7e4220', '#a65e32'), ramp('#101012', '#1e1e22', '#323238', '#4a4a52'), ramp('#9a907c', '#c8bea6', '#e8e0cc', '#fffaee')];
+  for (const t of ['mongol', 'knight', 'samurai', 'roman', 'ottoman', 'egypt', 'undead']) {
+    rows.push([[3, 'idle', 0], [5, 'walk', 0], [5, 'walk', 1], [6, 'attack', 0], [6, 'attack', 1], [8, 'idle', 0], [8, 'walk', 2]].map(([level, a, f], i) => [unit(t, { level, mount: HC[i % 3] }), a, f]));
+  }
+  const Q = unit('insect', { level: 6, fem: true, queen: true });
+  rows.push([[Q, 'idle', 0], [Q, 'idle', 1], [Q, 'cheer', 1], [Q, 'attack', 1], [Q, 'hurt', 0], [Q, 'die', 1], [unit('insect', { level: 8 }), 'idle', 0], [unit('insect', { level: 8 }), 'attack', 1]]);
 } else {
   const t = process.env.TYPE || 'knight';
   for (const a of (process.env.ANIMS || 'idle,walk,attack,cheer,hurt,die,chop,mine,hoe,carry,play').split(',')) {

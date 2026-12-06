@@ -27,8 +27,10 @@ export function flatDescOf(u) {
   const d = {
     kind: 'unit', type: u.type.id, role: u.role, tier, level: u.level, job: u.job, fem: !!v.fem, age: u.ageGroup,
     crown: !!v.crown, load: u.load || null, banner: rgbBanner(ban), seed: u.civSeed || 0, culture: u.type.civ ? u.type.civ.culture : null,
+    mount: u.mount && u.mount.gfx ? u.mount.gfx.look.coat : null, queen: !!u.queen,
   };
-  d.key = `U|${d.type}|${d.role}|${u.role === 'soldier' ? 'L' + u.level : d.job + '|' + (d.fem ? 'f' : 'm') + '|' + d.age + '|' + (d.seed % 4)}|${d.crown ? 'K' : ''}|${d.load || ''}|${ban[2]}`;
+  const mk = u.mount ? 'H' + (u.mount.coat % (MODELS.horse.coats || 1)) : u.queen ? 'Q' : '';
+  d.key = `${mk}U|${d.type}|${d.role}|${u.role === 'soldier' ? 'L' + u.level : d.job + '|' + (d.fem ? 'f' : 'm') + '|' + d.age + '|' + (d.seed % 4)}|${d.crown ? 'K' : ''}|${d.load || ''}|${ban[2]}`;
   return d;
 }
 
@@ -108,8 +110,8 @@ export class FlatSprites {
   forUnit(u) {
     if (!u.species && !u.type) return null;
     const kg = u.home && !u.home.dead ? u.home.kingdom : null;
-    if (u._fG !== u.gfx || u._fV !== u.variant || u._fK !== kg || u._fL !== u.load) {
-      u._fD = this.descOf(u); u._fG = u.gfx; u._fV = u.variant; u._fK = kg; u._fL = u.load;
+    if (u._fG !== u.gfx || u._fV !== u.variant || u._fK !== kg || u._fL !== u.load || u._fM !== u.mount) {
+      u._fD = this.descOf(u); u._fG = u.gfx; u._fV = u.variant; u._fK = kg; u._fL = u.load; u._fM = u.mount;
     }
     // vers la gauche (directions 3, 4, 5) ou la droite ; de face et de dos : on garde le côté
     const dr = u.dir;

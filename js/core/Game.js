@@ -252,6 +252,7 @@ export class Game {
     this.units.push(u);
     this.assignHome(u, level === 0);
     this.bus.emit('spawn', u);
+    this.peoples.spawned(u); // un cavalier mongol arrive en selle
     return u;
   }
 

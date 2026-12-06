@@ -128,7 +128,7 @@ export class Trade {
   // un cheval du village, s'il y en a un de libre, porte une partie de la charge
   packHorse(u) {
     const c = u.home, herd = this.game.fauna.herdOf(c);
-    const h = herd.find((a) => a.alive && a.species === 'horse' && !a.young && !a.follow && !(a.heldUntil > this.game.time));
+    const h = herd.find((a) => a.alive && a.species === 'horse' && !a.young && !a.follow && !a.rider && !(a.heldUntil > this.game.time));
     if (h) { h.follow = u; h.caravan = true; }
     return h || null;
   }

@@ -78,7 +78,8 @@ export const MOVES = {
   // ---- Peuples des sprites plats (Vikings, Elfes, Nains, Lézards, Égyptiens, Mongols, Morts-vivants, Démons, Insectes)
   arrow:      { name: 'Flèche', anim: 'throw', hits: [{ f: 3, projectile: { kind: 'arrow', count: 1, speed: 13, mult: 1.5 } }], cd: 2.5, reach: 7.5, minDist: 1.4 },
   arrowrain:  { name: 'Pluie de flèches', anim: 'throw', hits: [{ f: 3, projectile: { kind: 'arrow', count: 5, spread: 1.5, speed: 13, mult: 1.2 } }], cd: 9, reach: 8, minDist: 1.4 },
-  horsebow:   { name: 'Tir monté', anim: 'throw', hits: [{ f: 3, projectile: { kind: 'arrow', count: 1, speed: 14, mult: 1.4 } }], cd: 2, reach: 7, minDist: 1.2 },
+  horsebow:   { name: 'Tir monté', anim: 'throw', hits: [{ f: 3, projectile: { kind: 'arrow', count: 1, speed: 15, mult: 1.5 } }], cd: 1.5, reach: 7.5, minDist: 1.2 },
+  parthian:   { name: 'Tir parthe', anim: 'throw', hits: [{ f: 3, projectile: { kind: 'arrow', count: 3, spread: 0.8, speed: 15, mult: 1.2 } }], cd: 4.5, reach: 7.5, minDist: 1 },
   crossbow:   { name: 'Carreau', anim: 'throw', hits: [{ f: 3, projectile: { kind: 'arrow', count: 1, speed: 16, mult: 2.1 } }], cd: 5, reach: 7, minDist: 1.5 },
   berserk:    { name: 'Berserk', anim: 'cast', hits: [{ f: 3, buff: { damage: 1.5, speed: 1.25, guard: 1.2, dur: 8, label: 'Berserk !', color: '#ec5a5e' } }], cd: 16, self: true },
   shieldwall: { name: 'Mur de boucliers', anim: 'cast', hits: [{ f: 3, buff: { damage: 1, speed: 0.9, guard: 0.5, dur: 7, r: 3, label: 'Mur de boucliers !', color: '#9aa3b4' } }], cd: 16, self: true },

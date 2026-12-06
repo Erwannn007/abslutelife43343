@@ -102,7 +102,8 @@ Habit à la **couleur du royaume** (`k.banner`) pour lire les camps de loin. Omb
   `prefs.flat` (navires : toujours le modèle détaillé). Portraits et icônes restent détaillés.
 - Réglages joueur : `core/prefs.js` (`prefs`, `setPref` : `seasons`, `dayNight`, `flat`).
 - Planche : `node tools/flatsheet.mjs out.png peoples|levels|civs|animals|anims [zoom]`
-  (`levels` : `TYPE=roman`, 8 niveaux × 4 poses ; `anims` : `TYPE=orc LV=8 ANIMS=walk,attack`, `CIV=1`).
+  (`levels` : `TYPE=roman`, 8 niveaux × 4 poses ; `anims` : `TYPE=orc LV=8 ANIMS=walk,attack`, `CIV=1` ;
+  `riders` : cavaliers de chaque peuple cavalier + la Reine des fourmis et Meruem).
 
 ### Évolutions (`looks`)
 
@@ -273,7 +274,29 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   niveau 8). `type.life = [base, aléa]` : durée de vie (elfes, nains, démons, morts) ; l'âge des
   anciens suit la durée de vie (`Unit.ageGroup`). **Dons** `systems/Peoples.js` : qui est tué par un
   mort-vivant se relève parmi eux (`raise`, événement `life` `raised`) ; démons régénérés la nuit,
-  rongés au soleil (rien sans cycle jour / nuit). Haines ancestrales `FOES` (Diplomacy). Coups :
+  rongés au soleil (rien sans cycle jour / nuit). Haines ancestrales `FOES` (Diplomacy).
+  **Chevaux de selle** (même fichier) : peuples `type.riders` (chevaliers, samouraïs, Romains, Ottomans,
+  Égyptiens, morts-vivants : guerriers de niveau 3 et plus ; `type.horseFolk` = Mongols : tous, troupeau
+  de 16 chevaux, `Fauna.maxOf` / `capOf`) ; toutes les 2 s (`mounts`) un cheval dompté libre du village
+  (on garde un étalon et une jument) suit son cavalier (`a.mountFor`) puis il est en selle (`saddle`,
+  `mount`) : `u.mount` ↔ `a.rider` (jamais sauvegardé, `UNIT_SKIP` ; ressellé après chargement).
+  Monté : `Fauna.carry` (le cheval suit le cavalier, ni loups ni berger), pas dessiné à part,
+  `speedMul` ×1,45 (×1,6 Mongols) ; mort ou embarquement → `Fauna.dismount`. Dessin : plat = `d.mount`
+  (robe du cheval) → `rider()` ; détaillé = cheval puis cavalier levé de 9 px (`Renderer.drawUnit`).
+  Un Mongol posé par l'outil arrive en selle (`Game.spawnUnit` → `peoples.spawned`).
+  **Archers** `type.archer` (Mongols, elfes) : `AISystem.kite` (recule devant un fantassin, attend son
+  arc au lieu de charger) ; coups `horsebow` et `parthian` (tir parthe).
+  **Raids vikings** `type.raider` : toutes les 55 à 95 s (`pillages`), `pillage(c)` choisit un village
+  riche, au bord de l'eau (`coastal`) ou outre-mer (`navy.canSail`), envoie jusqu'à 8 pillards
+  (`u.raid.kind = 'pillage'`, `loot` / `goal`, fin dans `Slavery.updateRaid` → `pillageOver`) ; sur place
+  `loot` (réserves → `u.booty`, flammes), au retour `unload` (réserves du village). Captures en plus.
+  `WarMarks` : flèche et écusson d'armée, flammes quand le village est mis à sac (`raid.sacked`).
+  **Reine des fourmis** : à la fondation d'un royaume insecte (`realm` `kingdom`, ou `hives` pour les
+  anciens), `queenFor` pose `u.queen` (immobile : `AISystem.queen` ; ×6 PV dans `setLevel`, ni K.O. ni
+  capture) ; `k.hive = { queen, eggs, royal, king, lost }` ; un œuf toutes les ~13 s (3 vivres, `hatch` :
+  ouvrier ou soldat) ; au 8ᵉ, l'œuf royal (24 s) → `kingBorn` : **Meruem** (niveau 8, sprite `meruem`),
+  souverain ; la Reine meurt en le mettant au monde. Sprite plat `queen()` (`d.queen`). Bus `people` :
+  `cavalry pillage sack pillage_back pillage_fail queen royal_egg king_born queen_dead` (Chronicle). Coups :
   flèches (`arrow` `arrowrain` `horsebow` `crossbow`, projectile `arrow`), orbes `soul` `blood` `acid`
   (`ORB` dans `Projectiles.js`). Objets de ces peuples : liste `THIRD` de `objects.js`, ajoutés
   après les ports (un peuple à la fois). Un peuple nouveau touche : `unitTypes.js`,

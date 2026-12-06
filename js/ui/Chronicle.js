@@ -94,6 +94,21 @@ export class Chronicle {
         case 'secession': this.add('home', [`${e.c.place} fait sécession de `, R(e.old), ' : naissance de ', R(e.k)]); break;
       }
     });
+    // dons des peuples : cavaliers, raids vikings, la Reine des fourmis (systems/Peoples.js)
+    game.bus.on('people', (e) => {
+      const R = (k) => this.realm(k), K = e.c && e.c.kingdom;
+      switch (e.kind) {
+        case 'cavalry': this.add('paw', [R(e.k), ' selle ses premiers chevaux de guerre']); break;
+        case 'pillage': this.add('boat', [this.who(e.u), ` mène ${e.n} pillard${e.n > 1 ? 's' : ''} ${e.far ? 'par la mer ' : ''}contre ${e.target.name}`]); break;
+        case 'sack': this.add('sword', [`${e.target.name} est mis à sac par `, K ? R(K) : 'des pillards']); break;
+        case 'pillage_back': this.add('coin', [`Les pillards de ${e.c.name} rentrent de ${e.target.name} avec ${e.loot} part${e.loot > 1 ? 's' : ''} de butin${e.n ? ` et ${e.n} esclave${e.n > 1 ? 's' : ''}` : ''}`]); break;
+        case 'pillage_fail': this.add('skull', [`Les pillards de ${e.c.name} sont repoussés devant ${e.target.name}`]); break;
+        case 'queen': this.add('crown', ['Une Reine des fourmis s\'installe au cœur de ', R(e.k)]); break;
+        case 'royal_egg': this.add('crown', ['La Reine de ', R(e.k), ' pond l\'œuf royal…']); break;
+        case 'king_born': this.add('crown', ['Le Roi des fourmis est né : ', this.who(e.u), ' ! La Reine meurt en lui donnant la vie']); break;
+        case 'queen_dead': this.add('skull', ['La Reine de ', R(e.k), e.by ? [' est tuée par ', this.who(e.by)] : ' est morte', ' avant d\'avoir mis au monde le Roi'].flat()); break;
+      }
+    });
     game.bus.on('slave', (e) => {
       const u = e.u, f = u && u.persona.sex === 'female', E = f ? 'e' : '';
       switch (e.kind) {
