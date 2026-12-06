@@ -153,6 +153,13 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   maisons du royaume en sombre ; 1/4 ou 1/8 de pixel de jeu), refaite quand le terrain ou les
   frontières changent (1,5 s au plus). Êtres = points (gens : couleur du royaume, bêtes, navires),
   `drawRealmNames` : un fanion par royaume (nom, habitants ; sans chevauchement), ni nuit ni météo.
+- **Marques de guerre** (`render/WarMarks.js`, façon WorldBox, à l'écran, taille fixe, lisibles de
+  très loin ; s'effacent quand on zoome près) : flèche en chevrons couleur du royaume de chaque
+  armée en campagne (`u.raid`) vers sa cible + écusson (épées croisées, nombre de guerriers) ;
+  chasse aux esclaves = flèche fine + chaîne ; village visé = anneau rouge, flammes pendant le
+  siège (`c.siege`) ; mêlées (cellules de `BATTLE_CELL` cases, tenues `BATTLE_HOLD` s) = épées
+  sur éclat rouge ; vue de carte : fil pointillé rouge entre capitales en guerre ; épées à côté
+  du fanion d'un royaume en guerre (`warring`).
 - **Contrôles** (`core/Input.js`) : avec un outil, appuyer et glisser peint tout de suite (petit
   délai `PAINT_DELAY` pour laisser arriver le 2ᵉ doigt d'un pincement) ; doigt immobile = phase
   `hold` (relever / creuser / adoucir continuent, outils `repeat`) ; 2 doigts = déplacer / zoomer

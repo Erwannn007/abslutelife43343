@@ -10,6 +10,7 @@ import { hash } from './raster.js';
 import { skyAt } from '../systems/Time.js';
 import { SeasonMix } from './seasonMix.js';
 import { Overview } from './Overview.js';
+import { WarMarks } from './WarMarks.js';
 
 // au-delà de ce nombre de pixels de jeu à l'écran, on passe à la vue de carte
 const OVERVIEW_PIXELS = 2800000;
@@ -39,6 +40,7 @@ export class Renderer {
     this.seasonArt = new SeasonArt(this.objArt); // arbres fleuris, roux, nus et enneigés
     this.mix = new SeasonMix();                   // passage d'une saison à l'autre, case par case
     this.overview = new Overview();               // très dézoomé : carte du monde entier
+    this.war = new WarMarks();                    // flèches d'armées, mêlées, sièges (lisibles de loin)
   }
 
   resize() {
@@ -92,7 +94,7 @@ export class Renderer {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.buf, 0, 0, bw, bh, -(left - ix) * z, -(top - iy) * z, bw * z, bh * z);
     if (this.world && game.clock) this.drawSky(ctx, game, left, top, z, t);
-    if (this.world && game.kingdoms && game.mode === 'play') this.drawLabels(ctx, game, left, top, z);
+    if (this.world && game.kingdoms && game.mode === 'play') { this.war.draw(ctx, game, this.world, left, top, z, this.dpr, false); this.drawLabels(ctx, game, left, top, z); }
     game.effects.drawScreen(ctx, (x, y) => [(x - left) * z, (y - top) * z], z, this.dpr);
   }
 
@@ -105,7 +107,7 @@ export class Renderer {
     this.overview.update(game, performance.now());
     this.overview.draw(ctx, game, left, top, z);
     // pas de nuit ni de météo sur la carte (lisible à toute heure, comme dans WorldBox)
-    if (game.kingdoms && game.mode === 'play') this.drawRealmNames(ctx, game, left, top, z);
+    if (game.kingdoms && game.mode === 'play') { this.war.draw(ctx, game, this.world, left, top, z, this.dpr, true); this.drawRealmNames(ctx, game, left, top, z); }
     if (game.effects.flashT > 0) { ctx.globalAlpha = (game.effects.flashT / 0.14) * 0.35; ctx.fillStyle = '#e6f4ff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
   }
 
@@ -238,7 +240,7 @@ export class Renderer {
     const W = this.canvas.width, H = this.canvas.height, dpr = this.dpr, pop = new Map();
     for (const u of game.units) if (u.alive && u.home && u.home.kingdom) pop.set(u.home.kingdom, (pop.get(u.home.kingdom) || 0) + 1);
     // les plus peuplés d'abord ; un fanion qui en chevaucherait un autre n'est pas dessiné
-    const placed = [], small = z * 32 < 6 * dpr;
+    const placed = [], small = z * 32 < 6 * dpr, war = this.war.warring(game), u = Math.max(2, Math.round(dpr * 1.5));
     for (const [k, n] of [...pop].sort((a, b) => b[1] - a[1])) {
       const c = k.capital;
       if (k.fallen || !c || c.dead) continue;
@@ -249,12 +251,14 @@ export class Renderer {
       if (placed.some((r) => x < r[2] && x + img.width > r[0] && y < r[3] && y + img.height > r[1])) continue;
       placed.push([x, y, x + img.width, y + img.height]);
       ctx.drawImage(img, x, y);
+      if (war.has(k)) this.war.warFlag(ctx, x + img.width + 5 * u, y + img.height / 2 - u, u, W, H); // en guerre
     }
   }
 
   drawLabels(ctx, game, left, top, z) {
     const w = this.world, W = this.canvas.width, H = this.canvas.height, dpr = this.dpr;
     const far = z < 0.9 * dpr; // très dézoomé : seulement les capitales
+    const war = this.war.warring(game), u = Math.max(2, Math.round(dpr * 1.5));
     for (const c of game.camps) {
       if (c.dead || !c.kingdom || c.kingdom.fallen) continue;
       const k = c.kingdom, cap = k.capital === c;
@@ -263,6 +267,7 @@ export class Renderer {
       if (sx < -200 || sy < -80 || sx > W + 200 || sy > H + 80) continue;
       const img = this.label(cap ? k.name : null, c.name, k, Math.round((cap ? 11 : 9) * dpr), Math.round(8 * dpr));
       ctx.drawImage(img, Math.round(sx - img.width / 2), Math.round(sy - img.height));
+      if (cap && war.has(k)) this.war.warFlag(ctx, Math.round(sx + img.width / 2) + 5 * u, Math.round(sy - img.height / 2) - u, u, W, H);
     }
   }
 
