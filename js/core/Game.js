@@ -163,8 +163,9 @@ export class Game {
   }
 
   newWorld(sizeKey, kind = 'continent') {
-    const s = CONFIG.WORLD_SIZES[sizeKey];
-    this.loadWorld(generateWorld(s.w, s.h, undefined, kind));
+    const s = CONFIG.WORLD_SIZES[sizeKey], K = WORLD_KINDS[kind];
+    const n = K && K.sizes ? K.sizes[sizeKey] || Object.values(K.sizes)[0] : 0; // carte réelle : taille à elle
+    this.loadWorld(generateWorld(n || s.w, n || s.h, undefined, kind));
     this.camera.resetZoom();
     this.speed = 1;
     this.enterPlay();

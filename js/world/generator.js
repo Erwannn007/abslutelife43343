@@ -2,6 +2,7 @@ import { World } from './World.js';
 import { TILE_BY_KEY as T, MAX_LEVEL } from './tiles.js';
 import { OBJ } from './objects.js';
 import { fbm, hash2 } from '../core/rng.js';
+import { europeRelief } from './europe.js';
 
 // Génération du monde, passe par passe (comme un continent de WorldBox) :
 //  1. relief : altitude + humidité → mer, plages, plaines, forêts, collines, montagnes
@@ -10,6 +11,7 @@ const PASSES = [
   function relief(world, kind) {
     const { w, h, seed } = world;
     if (kind === 'flat' || kind === 'ocean') return blank(world, kind);
+    if (kind === 'europe') return europeRelief(world);
     const isl = kind === 'islands';
     const sc = 0.045 * Math.sqrt(64 / Math.max(48, w)) * (isl ? 2 : 1.4);
     // archipel : des îles autour de centres tirés au hasard, de tailles diverses
@@ -98,6 +100,9 @@ export const WORLD_KINDS = {
   islands: { label: 'Archipel' },
   flat: { label: 'Plaine vierge', blank: true },
   ocean: { label: 'Océan vierge', blank: true },
+  // carte réelle : seulement en moyen et en immense (côté du monde propre à chaque taille,
+  // l'Europe tient dans le losange iso et les coins montrent ce qui l'entoure)
+  europe: { label: 'Europe', sizes: { medium: 150, huge: 400 } },
 };
 
 export function generateWorld(w, h, seed = (Math.random() * 1e9) | 0, kind = 'continent') {

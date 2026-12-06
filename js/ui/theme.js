@@ -2,6 +2,7 @@
 // (mêmes rampes de 4 tons et même grain que le monde). Les textures sont posées en
 // variables CSS (--tex-*) et utilisées en border-image / background dans style.css.
 import { makeBuffer, outlineBuffer, hash, ramp, hex } from '../render/raster.js';
+import { lonLat, isLand } from '../world/europe.js';
 
 export const P = 2; // pixels écran (CSS) par pixel d'interface
 
@@ -183,6 +184,13 @@ function kindMap(kind) {
     const n = hash(x >> 1, y >> 1, 71) * 0.25, e = d(x, y);
     if (kind === 'ocean') return false;
     if (kind === 'flat') return e < 0.78;
+    if (kind === 'europe') {
+      // la même carte que le jeu, vue dans le losange (le nord en haut)
+      const S = 100, u = (x - cx) / hw, v = (y - cy) / hh;
+      const tx = ((u + v) * 0.3 + 0.5) * S, ty = ((v - u) * 0.3 + 0.5) * S; // vue resserrée sur l'Europe
+      const [lon, lat] = lonLat(S, tx, ty);
+      return isLand(lon, lat);
+    }
     if (kind === 'islands') return [[10, 7, 4], [22, 6, 5], [17, 12, 4], [26, 11, 3]].some(([ix, iy, r]) => Math.hypot((x - ix) / 2, y - iy) < r * 0.6 + n * 2);
     return e + n < 0.82;
   };
@@ -275,6 +283,6 @@ export function installTheme() {
   set('btn-moss-down', button(PAL.MOSS, true));
 
   for (let k = 0; k < 3; k++) TEX[`map${k}`] = toURL(isoMap(k));
-  for (const k of ['continent', 'islands', 'flat', 'ocean']) TEX[`kind-${k}`] = toURL(kindMap(k));
+  for (const k of ['continent', 'islands', 'flat', 'ocean', 'europe']) TEX[`kind-${k}`] = toURL(kindMap(k));
   for (const name of Object.keys(ICONS)) ICON_URL[name] = toURL(icon(name), 3);
 }

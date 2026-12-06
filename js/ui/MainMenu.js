@@ -12,7 +12,7 @@ export class MainMenu {
 
     this.sizeBtns = Object.entries(CONFIG.WORLD_SIZES).map(([key, s], i) => {
       const b = el('button', { class: 'slot size-btn', onclick: () => this.select(key) }, [
-        el('img', { src: TEX[`map${i}`], alt: '' }),
+        el('img', { src: TEX[`map${Math.min(i, 2)}`], alt: '' }),
         s.label,
         el('small', { text: `${s.w}×${s.h}` }),
       ]);
@@ -40,7 +40,7 @@ export class MainMenu {
         el('p', { class: 'sub', text: 'Crée ton monde et regarde-le vivre' }),
         el('div', { class: 'parch' }, [
           el('div', { class: 'label', text: 'Taille du monde' }),
-          el('div', { class: 'sizes' }, this.sizeBtns),
+          el('div', { class: 'sizes four' }, this.sizeBtns),
           el('div', { class: 'label kinds-label', text: 'Type de monde' }),
           el('div', { class: 'sizes kinds' }, this.kindBtns),
         ]),
@@ -57,12 +57,22 @@ export class MainMenu {
     this.pick(this.kind);
   }
 
+  // une carte réelle (Europe) n'existe qu'en certaines tailles : les autres sont grisées
   pick(key) {
     this.kind = key;
     for (const b of this.kindBtns) b.classList.toggle('on', b.dataset.kind === key);
+    const only = WORLD_KINDS[key].sizes;
+    for (const b of this.sizeBtns) {
+      const s = CONFIG.WORLD_SIZES[b.dataset.size], n = only && only[b.dataset.size];
+      b.disabled = !!only && !n;
+      b.querySelector('small').textContent = n ? `${n}×${n}` : `${s.w}×${s.h}`;
+    }
+    if (only && !only[this.size]) this.select(Object.keys(only)[0]);
   }
 
   select(key) {
+    const only = WORLD_KINDS[this.kind] && WORLD_KINDS[this.kind].sizes;
+    if (only && !only[key]) return;
     this.size = key;
     for (const b of this.sizeBtns) b.classList.toggle('on', b.dataset.size === key);
   }

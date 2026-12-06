@@ -140,7 +140,12 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
 - Touffes d'herbe au vent (`render/Grass.js`, `Wind.js`), scène triée par diagonales.
 - **Types de monde** (`WORLD_KINDS` dans `generator.js`, choisis au menu) : `continent`,
   `islands` (archipel autour de centres tirés au hasard), `flat` (plaine vierge) et `ocean`
-  (océan vierge) ; les mondes vierges (`blank`) n'ont ni ressources ni bêtes.
+  (océan vierge) ; les mondes vierges (`blank`) n'ont ni ressources ni bêtes. **Europe**
+  (`world/europe.js`) : vraie carte, côtes en lon / lat (`MAINLAND`, `ISLANDS`, mers intérieures
+  et lacs `SEAS`, pair-impair), montagnes `RANGES`, climats flous (toundra, taïga, steppe,
+  Méditerranée, Sahara), posée droite dans le losange (`lonLat(S, tx, ty)`, nord en haut) ;
+  tailles propres (`WORLD_KINDS.europe.sizes` : moyen 150, immense 400), les autres grisées au menu.
+  Tailles de monde : petit 48, moyen 96, grand 160, immense 280 (`CONFIG.WORLD_SIZES`).
 - **Contrôles** (`core/Input.js`) : avec un outil, appuyer et glisser peint tout de suite (petit
   délai `PAINT_DELAY` pour laisser arriver le 2ᵉ doigt d'un pincement) ; doigt immobile = phase
   `hold` (relever / creuser / adoucir continuent, outils `repeat`) ; 2 doigts = déplacer / zoomer
@@ -346,7 +351,7 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   **fantôme** réduit (`GHOST`) ; les ancêtres plus lointains ne sont pas gardés.
 - **Stockage** `core/Storage.js` : IndexedDB (fiche + miniature à part du monde), gzip natif
   (`CompressionStream`). **Interface** `ui/SaveMenu.js` : sauvegarde auto + 6 emplacements,
-  miniature de la carte (`render/minimap.js`), poids affiché. « Continuer » sur l'écran titre.
+  miniature de la carte (`render/minimap.js`), poids affiché, bouton « Retour » toujours visible. « Continuer » sur l'écran titre.
 - **Sauvegarde auto** toutes les 2 min de partie et quand l'appli passe en arrière-plan.
 - Ordre de grandeur : grand monde de 40 ans, 400 habitants, 29 colonies ≈ **80 Ko** (dont les
   opinions), ~20 ms.

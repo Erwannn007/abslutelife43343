@@ -7,7 +7,7 @@ import { SAVE_VERSION } from '../systems/Save.js';
 // Mode « load » (écran titre) : toucher un monde le charge. Mode « save » (en partie) :
 // toucher un emplacement y range le monde (un second toucher confirme s'il est occupé).
 export const SLOTS = ['auto', 1, 2, 3, 4, 5, 6];
-const SIZE_LABEL = (w) => (w <= 48 ? 'Petit' : w <= 96 ? 'Moyen' : 'Grand');
+const SIZE_LABEL = (w) => (w <= 48 ? 'Petit' : w <= 96 ? 'Moyen' : w <= 160 ? 'Grand' : 'Immense');
 
 export class SaveMenu {
   constructor(game) {
@@ -22,6 +22,7 @@ export class SaveMenu {
         el('div', { class: 'realm-head' }, [this.title, el('button', { class: 'card-close', text: '×', onclick: () => this.close() })]),
         this.list,
         this.msg,
+        el('button', { class: 'wbtn save-back', text: '‹ Retour', onclick: () => this.close() }),
       ]),
     ]);
     game.ui.append(this.root);

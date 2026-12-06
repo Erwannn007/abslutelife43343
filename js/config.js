@@ -4,6 +4,7 @@ export const CONFIG = {
     small:  { label: 'Petit', w: 48,  h: 48 },
     medium: { label: 'Moyen', w: 96,  h: 96 },
     large:  { label: 'Grand', w: 160, h: 160 },
+    huge:   { label: 'Immense', w: 280, h: 280 },
   },
   DEFAULT_SIZE: 'medium',
 
