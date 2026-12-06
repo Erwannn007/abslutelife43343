@@ -67,17 +67,18 @@ export class Grass {
     this.world = world;
     const n = world.w * world.h;
     this.data = new Float32Array(n * 4);
-    for (let ty = 0; ty < world.h; ty++) {
-      for (let tx = 0; tx < world.w; tx++) {
-        const o = (ty * world.w + tx) * 4;
-        const t = TILES[world.tile(tx, ty)];
-        // pas de touffe sous un objet (arbre, rocher…)
-        this.data[o] = !world.obj(tx, ty) && hash(tx, ty, 91) < (t.tufts || 0) ? 1 : 0;
-        this.data[o + 1] = 0.2 + hash(tx, ty, 92) * 0.6;
-        this.data[o + 2] = 0.2 + hash(tx, ty, 93) * 0.6;
-        this.data[o + 3] = ((hash(tx, ty, 94) * SHAPES.length) | 0) + hash(tx, ty, 95) * 0.99;
-      }
-    }
+    for (let ty = 0; ty < world.h; ty++) for (let tx = 0; tx < world.w; tx++) this.refresh(tx, ty);
+  }
+
+  // touffe d'une case (refaite quand l'éditeur de carte change son sol)
+  refresh(tx, ty) {
+    const world = this.world, o = (ty * world.w + tx) * 4;
+    const t = TILES[world.tile(tx, ty)];
+    // pas de touffe sous un objet (arbre, rocher…)
+    this.data[o] = !world.obj(tx, ty) && hash(tx, ty, 91) < (t.tufts || 0) ? 1 : 0;
+    this.data[o + 1] = 0.2 + hash(tx, ty, 92) * 0.6;
+    this.data[o + 2] = 0.2 + hash(tx, ty, 93) * 0.6;
+    this.data[o + 3] = ((hash(tx, ty, 94) * SHAPES.length) | 0) + hash(tx, ty, 95) * 0.99;
   }
 
   // Touffe de la tuile (tx, ty) si elle existe.

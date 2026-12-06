@@ -2,6 +2,7 @@ import { el } from './dom.js';
 import { CONFIG } from '../config.js';
 import { TEX } from './theme.js';
 import { listSaves } from '../core/Storage.js';
+import { WORLD_KINDS } from '../world/generator.js';
 
 // Écran titre : panneau de bois, parchemin des tailles de monde, bouton de mousse.
 export class MainMenu {
@@ -19,6 +20,14 @@ export class MainMenu {
       return b;
     });
 
+    // type de monde : généré, ou vierge pour le modeler soi-même (onglet Terrain)
+    this.kind = 'continent';
+    this.kindBtns = Object.entries(WORLD_KINDS).map(([key, k]) => {
+      const b = el('button', { class: 'slot size-btn kind-btn', onclick: () => this.pick(key) }, [el('img', { src: TEX[`kind-${key}`], alt: '' }), k.label]);
+      b.dataset.kind = key;
+      return b;
+    });
+
     this.resumeBtn = el('button', { class: 'wbtn', text: 'Reprendre', onclick: () => this.hide() });
     // la dernière partie (sauvegarde auto), comme dans WorldBox
     this.continueBtn = el('button', { class: 'wbtn moss hidden', onclick: () => game.saves.load('auto') });
@@ -32,10 +41,12 @@ export class MainMenu {
         el('div', { class: 'parch' }, [
           el('div', { class: 'label', text: 'Taille du monde' }),
           el('div', { class: 'sizes' }, this.sizeBtns),
+          el('div', { class: 'label kinds-label', text: 'Type de monde' }),
+          el('div', { class: 'sizes kinds' }, this.kindBtns),
         ]),
         el('div', { class: 'menu-actions' }, [
           this.continueBtn,
-          el('button', { class: 'wbtn moss', text: 'Créer le monde', onclick: () => game.newWorld(this.size) }),
+          el('button', { class: 'wbtn moss', text: 'Créer le monde', onclick: () => game.newWorld(this.size, this.kind) }),
           this.resumeBtn,
           el('div', { class: 'menu-row' }, [this.saveBtn, this.loadBtn]),
         ]),
@@ -43,6 +54,12 @@ export class MainMenu {
     ]);
     game.ui.append(this.root);
     this.select(this.size);
+    this.pick(this.kind);
+  }
+
+  pick(key) {
+    this.kind = key;
+    for (const b of this.kindBtns) b.classList.toggle('on', b.dataset.kind === key);
   }
 
   select(key) {

@@ -45,7 +45,11 @@ export class Fauna {
     this.byCamp.clear();
     this.herdN = 1;
     this.grid.resize(world.w, world.h);
-    // cases de chaque biome (pour peupler et repeupler)
+    this.habitat(world);
+  }
+
+  // cases de chaque biome (pour peupler et repeupler) ; refait après une retouche de la carte
+  habitat(world = this.game.world) {
     const by = {};
     for (let i = 0; i < world.w * world.h; i++) {
       const t = TILES[world.tiles[i]];

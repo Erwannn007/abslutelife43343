@@ -78,6 +78,23 @@ export class World {
     this.reserved.delete(i);
   }
 
+  // Éditeur de carte (onglet Terrain) : change le sol et la hauteur d'une case. L'eau noie
+  // les objets et efface les routes ; la grille praticable et le bloc du sol sont mis à jour.
+  paint(tx, ty, id, lv) {
+    const i = ty * this.w + tx, T = TILES[id];
+    if (this.tiles[i] === id && this.levels[i] === lv) return false;
+    this.tiles[i] = id;
+    this.levels[i] = lv;
+    if (T.liquid) {
+      this.road[i] = 0; this.pave[i] = 0;
+      if (this.objs[i]) this.setObj(tx, ty, 0);
+    }
+    const o = OBJECTS[this.objs[i]];
+    if (this._walk) this._walk[i] = T.walk && !(o && o.solid) ? 1 : 0;
+    this.touch(i);
+    return true;
+  }
+
   idx(tx, ty) { return ty * this.w + tx; }
   tile(tx, ty) { return this.tiles[ty * this.w + tx]; }
   setTile(tx, ty, id) { this.tiles[ty * this.w + tx] = id; this._walk = null; }

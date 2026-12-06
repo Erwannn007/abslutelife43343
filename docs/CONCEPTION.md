@@ -166,7 +166,10 @@ Avec un historique consultable (livre des légendes).
 - **Fiche d'individu** enrichie : famille, clan, métier, mémoire, relations, renommée,
   surnoms, cicatrices.
 - **Frontières** colorées sur la carte, bannières des royaumes au-dessus des villes.
-- **Barre d'outils à catégories** (façon WorldBox) : onglets Peuples (et niveau), Animaux
+- **Créer sa carte** (façon WorldBox) : au menu, continent, archipel, plaine vierge ou océan
+  vierge ; onglet Terrain pour peindre océan, eau, sable, herbe, prairie, forêt (avec ses
+  arbres), roche, relever les montagnes et creuser, avec un pinceau de 5 tailles.
+- **Barre d'outils à catégories** (façon WorldBox) : onglets Terrain, Peuples (et niveau), Animaux
   (une case par espèce), Nature (planter arbres, buissons, rochers, filons ; défricher),
   Pouvoirs (foudre, soin divin, fureur divine, élévation, gomme). « Regarder » toujours en tête.
   Plus tard : maudire, pluie, séisme, feu, catégories Civilisation et Terrain.

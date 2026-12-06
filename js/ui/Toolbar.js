@@ -1,10 +1,12 @@
 import { el } from './dom.js';
 import { MAX_LEVEL } from '../entities/unitTypes.js';
 import { ICON_URL } from './theme.js';
+import { BRUSH_SIZES } from '../tools/tools.js';
 
 // Barre d'outils du bas, façon WorldBox : une rangée d'onglets de catégories
-// (Peuples, Animaux, Nature, Pouvoirs), puis la planche des outils de la catégorie ouverte.
-// « Regarder » reste toujours en tête ; le sélecteur de niveau n'apparaît qu'avec les peuples.
+// (Terrain, Peuples, Animaux, Nature, Pouvoirs), puis la planche des outils de la catégorie ouverte.
+// « Regarder » reste toujours en tête ; le sélecteur de niveau n'apparaît qu'avec les peuples,
+// celui de la taille du pinceau qu'avec le terrain.
 export class Toolbar {
   constructor(game) {
     this.game = game;
@@ -23,6 +25,11 @@ export class Toolbar {
     this.levelTxt = el('div');
     this.levelBtn = el('button', { class: 'slot level', onclick: () => this.cycleLevel() }, [el('div', {}, [this.stars, this.levelTxt])]);
 
+    // taille du pinceau (onglet Terrain) : un carré qui grandit
+    this.dot = el('div', { class: 'brush-dot' });
+    this.brushTxt = el('div');
+    this.brushBtn = el('button', { class: 'slot level brush', onclick: () => this.cycleBrush() }, [el('div', {}, [this.dot, this.brushTxt])]);
+
     this.tabs = new Map(this.cats.map((c) => {
       const b = el('button', { class: 'wbtn tool-tab', title: c.label, onclick: () => this.open(c) }, [
         el('img', { src: ICON_URL[c.icon], alt: '' }), el('span', {}, [c.label]),
@@ -40,13 +47,26 @@ export class Toolbar {
     this.open(this.cats[0]);
     this.select(game.tool);
     this.renderLevel();
+    this.renderBrush();
+  }
+
+  cycleBrush() {
+    this.game.brushSize = (this.game.brushSize + 1) % BRUSH_SIZES.length;
+    this.renderBrush();
+  }
+
+  renderBrush() {
+    const n = BRUSH_SIZES[this.game.brushSize], px = 6 + n * 3;
+    this.dot.style.width = this.dot.style.height = `${px}px`;
+    this.brushTxt.textContent = `Pinceau ${n}`;
   }
 
   // Ouvre une catégorie (la planche montre ses outils).
   open(cat) {
     this.cat = cat;
     for (const [c, b] of this.tabs) b.classList.toggle('on', c === cat);
-    this.page.replaceChildren(...this.pages.get(cat), ...(cat.level ? [this.levelBtn] : []));
+    // la taille du pinceau d'abord (la planche du terrain défile)
+    this.page.replaceChildren(...(cat.brush ? [this.brushBtn] : []), ...this.pages.get(cat), ...(cat.level ? [this.levelBtn] : []));
     this.page.scrollLeft = 0;
   }
 

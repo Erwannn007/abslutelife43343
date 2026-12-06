@@ -138,6 +138,13 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   (`c._horses`) : labours et campagnes plus rapides. Sauvegarde `fauna.encode` / `decode`.
   Outils `animalTool(espèce)` (onglet Animaux) ; chronique `fauna`. Bêtes au plus : `MAX_ANIMALS`.
 - Touffes d'herbe au vent (`render/Grass.js`, `Wind.js`), scène triée par diagonales.
+- **Types de monde** (`WORLD_KINDS` dans `generator.js`, choisis au menu) : `continent`,
+  `islands` (archipel autour de centres tirés au hasard), `flat` (plaine vierge) et `ocean`
+  (océan vierge) ; les mondes vierges (`blank`) n'ont ni ressources ni bêtes.
+- **Éditeur de carte** (onglet Terrain) : `World.paint(tx, ty, tile, niveau)` (l'eau noie les
+  objets et efface les routes, grille praticable et `touch` tenus à jour) ; le rendu suit par
+  `terrain.changed` (couche d'eau versionnée comme la terre) et `grass.refresh` ; fin de trait :
+  `fauna.habitat()`. Les bâtiments, remparts, feux et tas ne sont jamais repeints.
 - Aperçu d'un monde sans navigateur : `node tools/worldview.mjs <taille> out.png [graine] [zoom]`.
 
 ## 3 bis. Villageois, métiers, campements
@@ -314,8 +321,9 @@ Toute nouvelle interface réutilise ces matières (`.wood`, `.parch`, `.slot`, `
 
 **Barre d'outils** (`ui/Toolbar.js`, registre `js/tools/tools.js`) façon WorldBox : onglets
 de catégories (`.tool-tab`) au-dessus de la planche (`.hotbar`, page `.tool-page` qui défile).
-`buildCategories()` renvoie `{ id, label, icon, level?, tools }` : `peoples` (+ sélecteur de
-niveau), `animals`, `nature` (planter : `world.setObj`, défricher), `powers` (foudre
+`buildCategories()` renvoie `{ id, label, icon, level?, brush?, tools }` : `terrain` (peindre
+les 7 sols, relever / creuser, taille du pinceau `game.brushSize` → `BRUSH_SIZES`, outils
+`terrainTool({ cell })`), `peoples` (+ sélecteur de niveau), `animals`, `nature` (planter : `world.setObj`, défricher), `powers` (foudre
 `effects.bolt`, soin, fureur `o.buff`, élévation, gomme). `PAN` (« Regarder ») toujours en tête ;
 `game.tools` = liste à plat, `game.toolCats` = catégories. Un outil pinceau se fait avec
 `brush({ id, label, icon(game), spacing, act(game, w) })`. Une catégorie nouvelle : une entrée

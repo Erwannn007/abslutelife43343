@@ -173,6 +173,28 @@ function isoMap(k) {
   return outlineBuffer(b, 0.3);
 }
 
+// Petite carte iso d'un type de monde (menu) : continent, archipel, plaine, océan.
+function kindMap(kind) {
+  const W = 34, H = 22, b = makeBuffer(W, H), G = PAL.MOSS, SEA = ramp('#163a6a', '#1d4b82', '#2c64a3', '#6fa9dc');
+  const SAND = ramp('#c9b06c', '#dfc98a', '#ecdca2', '#f6ebbf');
+  const cx = 17, cy = 9, hw = 16, hh = 8;
+  const d = (x, y) => Math.abs(x - cx) / hw + Math.abs(y - cy) / hh;
+  const land = (x, y) => {
+    const n = hash(x >> 1, y >> 1, 71) * 0.25, e = d(x, y);
+    if (kind === 'ocean') return false;
+    if (kind === 'flat') return e < 0.78;
+    if (kind === 'islands') return [[10, 7, 4], [22, 6, 5], [17, 12, 4], [26, 11, 3]].some(([ix, iy, r]) => Math.hypot((x - ix) / 2, y - iy) < r * 0.6 + n * 2);
+    return e + n < 0.82;
+  };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (d(x, y) <= 1) {
+      if (land(x, y)) b.set(x, y, land(x, y + 1) || d(x, y + 1) > 1 ? G[hash(x, y, 61) < 0.15 ? 1 : hash(x, y, 62) > 0.9 ? 3 : 2] : SAND[2]);
+      else b.set(x, y, SEA[hash(x, y, 63) < 0.12 ? 3 : hash(x, y, 64) < 0.2 ? 1 : 2]);
+    } else if (y > cy && (d(x, y - 1) <= 1 || d(x, y - 2) <= 1)) b.set(x, y, PAL.WOOD[x < cx ? 2 : 1]);
+  }
+  return outlineBuffer(b, 0.3);
+}
+
 // ---------------------------------------------------------------- icônes
 const ICONS = {
   pause: ['.##.##.', '.##.##.', '.##.##.', '.##.##.', '.##.##.', '.##.##.', '.##.##.'],
@@ -201,11 +223,14 @@ const ICONS = {
   bolt: ['....##.', '...##..', '..##...', '.#####.', '...##..', '..##...', '.##....'],
   cross: ['..###..', '..###..', '#######', '#######', '#######', '..###..', '..###..'],
   fist: ['.#.#.#.', '#######', '#######', '#######', '.######', '.#####.', '..####.'],
+  mount: ['...#...', '..###..', '..####.', '.#####.', '.######', '#######', '#######'],
+  dig: ['...+...', '...+...', '...+...', '.#####.', '.#####.', '..###..', '...#...'],
+  brush: ['.....##', '....###', '...###.', '..+##..', '.++#...', '+++....', '++.....'],
   axe: ['.###...', '#####..', '######.', '.####..', '..#.+..', '.....+.', '......+'],
 };
 const ICON_COLORS = {
   pause: '#f8efd4', play: '#f8efd4', fast: '#f8efd4', menu: '#f8efd4', pan: '#f8efd4',
-  erase: '#ec5a5e', star: '#ffe07a', skull: '#f8efd4', sword: '#dfe5ee', up: '#ffe07a', sun: '#ffd34a', moon: '#cfe0ff', home: '#ffb347', baby: '#ffb0c8', crown: '#ffd34a', chain: '#9aa1ae', heart: '#ec5a7a', paw: '#d0a050', scroll: '#bfe3ff', coin: '#ffd34a', cart: '#c89a62', road: '#c8ae8a', tree: '#73b84d', bolt: '#bfe3ff', cross: '#9dffa8', fist: '#ff6a50', axe: '#dfe5ee',
+  erase: '#ec5a5e', star: '#ffe07a', skull: '#f8efd4', sword: '#dfe5ee', up: '#ffe07a', sun: '#ffd34a', moon: '#cfe0ff', home: '#ffb347', baby: '#ffb0c8', crown: '#ffd34a', chain: '#9aa1ae', heart: '#ec5a7a', paw: '#d0a050', scroll: '#bfe3ff', coin: '#ffd34a', cart: '#c89a62', road: '#c8ae8a', tree: '#73b84d', bolt: '#bfe3ff', cross: '#9dffa8', fist: '#ff6a50', axe: '#dfe5ee', mount: '#9ea3ac', dig: '#9aa3b4', brush: '#e0b23a',
 };
 
 function icon(name) {
@@ -246,5 +271,6 @@ export function installTheme() {
   set('btn-moss-down', button(PAL.MOSS, true));
 
   for (let k = 0; k < 3; k++) TEX[`map${k}`] = toURL(isoMap(k));
+  for (const k of ['continent', 'islands', 'flat', 'ocean']) TEX[`kind-${k}`] = toURL(kindMap(k));
   for (const name of Object.keys(ICONS)) ICON_URL[name] = toURL(icon(name), 3);
 }

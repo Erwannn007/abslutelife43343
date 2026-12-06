@@ -2,8 +2,10 @@ import { UNIT_TYPES, MAX_LEVEL } from '../entities/unitTypes.js';
 import { ICON_URL } from '../ui/theme.js';
 import { SPECIES } from '../entities/Animal.js';
 import { OBJECTS } from '../world/objects.js';
-import { TILES } from '../world/tiles.js';
+import { TILES, TILE_BY_KEY, MAX_LEVEL as MAX_HEIGHT } from '../world/tiles.js';
 import { cropToContent } from '../render/pixel.js';
+import { tileBuffer, waterBuffer } from '../render/tileArt.js';
+import { hash } from '../render/raster.js';
 
 // Outils de la barre du bas, rangés en catégories (façon WorldBox).
 // Outil : { id, label, icon(game), paint, spacing?, type?, start/move/end(game, w, p) }
@@ -95,6 +97,106 @@ function clearTool() {
         const sx = (tx - ty) * 16, sy = (tx + ty) * 8 + 8 - W.groundZ(tx + 0.5, ty + 0.5);
         game.effects.dust(sx, sy, 5);
       }
+    },
+  });
+}
+
+// ---------------------------------------------------------------- terrain (éditeur de carte)
+// Taille du pinceau : rayon en cases (game.brushSize, choisi par le sélecteur de l'onglet).
+export const BRUSH_SIZES = [1, 2, 3, 5, 8];
+const T = TILE_BY_KEY;
+// objets que l'éditeur ne touche jamais (villages, remparts, feux, tas)
+const kept = (o) => o && (o.building || o.fire || /pile$/.test(o.key) || /^(wall|gate)/.test(o.key));
+
+function tileIcon(key) {
+  if (!ICONS.has(`t|${key}`)) {
+    const t = T[key], buf = t.liquid ? waterBuffer(t, 0, 0) : tileBuffer(t, 0, 8, 1);
+    const c = document.createElement('canvas');
+    c.width = buf.w; c.height = buf.h;
+    c.getContext('2d').putImageData(new ImageData(buf.data, buf.w, buf.h), 0, 0);
+    ICONS.set(`t|${key}`, cropToContent(c).toDataURL());
+  }
+  return ICONS.get(`t|${key}`);
+}
+
+// Pinceau de terrain : chaque case du disque passe par `cell(game, tx, ty)` (une fois par trait :
+// relever ne monte pas d'une marche à chaque image), puis les êtres pris dans l'eau sont
+// ramenés au bord et l'habitat des bêtes est refait à la fin du trait.
+function terrainTool(o) {
+  return {
+    paint: true, done: null, last: null, ...o,
+    stroke(game, w) {
+      const W = game.world, r = BRUSH_SIZES[game.brushSize] - 1, R = r + 0.45;
+      const x0 = Math.floor(w.x), y0 = Math.floor(w.y);
+      let wet = false;
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (dx * dx + dy * dy > R * R) continue;
+        const tx = x0 + dx, ty = y0 + dy;
+        if (!W.contains(tx, ty)) continue;
+        const i = ty * W.w + tx;
+        if (this.done.has(i) || kept(OBJECTS[W.objs[i]])) continue;
+        this.done.add(i);
+        if (!this.cell(game, W, tx, ty, i)) continue;
+        game.renderer.terrain.changed(tx, ty);
+        game.renderer.grass.refresh(tx, ty);
+        if (TILES[W.tiles[i]].liquid) wet = true;
+      }
+      if (wet) rescue(game, w.x, w.y, r + 1.5);
+      this.last = w;
+    },
+    start(game, w) { this.done = new Set(); this.stroke(game, w); },
+    move(game, w) {
+      const step = Math.max(0.5, (BRUSH_SIZES[game.brushSize] - 1) * 0.5);
+      if (!this.last || Math.hypot(w.x - this.last.x, w.y - this.last.y) >= step) this.stroke(game, w);
+    },
+    end(game) { this.done = null; this.last = null; game.fauna.habitat(); },
+  };
+}
+// les êtres restés dans l'eau regagnent la rive la plus proche
+function rescue(game, x, y, r) {
+  const W = game.world, back = (o) => {
+    if (!o.alive || W.walkable(o.x, o.y)) return;
+    const p = W.nearestWalkable(o.x, o.y, 8);
+    if (p) { o.x = p.x; o.y = p.y; o.path = null; }
+  };
+  for (const o of game.grid.query(x, y, r)) back(o);
+  for (const a of game.fauna.grid.query(x, y, r)) back(a);
+}
+
+// Peindre un sol : la terre sur l'eau monte à la première marche ; la forêt sème ses arbres.
+function paintTool(key, label) {
+  const t = T[key];
+  return terrainTool({
+    id: `terrain:${key}`, label, icon: () => tileIcon(key),
+    cell(game, W, tx, ty, i) {
+      const was = TILES[W.tiles[i]];
+      const lv = t.liquid ? 0 : was.liquid ? 1 : W.levels[i];
+      if (!W.paint(tx, ty, t.id, lv)) return false;
+      if (key === 'forest' && !W.objs[i] && hash(tx, ty, W.seed + 31) < 0.4) W.setObj(tx, ty, (lv >= 3 || hash(tx, ty, 5) < 0.35 ? OBJ.pine : OBJ.oak).id);
+      if (key === 'stone' && !W.objs[i] && hash(tx, ty, W.seed + 32) < 0.12) W.setObj(tx, ty, OBJ.rock.id);
+      return true;
+    },
+  });
+}
+
+// Relever : l'océan devient eau, l'eau une plage, puis la terre monte d'une marche ;
+// au sommet, la roche (montagne). Creuser fait l'inverse, jusqu'à l'océan.
+function heightTool(up) {
+  return terrainTool({
+    id: up ? 'terrain:raise' : 'terrain:lower', label: up ? 'Relever (montagne)' : 'Creuser',
+    icon: () => (up ? ICON_URL.mount : ICON_URL.dig),
+    cell(game, W, tx, ty, i) {
+      const id = W.tiles[i], lv = W.levels[i];
+      if (up) {
+        if (id === T.deep.id) return W.paint(tx, ty, T.water.id, 0);
+        if (id === T.water.id) return W.paint(tx, ty, T.sand.id, 1);
+        if (lv >= MAX_HEIGHT) return false;
+        return W.paint(tx, ty, lv + 1 >= MAX_HEIGHT ? T.stone.id : id === T.sand.id && lv >= 1 ? T.grass.id : id, lv + 1);
+      }
+      if (id === T.deep.id) return false;
+      if (id === T.water.id) return W.paint(tx, ty, T.deep.id, 0);
+      if (lv <= 1) return W.paint(tx, ty, T.water.id, 0);
+      return W.paint(tx, ty, id === T.stone.id && lv <= 3 ? T.grass.id : id, lv - 1);
     },
   });
 }
@@ -200,6 +302,13 @@ function eraser() {
 // ---------------------------------------------------------------- registre
 export function buildCategories() {
   return [
+    {
+      id: 'terrain', label: 'Terrain', icon: 'mount', brush: true,
+      tools: [
+        paintTool('deep', 'Océan'), paintTool('water', 'Eau'), paintTool('sand', 'Sable'), paintTool('grass', 'Herbe'),
+        paintTool('meadow', 'Prairie'), paintTool('forest', 'Forêt'), paintTool('stone', 'Roche'), heightTool(true), heightTool(false),
+      ],
+    },
     { id: 'peoples', label: 'Peuples', icon: 'crown', level: true, tools: Object.values(UNIT_TYPES).map(spawnTool) },
     { id: 'animals', label: 'Animaux', icon: 'paw', tools: WILD.map(animalTool) },
     {

@@ -4,7 +4,7 @@ import { Loop } from './Loop.js';
 import { Camera } from './Camera.js';
 import { Input } from './Input.js';
 import { rand } from './rng.js';
-import { generateWorld } from '../world/generator.js';
+import { generateWorld, WORLD_KINDS } from '../world/generator.js';
 import { Renderer } from '../render/Renderer.js';
 import { SpriteCache } from '../render/sprites/SpriteCache.js';
 import { Effects } from '../fx/Effects.js';
@@ -84,6 +84,7 @@ export class Game {
     this.speed = 1;
     this.time = 0;
     this.spawnLevel = 0;   // 0 = villageois, 1 à 8 = soldats de ce niveau
+    this.brushSize = 1;    // pinceau du terrain : indice dans BRUSH_SIZES (rayon 2)
     this.selected = null;  // soldat suivi (fiche)
     this.shakeAmt = 0;
     this.toolCats = buildCategories();
@@ -134,7 +135,7 @@ export class Game {
     this.renderer.setWorld(world);
     this.grid.resize(world.w, world.h);
     this.fauna.reset(world);
-    this.fauna.populate();
+    if (!world.kind || !WORLD_KINDS[world.kind].blank) this.fauna.populate(); // monde vierge : sans bêtes
     // limites de la caméra = boîte du losange du monde (en pixels iso)
     this.camera.setBounds({ x0: -world.h * 16, x1: world.w * 16, y0: -MAX_HEIGHT * 8, y1: (world.w + world.h) * 8 + 16 });
     this.clock.reset();
@@ -154,9 +155,9 @@ export class Game {
     this.menu.show(false);
   }
 
-  newWorld(sizeKey) {
+  newWorld(sizeKey, kind = 'continent') {
     const s = CONFIG.WORLD_SIZES[sizeKey];
-    this.loadWorld(generateWorld(s.w, s.h));
+    this.loadWorld(generateWorld(s.w, s.h, undefined, kind));
     this.camera.resetZoom();
     this.speed = 1;
     this.enterPlay();

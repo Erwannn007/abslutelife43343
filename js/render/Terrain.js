@@ -43,6 +43,11 @@ export class Terrain {
     }
   }
 
+  // Une case retouchée (éditeur de carte) : son bloc a peut-être maintenant de l'eau.
+  changed(tx, ty) {
+    if (TILES[this.world.tile(tx, ty)].liquid) this.hasWater[Math.floor(ty / N) * this.ncx + Math.floor(tx / N)] = 1;
+  }
+
   // petites images de cases, par saison (seules les deux saisons du fondu sont gardées)
   tileArt(id, v, sideH, season) {
     const key = `${season}|${id}|${v}|${sideH}`;
@@ -135,7 +140,8 @@ export class Terrain {
     // 1) l'eau, 2) la terre par-dessus (dans l'ordre des diagonales)
     for (const [cx, cy, o] of vis) {
       if (!this.hasWater[cy * this.ncx + cx]) continue;
-      const base = (cy * 4096 + cx) * 4;
+      // l'eau aussi suit la version du bloc (l'éditeur de carte peut y creuser ou y combler)
+      const base = ((cy * this.ncx + cx) * 4096 + (this.world.ver[cy * this.world.cw + cx] & 4095)) * 4;
       // l'image d'eau pas encore cuite : on garde une autre image de la même eau (jamais de trou)
       let c = this.cached(this.water, base + frame, () => this.build(cx, cy, frame));
       for (let f = 1; !c && f < WATER_FRAMES; f++) c = this.water.get(base + (frame + f) % WATER_FRAMES);
