@@ -498,6 +498,15 @@ les 7 sols, relever / creuser, taille du pinceau `game.brushSize` → `BRUSH_SIZ
 `brush({ id, label, icon(game), spacing, act(game, w) })`. Une catégorie nouvelle : une entrée
 dans `buildCategories()` + son icône dans `ICONS` de `theme.js` (`#` couleur, `+` bois).
 
+**Chronique** (`ui/Chronicle.js`) : `add(icône, morceaux, niveau | { lvl, at, herald, tone })`.
+Niveaux 0 mineur / 1 notable / 2 majeur (liseré d'or, 16 s, jamais chassé par moins important ;
+`LIFE`, `MAX`). `herald` = grande annonce au centre (`.herald`, file de 3, `tone` `war` / `gold`).
+Les morts ordinaires sont regroupées par bataille (`battleDeath` : « Bataille de <village> : n morts »,
+pertes par royaume) ; souverains, chefs et héros gardent leur ligne. Toucher une ligne ou l'annonce =
+`camera.glideTo` vers `at` (individu suivi et sélectionné, village, royaume → capitale, navire, point
+`{ x, y }` iso) ; sans `at`, lieu de l'événement (`Chronicle.at(e)` : `e.at`, `e.u`, `e.c`, `e.target`…).
+Un événement nouveau : son cas dans le bon `bus.on` avec son niveau.
+
 ## 5. Méthode pour ajouter un personnage
 
 1. Créer `js/render/models/<nom>.js` (anatomie, 8 `LOOKS`, poses) et l'inscrire dans

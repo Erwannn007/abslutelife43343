@@ -465,7 +465,7 @@ export class Navy {
       fx.sparks(t.sx, t.sy - 10, 6);
       fx.bits(t.sx, t.sy - 6, ['#946036', '#6e4424', '#cc9e68'], 4);
       fx.text(t.sx, t.sy - 30, `-${dmg}`, '#ffb347');
-      if (!a._fought || a._fought !== t) { a._fought = t; t._fought = t._fought || a; if (!a._told) { a._told = true; g.bus.emit('war', { kind: 'sea_battle', a: a.kingdom, b: t.kingdom }); } }
+      if (!a._fought || a._fought !== t) { a._fought = t; t._fought = t._fought || a; if (!a._told) { a._told = true; g.bus.emit('war', { kind: 'sea_battle', a: a.kingdom, b: t.kingdom, at: a }); } }
       if (t.hp <= 0) this.sink(t, crew[0]);
     }
     this.cannons(0.6);
@@ -559,7 +559,7 @@ export class Navy {
       fx.sparks(o.sx, o.sy - 10, 8);
       fx.smoke(o.sx, o.sy - 8);
       fx.text(o.sx, o.sy - 30, `-${dmg}`, '#ffb347');
-      if (!o._shelled) { o._shelled = true; g.bus.emit('war', { kind: 'cannon', a: from.kingdom, b: o.kingdom, port: !!from.port }); }
+      if (!o._shelled) { o._shelled = true; g.bus.emit('war', { kind: 'cannon', a: from.kingdom, b: o.kingdom, port: !!from.port, at: o }); }
       if (o.hp <= 0) this.sink(o, by && by.alive ? by : null, from.kingdom);
       return;
     }
@@ -598,6 +598,6 @@ export class Navy {
     b.setAnim('sink', true);
     g.effects.ring(b.sx, b.sy, 30, '#8cc6ee', 0.8);
     g.effects.smoke(b.sx, b.sy - 10);
-    g.bus.emit('war', { kind: 'sunk', k: byK || null, lost: b.kingdom, n, what: b.name });
+    g.bus.emit('war', { kind: 'sunk', k: byK || null, lost: b.kingdom, n, what: b.name, at: { x: b.sx, y: b.sy } });
   }
 }

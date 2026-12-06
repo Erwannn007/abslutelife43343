@@ -34,19 +34,27 @@ export class Camera {
   }
 
   setBounds(b) { this.bounds = b; this.clamp(); }
-  centerOn(x, y) { this.x = x; this.y = y; this.clamp(); }
+  centerOn(x, y) { this.x = x; this.y = y; this.glide = null; this.clamp(); }
+
+  // Glisse en douceur jusqu'à (x, y) ; zoom : zoom voulu (rapproche seulement, null = garder).
+  glideTo(x, y, zoom = null) {
+    this.fvx = this.fvy = 0;
+    this.glide = { x, y, zoom: zoom && zoom > this.zoom ? Math.min(zoom, this.maxZoom) : null };
+  }
 
   screenToWorld(sx, sy) {
     return { x: this.x + (sx - this.vw / 2) / this.zoom, y: this.y + (sy - this.vh / 2) / this.zoom };
   }
 
   pan(dx, dy) {
+    this.glide = null; // le joueur reprend la main
     this.x -= dx / this.zoom;
     this.y -= dy / this.zoom;
     this.clamp();
   }
 
   zoomAt(sx, sy, factor) {
+    this.glide = null;
     const before = this.screenToWorld(sx, sy);
     this.zoom = clamp(this.zoom * factor, this.minZoom, this.maxZoom);
     const after = this.screenToWorld(sx, sy);
@@ -68,6 +76,16 @@ export class Camera {
   tick(t) {
     const dt = Math.min(0.05, t - (this.lastTick || t));
     this.lastTick = t;
+    const g = this.glide;
+    if (g) {
+      const k = 1 - Math.exp(-6 * dt);
+      this.x += (g.x - this.x) * k;
+      this.y += (g.y - this.y) * k;
+      if (g.zoom) this.zoom += (g.zoom - this.zoom) * k;
+      this.clamp();
+      if (Math.abs(g.x - this.x) + Math.abs(g.y - this.y) < 1 && (!g.zoom || Math.abs(g.zoom - this.zoom) < 0.01)) this.glide = null;
+      return;
+    }
     if (Math.abs(this.fvx) + Math.abs(this.fvy) < 5) { this.fvx = this.fvy = 0; return; }
     this.pan(this.fvx * dt, this.fvy * dt);
     const damp = Math.exp(-4.5 * dt);
