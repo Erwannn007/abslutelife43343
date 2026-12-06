@@ -1,3 +1,5 @@
+import { prefs, setPref } from '../core/prefs.js';
+
 // Le temps qui passe : jours (cycle jour / nuit), saisons et années (âge des habitants).
 // Le temps suit la vitesse du jeu (x1, x2, x3) et s'arrête en pause.
 export const DAY = 120;          // secondes de jeu pour un jour complet (jour / nuit)
@@ -14,12 +16,6 @@ export const SEASONS = [
 ];
 export const WINTER = 3, SPRING = 0, AUTUMN = 2, SUMMER = 1;
 
-// Réglages du joueur (gardés sur l'appareil, valables pour toutes les parties) :
-// saisons figées en été, et/ou plein jour permanent.
-const PREFS = 'absolutelife.prefs';
-function loadPrefs() {
-  try { return { seasons: true, dayNight: true, ...JSON.parse(localStorage.getItem(PREFS) || '{}') }; } catch { return { seasons: true, dayNight: true }; }
-}
 
 // Teinte du ciel au fil de la journée (0 = minuit, 0.5 = midi), multipliée sur la scène.
 const SKY = [
@@ -47,16 +43,13 @@ export function skyAt(frac) {
 export class Time {
   constructor(game) {
     this.game = game;
-    const p = loadPrefs();
-    this.seasons = p.seasons !== false;   // false : toujours l'été (pas d'hiver, rien de saisonnier)
-    this.dayNight = p.dayNight !== false; // false : toujours le plein jour
     this.reset();
   }
 
-  setPref(key, on) {
-    this[key] = !!on;
-    try { localStorage.setItem(PREFS, JSON.stringify({ seasons: this.seasons, dayNight: this.dayNight })); } catch { /* stockage indisponible */ }
-  }
+  // réglages du joueur (core/prefs.js) : saisons figées en été, plein jour permanent
+  get seasons() { return prefs.seasons !== false; }
+  get dayNight() { return prefs.dayNight !== false; }
+  setPref(key, on) { setPref(key, !!on); }
 
   reset() {
     this.t = START; // on commence le matin, au printemps

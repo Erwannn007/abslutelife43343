@@ -76,6 +76,26 @@ image de chaque animation, à chaque niveau et à chaque taille (cache rogné, `
   (chevalier droit et carré, gobelin bossu à grandes oreilles, orc voûté aux épaules énormes,
   homme-ours rond avec bosse et museau…).
 
+### Sprites plats (réglage « Sprites : plats », par défaut)
+
+Deuxième style, façon simulateur de dieu : **une seule vue de profil** (vers la droite, retournée
+en miroir quand l'être va vers la gauche ; de face / de dos il garde son côté), **2 à 4 images**
+par animation, aplats de 2–3 tons, contour sel-out (`outlineBuffer` 0.3), un pixel de dessin =
+2 pixels de jeu. Habit à la **couleur du royaume** (`k.banner`) pour lire les camps de loin.
+- `render/flat/flatArt.js` (JS pur) : `bakeFlat(desc, anim)` → buffers `FW×FH`, pieds en `AX, AY`.
+  Humanoïdes `figure` (morphologies `MORPH` : human, child, goblin, orc, bear ; `PEOPLE` ; armes
+  `gearOf(type, palier)` ; outils `JOB_TOOL` ; couvre-chefs par peuple et palier 1–4 = niveaux 1–2,
+  3–4, 5–6, 7–8 ; niveaux 7–8 lame qui brille ; couronne, haillons et fers, charge sur la tête,
+  robe / kaftan / toge, enfants, anciens voûtés). Bêtes `quad` (gabarits `BEAST`) et `hen`.
+  Animations `FLAT_ANIMS` ; `flatAnim(nom)` ramène les animations des modèles détaillés
+  (`ALIAS`). Mort : humain couché d'un quart (+ sang), bête couchée sur le flanc.
+- `render/flat/FlatSprites.js` : description mémorisée sur l'individu (`_fD`), bandes cuites
+  par apparence × animation (droite puis gauche), LRU `MAX` ; `Renderer.drawUnit` s'en sert si
+  `prefs.flat` (navires : toujours le modèle détaillé). Portraits et icônes restent détaillés.
+- Réglages joueur : `core/prefs.js` (`prefs`, `setPref` : `seasons`, `dayNight`, `flat`).
+- Planche : `node tools/flatsheet.mjs out.png peoples|civs|animals|anims [zoom]`
+  (`anims` : `TYPE=orc TIER=4 ANIMS=walk,attack`, `CIV=1`).
+
 ### Évolutions (`looks`)
 
 Chaque personnage a **8 niveaux**, chacun avec **son propre équipement** (tableau `LOOKS`) :
@@ -126,7 +146,7 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   **Fondu** (`render/seasonMix.js`, `time.seasonMix` = `{ from, to, p }` sur 6 s autour de la
   frontière) : chaque case change à son propre seuil (bruit par plaques), sol (`STAGES`
   marches, morceaux recuits), herbe et arbres lisent `mix.seasonAt(tx, ty)`.
-  **Réglages** (menu, gardés dans `localStorage`, `clock.setPref`) : `clock.seasons = false` fige
+  **Réglages** (menu, `core/prefs.js`, gardés dans `localStorage`) : `clock.seasons = false` fige
   l'été (`season`, `seasonMix`, libellé sans saison ; les bêtes mettent bas une fois l'an) et
   `clock.dayNight = false` donne le plein jour (`dayFrac` = midi, `isNight` faux). Les jours et
   les années passent toujours.

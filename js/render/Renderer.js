@@ -11,6 +11,8 @@ import { skyAt } from '../systems/Time.js';
 import { SeasonMix } from './seasonMix.js';
 import { Overview } from './Overview.js';
 import { WarMarks } from './WarMarks.js';
+import { FlatSprites } from './flat/FlatSprites.js';
+import { prefs } from '../core/prefs.js';
 
 // au-delà de ce nombre de pixels de jeu à l'écran, on passe à la vue de carte
 const OVERVIEW_PIXELS = 2800000;
@@ -40,6 +42,7 @@ export class Renderer {
     this.seasonArt = new SeasonArt(this.objArt); // arbres fleuris, roux, nus et enneigés
     this.mix = new SeasonMix();                   // passage d'une saison à l'autre, case par case
     this.overview = new Overview();               // très dézoomé : carte du monde entier
+    this.flat = new FlatSprites();                // sprites plats (réglage « Sprites : plats »)
     this.war = new WarMarks();                    // flèches d'armées, mêlées, sièges (lisibles de loin)
   }
 
@@ -474,7 +477,7 @@ export class Renderer {
   }
 
   drawUnit(b, game, u) {
-    const spr = game.sprites.forUnit(u);
+    const spr = (prefs.flat && this.flat.forUnit(u)) || game.sprites.forUnit(u);
     let alpha = 1;
     if (!u.alive) {
       const left = CONFIG.UNITS.corpseTime - u.deadTime;

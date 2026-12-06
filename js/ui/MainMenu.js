@@ -3,6 +3,7 @@ import { CONFIG } from '../config.js';
 import { TEX } from './theme.js';
 import { listSaves } from '../core/Storage.js';
 import { WORLD_KINDS } from '../world/generator.js';
+import { prefs, setPref } from '../core/prefs.js';
 
 // Écran titre : panneau de bois, parchemin des tailles de monde, bouton de mousse.
 export class MainMenu {
@@ -35,13 +36,14 @@ export class MainMenu {
     this.loadBtn = el('button', { class: 'wbtn', text: 'Mondes sauvegardés', onclick: () => game.saves.open('load') });
 
     // réglages : saisons, cycle jour / nuit (gardés sur l'appareil)
-    const toggle = (key, label) => {
-      const b = el('button', { class: 'wbtn', onclick: () => { game.clock.setPref(key, !game.clock[key]); paint(); } });
-      const paint = () => { const on = game.clock[key]; b.textContent = `${label} : ${on ? 'oui' : 'non'}`; b.classList.toggle('on', !on); };
+    const toggle = (key, label, yes = 'oui', no = 'non') => {
+      const b = el('button', { class: 'wbtn', onclick: () => { setPref(key, !prefs[key]); paint(); } });
+      const paint = () => { const on = prefs[key]; b.textContent = `${label} : ${on ? yes : no}`; b.classList.toggle('on', !on); };
       paint();
       return b;
     };
     this.prefRow = el('div', { class: 'menu-row' }, [toggle('seasons', 'Saisons'), toggle('dayNight', 'Jour et nuit')]);
+    this.spriteRow = el('div', { class: 'menu-row one' }, [toggle('flat', 'Sprites', 'plats', 'détaillés')]);
 
     this.root = el('div', { class: 'menu-screen' }, [
       el('div', { class: 'wood menu' }, [
@@ -59,6 +61,7 @@ export class MainMenu {
           this.resumeBtn,
           el('div', { class: 'menu-row' }, [this.saveBtn, this.loadBtn]),
           this.prefRow,
+          this.spriteRow,
         ]),
       ]),
     ]);

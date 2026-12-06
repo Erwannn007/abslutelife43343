@@ -1,0 +1,102 @@
+import { bakeFlat, flatAnim, FLAT_ANIMS, FW, FH, AX, AY } from './flatArt.js';
+import { animMeta } from '../sprites/SpriteCache.js';
+import { hex } from '../raster.js';
+import { FACTIONS } from '../../entities/factions.js';
+import { MODELS } from '../models/index.js';
+
+// Sprites plats (style simulateur de dieu) : une vue de profil, retournée en miroir quand
+// l'être va vers la gauche. Une bande par apparence × animation (images vers la droite puis
+// vers la gauche), agrandie ×2 à la cuisson ; renvoie des sprites au format de drawSprite.
+// Cache borné (LRU) : la mémoire des bandes oubliées est rendue (width = height = 0).
+const S = 2;            // un pixel de dessin = 2 pixels de jeu
+const MAX = 420;        // bandes gardées au plus
+const banners = new Map();
+const rgbBanner = (b) => { let r = banners.get(b); if (!r) banners.set(b, (r = b.map(hex))); return r; };
+
+export class FlatSprites {
+  constructor() {
+    this.strips = new Map(); // clé apparence|anim → { canvas, spr: [droite…, gauche…] }
+  }
+
+  // description de l'apparence (tout ce qui se voit), gardée sur l'individu tant qu'elle ne change pas
+  descOf(u) {
+    if (u.species) {
+      const look = u.gfx.look, coats = MODELS[u.species].coats || 1;
+      const d = { kind: 'animal', species: u.species, coat: look.coat, coatIdx: u.coat % coats, young: !!look.young, male: !!look.male, tame: !!look.tame };
+      d.key = `A|${u.gfx.key}`;
+      return d;
+    }
+    const k = u.home && !u.home.dead ? u.home.kingdom : null;
+    const ban = k && k.banner ? k.banner : (FACTIONS[u.faction] || FACTIONS.kingdom).banner;
+    const v = u.variant || {}, tier = Math.min(4, Math.ceil(u.level / 2));
+    const d = {
+      kind: 'unit', type: u.type.id, role: u.role, tier, level: u.level, job: u.job, fem: !!v.fem, age: u.ageGroup,
+      crown: !!v.crown, load: u.load || null, banner: rgbBanner(ban), seed: u.civSeed || 0, culture: u.type.civ ? u.type.civ.culture : null,
+    };
+    d.key = `U|${d.type}|${d.role}|${u.role === 'soldier' ? (u.level >= 7 ? 'L' + tier + 'g' : 'L' + tier) : d.job + '|' + (d.fem ? 'f' : 'm') + '|' + d.age + '|' + (d.seed % 4)}|${d.crown ? 'K' : ''}|${d.load || ''}|${ban[2]}`;
+    return d;
+  }
+
+  strip(d, anim) {
+    const key = `${d.key}|${anim}`;
+    let st = this.strips.get(key);
+    if (st) { this.strips.delete(key); this.strips.set(key, st); return st; }
+    const frames = bakeFlat(d, anim), F = frames.length, w = FW * S, h = FH * S;
+    const c = document.createElement('canvas');
+    c.width = w * F * 2; c.height = h;
+    const ctx = c.getContext('2d'), img = ctx.createImageData(c.width, h), o = img.data;
+    frames.forEach((fr, i) => {
+      for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
+        const s = (y * FW + x) * 4;
+        if (!fr.data[s + 3]) continue;
+        for (const [base, xx] of [[i * w, x], [(F + i) * w, FW - 1 - x]]) {
+          for (let j = 0; j < S; j++) for (let k = 0; k < S; k++) {
+            const p = ((y * S + j) * c.width + base + xx * S + k) * 4;
+            o[p] = fr.data[s]; o[p + 1] = fr.data[s + 1]; o[p + 2] = fr.data[s + 2]; o[p + 3] = 255;
+          }
+        }
+      }
+    });
+    ctx.putImageData(img, 0, 0);
+    const spr = [];
+    for (let i = 0; i < F * 2; i++) {
+      const left = i >= F;
+      spr.push({ img: c, sx: i * w, sy: 0, w, h, ox: (left ? FW - 1 - AX : AX) * S + S / 2, oy: (AY + 1) * S - 1 });
+    }
+    st = { canvas: c, spr, F };
+    this.strips.set(key, st);
+    if (this.strips.size > MAX) {
+      const old = this.strips.keys().next().value, o2 = this.strips.get(old);
+      this.strips.delete(old);
+      o2.canvas.width = o2.canvas.height = 0;
+    }
+    return st;
+  }
+
+  // Image à afficher pour un individu ou une bête (null : pas de sprite plat, ex. navire).
+  forUnit(u) {
+    if (!u.species && !u.type) return null;
+    const kg = u.home && !u.home.dead ? u.home.kingdom : null;
+    if (u._fG !== u.gfx || u._fV !== u.variant || u._fK !== kg || u._fL !== u.load) {
+      u._fD = this.descOf(u); u._fG = u.gfx; u._fV = u.variant; u._fK = kg; u._fL = u.load;
+    }
+    // vers la gauche (directions 3, 4, 5) ou la droite ; de face et de dos : on garde le côté
+    const dr = u.dir;
+    if (dr >= 3 && dr <= 5) u._fl = true; else if (dr === 0 || dr === 1 || dr === 7) u._fl = false;
+    let anim = u.alive ? flatAnim(u.anim) : (u.anim === 'ko' ? 'ko' : 'die');
+    if (u.ko && u.alive) anim = 'ko';
+    const st = this.strip(u._fD, anim), A = FLAT_ANIMS[anim];
+    let i;
+    if (A.once) {
+      const m = animMeta(u.gfx.model, u.anim), dur = m.frames / m.fps;
+      i = Math.min(st.F - 1, Math.floor((u.animTime / dur) * st.F));
+      if (!u.alive || u.ko) i = Math.min(st.F - 1, Math.floor(u.animTime * A.fps));
+    } else i = Math.floor(u.animTime * A.fps) % st.F;
+    return st.spr[(u._fl ? st.F : 0) + Math.max(0, i)];
+  }
+
+  release() {
+    for (const st of this.strips.values()) st.canvas.width = st.canvas.height = 0;
+    this.strips.clear();
+  }
+}
