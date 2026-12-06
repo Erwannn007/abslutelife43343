@@ -34,10 +34,13 @@ const SECOND = ['roman', 'ottoman'];
 // peuples des sprites plats : tous leurs objets (maisons, remparts, marché, ports) après les ports
 const THIRD = ['viking', 'elf', 'dwarf', 'lizard', 'egypt', 'mongol', 'undead', 'demon', 'insect'];
 export const PEOPLES = [...FIRST, ...SECOND, ...THIRD];
+// grandes salles plus larges qu'une case (pyramides, montagne des nains) : foot = 1, les 8
+// cases autour bloquent aussi le passage (sinon on marche sur l'image du bâtiment)
+const BIG_HALL = new Set(['dwarf', 'lizard', 'egypt']);
 function addBase(people) {
   for (const [kind, name] of [['house', 'Maison'], ['hall', 'Grande salle']]) {
     const id = OBJECTS.length, key = `${kind}_${people}`;
-    OBJECTS.push({ id, key, name, art: key, solid: true, building: true, kind, people, res: {} });
+    OBJECTS.push({ id, key, name, art: key, solid: true, building: true, kind, people, res: {}, foot: kind === 'hall' && BIG_HALL.has(people) ? 1 : 0 });
   }
   // remparts : pans de mur (u = le long de x, v = le long de y), tours d'angle (c0..c3),
   // portes ouvertes (on y passe) et fermées (pendant un siège)

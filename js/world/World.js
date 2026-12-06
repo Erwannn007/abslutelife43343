@@ -71,9 +71,18 @@ export class World {
 
   // Pose (ou retire, id = 0) un objet, avec sa réserve de ressources.
   setObj(tx, ty, id) {
-    const i = ty * this.w + tx, o = OBJECTS[id];
+    const i = ty * this.w + tx, o = OBJECTS[id], was = OBJECTS[this.objs[i]];
     this.objs[i] = id;
-    if (this._walk) this._walk[i] = TILES[this.tiles[i]].walk && !(o && o.solid && !o.pass) ? 1 : 0;
+    if (this._walk) {
+      this._walk[i] = this.cellWalk(i);
+      // un grand bâtiment (emprise de 3×3) posé ou retiré : ses voisines changent aussi
+      if ((o && o.foot) || (was && was.foot)) {
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const x = tx + dx, y = ty + dy;
+          if ((dx || dy) && x >= 0 && y >= 0 && x < this.w && y < this.h) this._walk[y * this.w + x] = this.cellWalk(y * this.w + x);
+        }
+      }
+    }
     this.objHp[i] = o ? Object.values(o.res || {}).reduce((a, b) => a + b, 0) || 1 : 0;
     this.reserved.delete(i);
   }
@@ -89,8 +98,7 @@ export class World {
       this.road[i] = 0; this.pave[i] = 0;
       if (this.objs[i]) this.setObj(tx, ty, 0);
     }
-    const o = OBJECTS[this.objs[i]];
-    if (this._walk) this._walk[i] = T.walk && !(o && o.solid && !o.pass) ? 1 : 0;
+    if (this._walk) this._walk[i] = this.cellWalk(i);
     this.touch(i);
     return true;
   }
@@ -220,11 +228,25 @@ export class World {
   walkGrid() {
     if (this._walk) return this._walk;
     const n = this.w * this.h, out = new Uint8Array(n);
-    for (let i = 0; i < n; i++) {
-      const o = OBJECTS[this.objs[i]];
-      out[i] = TILES[this.tiles[i]].walk && !(o && o.solid && !o.pass) ? 1 : 0;
-    }
+    for (let i = 0; i < n; i++) out[i] = this.cellWalk(i);
     return (this._walk = out);
+  }
+
+  // Une case est-elle praticable ? Sol praticable, pas d'objet qui bloque (arbres et rochers se
+  // traversent), et pas dans l'emprise d'un grand bâtiment voisin (foot).
+  cellWalk(i) {
+    if (!TILES[this.tiles[i]].walk) return 0;
+    const o = OBJECTS[this.objs[i]];
+    if (o && o.solid && !o.pass) return 0;
+    const W = this.w, x = i % W, y = (i - x) / W;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= this.h) continue;
+      const b = OBJECTS[this.objs[ny * W + nx]];
+      if (b && b.foot) return 0;
+    }
+    return 1;
   }
 
   // Direction praticable la plus proche de celle voulue (contourne l'eau et les obstacles).

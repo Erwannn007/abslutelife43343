@@ -148,6 +148,9 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   filons de fer et d'or, cailloux. Les objets `solid` bloquent le passage, **sauf** ceux marqués
   `pass` (arbres, rochers, filons : on les traverse comme dans WorldBox) ; murs, portes fermées,
   maisons, chantiers, feux et tas bloquent. Les remparts se bâtissent par-dessus les arbres.
+  Les grandes salles plus larges qu'une case (`foot: 1` : pyramides des Égyptiens et des
+  hommes-lézards, montagne des nains, `BIG_HALL` dans `objects.js`) bloquent aussi leurs 8 voisines
+  (`World.cellWalk`, tenu à jour par `setObj`).
 - Les personnages suivent le relief (`gz`), contournent l'eau et les obstacles (`World.steer`).
 - **Temps** (`systems/Time.js`) : jour / nuit (teinte du ciel, lucioles), jours, années, âge ;
   **4 saisons** de 15 s (`SEASONS` avec `grow`, `time.season`, `isWinter`, événement `newSeason`).
