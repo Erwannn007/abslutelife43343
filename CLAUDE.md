@@ -172,7 +172,10 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   colonies, souverain (`u.ruler` → couronne via la variante). Noms dans `entities/names.js`.
 - **Système** `systems/Kingdoms.js` : chantiers, bâtisseurs, village, territoire, succession,
   colonies. Villageois guidés par A* (`World.findPath`).
-- Interface : panneau des royaumes `ui/RealmPanel.js` (bouton couronne).
+- Interface : panneau des royaumes `ui/RealmPanel.js` (bouton couronne). Sur la carte
+  (`Renderer.drawBorders`) : voile du royaume plus soutenu sur deux bandes le long de la
+  frontière, frontière épaisse avec liseré sombre ; `drawLabels` : fanions de nom au-dessus
+  des villages (la capitale porte le nom du royaume ; très dézoomé, capitales seules).
 - **Esclavage** `systems/Slavery.js` : capture (choix `capture` dans `Nemesis.decide`), chasses
   aux esclaves (`u.raid`), destins annuels, libération, révolte (`u.rebel`), retour au village
   (`u.runTo`). Un esclave a `role: 'slave'`, `u.slave = { master, origin… }` et prend la faction

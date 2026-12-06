@@ -80,41 +80,112 @@ export class Renderer {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.buf, 0, 0, bw, bh, -(left - ix) * z, -(top - iy) * z, bw * z, bh * z);
     if (this.world && game.clock) this.drawSky(ctx, game, left, top, z, t);
+    if (this.world && game.kingdoms && game.mode === 'play') this.drawLabels(ctx, game, left, top, z);
     game.effects.drawScreen(ctx, (x, y) => [(x - left) * z, (y - top) * z], z, this.dpr);
   }
 
-  // Territoires des royaumes : voile léger de la couleur du royaume et frontière en escalier
-  // de pixels (2:1) sur les bords des cases, recalculés seulement quand le territoire change.
+  // Territoires des royaumes : voile de la couleur du royaume, plus soutenu le long de la
+  // frontière (deux bandes de cases), et frontière épaisse en escalier de pixels (2:1) avec un
+  // liseré sombre qui la détache de n'importe quel sol. Recalculés quand le territoire change.
   drawBorders(b, game) {
     const w = this.world;
     if (this.bordersV !== w.ownerVersion || this.bordersW !== w) {
       this.bordersV = w.ownerVersion;
       this.bordersW = w;
       const byK = new Map(), K = (tx, ty) => game.kingdoms.kingdomAt(tx, ty);
-      for (let ty = 0; ty < w.h; ty++) for (let tx = 0; tx < w.w; tx++) {
-        if (!w.owner[ty * w.w + tx]) continue;
-        const k = K(tx, ty);
+      // distance à la frontière (1 = case du bord, 2 = juste derrière)
+      const W = w.w, band = new Uint8Array(W * w.h), kid = new Array(W * w.h);
+      for (let ty = 0; ty < w.h; ty++) for (let tx = 0; tx < W; tx++) if (w.owner[ty * W + tx]) kid[ty * W + tx] = K(tx, ty);
+      const at = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= w.h ? null : kid[ty * W + tx] || null);
+      for (let ty = 0; ty < w.h; ty++) for (let tx = 0; tx < W; tx++) {
+        const k = kid[ty * W + tx];
+        if (k && (at(tx, ty - 1) !== k || at(tx + 1, ty) !== k || at(tx, ty + 1) !== k || at(tx - 1, ty) !== k)) band[ty * W + tx] = 1;
+      }
+      for (let ty = 0; ty < w.h; ty++) for (let tx = 0; tx < W; tx++) {
+        const i = ty * W + tx;
+        if (kid[i] && !band[i] && (band[i - W] === 1 || band[i + 1] === 1 || band[i + W] === 1 || band[i - 1] === 1)) band[i] = 2;
+      }
+      const tile = (P, sx, sy) => { P.moveTo(sx, sy); P.lineTo(sx + 16, sy + 8); P.lineTo(sx, sy + 16); P.lineTo(sx - 16, sy + 8); P.closePath(); };
+      for (let ty = 0; ty < w.h; ty++) for (let tx = 0; tx < W; tx++) {
+        const k = kid[ty * W + tx];
         if (!k) continue;
         let e = byK.get(k);
-        if (!e) byK.set(k, (e = { k, fill: new Path2D(), line: new Path2D() }));
+        if (!e) byK.set(k, (e = { k, fill: new Path2D(), b1: new Path2D(), b2: new Path2D(), line: new Path2D() }));
         const sx = (tx - ty) * 16, sy = (tx + ty) * 8 - w.level(tx, ty) * 8;
-        e.fill.moveTo(sx, sy); e.fill.lineTo(sx + 16, sy + 8); e.fill.lineTo(sx, sy + 16); e.fill.lineTo(sx - 16, sy + 8); e.fill.closePath();
+        tile(e.fill, sx, sy);
+        const bd = band[ty * W + tx];
+        if (bd === 1) tile(e.b1, sx, sy); else if (bd === 2) tile(e.b2, sx, sy);
         // bords : haut-droite (ty-1), bas-droite (tx+1), bas-gauche (ty+1), haut-gauche (tx-1)
-        if (K(tx, ty - 1) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx + i, sy + i / 2 + 1, 2, 1);
-        if (K(tx + 1, ty) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx + 14 - i, sy + 8 + i / 2, 2, 1);
-        if (K(tx, ty + 1) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx - i - 2, sy + 14 - i / 2, 2, 1);
-        if (K(tx - 1, ty) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx - 16 + i, sy + 9 - i / 2, 2, 1);
+        if (at(tx, ty - 1) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx + i, sy + i / 2 + 1, 2, 2);
+        if (at(tx + 1, ty) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx + 14 - i, sy + 7 + i / 2, 2, 2);
+        if (at(tx, ty + 1) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx - i - 2, sy + 13 - i / 2, 2, 2);
+        if (at(tx - 1, ty) !== k) for (let i = 0; i < 16; i += 2) e.line.rect(sx - 16 + i, sy + 9 - i / 2, 2, 2);
       }
       this.borders = [...byK.values()];
     }
     for (const e of this.borders) {
-      b.globalAlpha = 0.1;
       b.fillStyle = e.k.color;
-      b.fill(e.fill);
-      b.globalAlpha = 0.75;
+      b.globalAlpha = 0.2; b.fill(e.fill);
+      b.globalAlpha = 0.14; b.fill(e.b2);
+      b.globalAlpha = 0.28; b.fill(e.b1);
+      // liseré sombre (un pixel plus bas), puis la frontière elle-même
+      b.globalAlpha = 0.7; b.fillStyle = e.k.banner[0];
+      b.translate(0, 1); b.fill(e.line); b.translate(0, -1);
+      b.globalAlpha = 1; b.fillStyle = e.k.color;
       b.fill(e.line);
     }
     b.globalAlpha = 1;
+  }
+
+  // Plaques de nom au-dessus des villages (bannière du royaume) ; la capitale porte aussi le
+  // nom du royaume. Dessinées à l'écran (lisibles à tout zoom), images gardées (LRU borné).
+  drawLabels(ctx, game, left, top, z) {
+    const w = this.world, W = this.canvas.width, H = this.canvas.height, dpr = this.dpr;
+    const far = z < 0.9 * dpr; // très dézoomé : seulement les capitales
+    for (const c of game.camps) {
+      if (c.dead || !c.kingdom || c.kingdom.fallen) continue;
+      const k = c.kingdom, cap = k.capital === c;
+      if (far && !cap) continue;
+      const sx = ((c.tx - c.ty) * 16 - left) * z, sy = ((c.tx + c.ty + 1) * 8 - w.level(c.tx, c.ty) * 8 - 46 - top) * z;
+      if (sx < -200 || sy < -80 || sx > W + 200 || sy > H + 80) continue;
+      const img = this.label(cap ? k.name : null, c.name, k, Math.round((cap ? 11 : 9) * dpr), Math.round(8 * dpr));
+      ctx.drawImage(img, Math.round(sx - img.width / 2), Math.round(sy - img.height));
+    }
+  }
+
+  label(title, sub, k, size, size2) {
+    const key = `${title}|${sub}|${k.color}|${size}`;
+    let cache = this.labels;
+    if (!cache) {
+      cache = this.labels = new Map();
+      // la police pixel arrive après coup : les plaques cuites avec la police de secours sont refaites
+      if (document.fonts) document.fonts.addEventListener('loadingdone', () => { for (const o of cache.values()) o.width = o.height = 0; cache.clear(); });
+    }
+    let c = cache.get(key);
+    if (c) { cache.delete(key); cache.set(key, c); return c; }
+    const f1 = `700 ${size}px Silkscreen, monospace`, f2 = `700 ${size2}px Silkscreen, monospace`;
+    c = document.createElement('canvas');
+    let x = c.getContext('2d');
+    x.font = f1; const w1 = title ? x.measureText(title).width : 0;
+    x.font = title ? f2 : f1; const w2 = x.measureText(sub).width;
+    const u = Math.max(2, Math.round(size / 6)), pad = u * 3;
+    const tw = Math.ceil(Math.max(w1, w2) + pad * 2 + u * 2), th = Math.ceil((title ? size * 1.25 + size2 * 1.3 : size * 1.3) + pad * 1.2);
+    c.width = tw; c.height = th + u * 3;
+    x = c.getContext('2d');
+    // fanion de tissu : bordure sombre, fond du royaume, liseré clair, pointe en bas
+    const [dark, mid, base, light] = k.banner;
+    x.fillStyle = dark; x.fillRect(0, 0, tw, th);
+    x.fillRect(tw / 2 - u * 3, th, u * 6, u); x.fillRect(tw / 2 - u * 2, th + u, u * 4, u); x.fillRect(tw / 2 - u, th + u * 2, u * 2, u);
+    x.fillStyle = mid; x.fillRect(u, u, tw - u * 2, th - u * 2);
+    x.fillStyle = base; x.fillRect(u, u, tw - u * 2, u);
+    x.fillStyle = light; x.fillRect(u * 2, u, tw - u * 4, Math.max(1, u / 2));
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    const line = (str, font, y, col) => { x.font = font; x.lineWidth = u; x.strokeStyle = dark; x.strokeText(str, tw / 2, y); x.fillStyle = col; x.fillText(str, tw / 2, y); };
+    if (title) { line(title, f1, u + pad * 0.5 + size * 0.62, '#ffe07a'); line(sub, f2, u + pad * 0.5 + size * 1.25 + size2 * 0.62, '#f4ecd8'); }
+    else line(sub, f1, th / 2 + u * 0.3, '#f4ecd8');
+    cache.set(key, c);
+    if (cache.size > 80) { const o = cache.keys().next().value, old = cache.get(o); cache.delete(o); old.width = old.height = 0; }
+    return c;
   }
 
   // Jour et nuit : teinte multipliée sur toute la scène, puis lucioles la nuit.
