@@ -9,6 +9,10 @@ import { OBJECTS } from '../world/objects.js';
 import { hash } from './raster.js';
 import { skyAt } from '../systems/Time.js';
 import { SeasonMix } from './seasonMix.js';
+import { Overview } from './Overview.js';
+
+// au-delà de ce nombre de pixels de jeu à l'écran, on passe à la vue de carte
+const OVERVIEW_PIXELS = 2800000;
 
 const SEASON_TINT = [[255, 255, 255], [255, 255, 255], [255, 241, 220], [223, 230, 246]];
 
@@ -32,6 +36,7 @@ export class Renderer {
     this.objArt = buildObjectArt();
     this.seasonArt = new SeasonArt(this.objArt); // arbres fleuris, roux, nus et enneigés
     this.mix = new SeasonMix();                   // passage d'une saison à l'autre, case par case
+    this.overview = new Overview();               // très dézoomé : carte du monde entier
   }
 
   resize() {
@@ -54,6 +59,7 @@ export class Renderer {
     const ctx = this.ctx, cam = this.camera, W = this.canvas.width, H = this.canvas.height;
     const z = cam.zoom * this.dpr;
     const bw = Math.ceil(W / z) + 2, bh = Math.ceil(H / z) + 2;
+    if (this.world && bw * bh > OVERVIEW_PIXELS) { this.renderOverview(game, t, z); return; }
     if (this.buf.width !== bw || this.buf.height !== bh) { this.buf.width = bw; this.buf.height = bh; }
     const b = this.b;
     b.imageSmoothingEnabled = false;
@@ -85,6 +91,19 @@ export class Renderer {
     if (this.world && game.clock) this.drawSky(ctx, game, left, top, z, t);
     if (this.world && game.kingdoms && game.mode === 'play') this.drawLabels(ctx, game, left, top, z);
     game.effects.drawScreen(ctx, (x, y) => [(x - left) * z, (y - top) * z], z, this.dpr);
+  }
+
+  // Vue de carte (très dézoomé) : l'image du monde entier, le ciel, les noms des capitales.
+  renderOverview(game, t, z) {
+    const ctx = this.ctx, cam = this.camera, W = this.canvas.width, H = this.canvas.height;
+    const left = cam.x - W / (2 * z), top = cam.y - H / (2 * z);
+    ctx.fillStyle = CONFIG.COLORS.void;
+    ctx.fillRect(0, 0, W, H);
+    this.overview.update(game, performance.now());
+    this.overview.draw(ctx, game, left, top, z);
+    if (game.clock) this.drawSky(ctx, game, left, top, z, t);
+    if (game.kingdoms && game.mode === 'play') this.drawLabels(ctx, game, left, top, z);
+    if (game.effects.flashT > 0) { ctx.globalAlpha = (game.effects.flashT / 0.14) * 0.35; ctx.fillStyle = '#e6f4ff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
   }
 
   // Territoires des royaumes : voile de la couleur du royaume, plus soutenu le long de la

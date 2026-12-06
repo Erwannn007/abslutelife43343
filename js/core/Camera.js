@@ -15,7 +15,12 @@ export class Camera {
     this.lastTick = 0;
   }
 
-  get minZoom() { return Math.min(this.vw, this.vh) / this.cfg.viewMin; }
+  // dézoom jusqu'à voir tout le monde (vue de carte au-delà de l'ancien dézoom, Renderer)
+  get minZoom() {
+    const base = Math.min(this.vw, this.vh) / this.cfg.viewMin, b = this.bounds;
+    if (!b) return base;
+    return Math.min(base, 0.95 * Math.min(this.vw / (b.x1 - b.x0), this.vh / (b.y1 - b.y0)));
+  }
   get maxZoom() { return Math.min(this.vw, this.vh) / this.cfg.viewMax; }
   resetZoom() { this.zoom = Math.min(this.vw, this.vh) / this.cfg.viewDefault; }
 
