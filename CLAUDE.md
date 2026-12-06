@@ -193,6 +193,10 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   siège (`c.siege`) ; mêlées (cellules de `BATTLE_CELL` cases, tenues `BATTLE_HOLD` s) = épées
   sur éclat rouge ; vue de carte : fil pointillé rouge entre capitales en guerre ; épées à côté
   du fanion d'un royaume en guerre (`warring`).
+  **Flèches de bord** (`drawEdges`, sauf en vue de carte, à tous les zooms) : sièges et sacs, mêlées
+  d'au moins `EDGE_BATTLE` combattants, armées d'au moins `EDGE_ARMY` guerriers hors de la zone libre
+  (`EDGE` : sous le HUD, au-dessus de la barre d'outils), `EDGE_MAX` au plus, triées par importance ;
+  toucher une flèche (`edgeAt`, mode `edge` de `Input`) = `camera.glideTo` vers l'endroit.
 - **Contrôles** (`core/Input.js`) : avec un outil, appuyer et glisser peint tout de suite (petit
   délai `PAINT_DELAY` pour laisser arriver le 2ᵉ doigt d'un pincement) ; doigt immobile = phase
   `hold` (relever / creuser / adoucir continuent, outils `repeat`) ; 2 doigts = déplacer / zoomer

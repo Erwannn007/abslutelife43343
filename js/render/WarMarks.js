@@ -6,7 +6,9 @@ import { makeBuffer, outlineBuffer } from './raster.js';
 // - chasses aux esclaves : flèche plus fine avec une chaîne ;
 // - village assiégé : flammes et anneau rouge qui bat ;
 // - mêlées : épées croisées sur fond d'éclat rouge, tenues 2 s après le dernier coup ;
-// - vue de carte : fil pointillé rouge entre les capitales en guerre.
+// - vue de carte : fil pointillé rouge entre les capitales en guerre ;
+// - hors de l'écran : flèches au bord (sièges, grandes mêlées, armées en marche), à toutes les
+//   distances de zoom sauf la vue de carte ; les toucher fait glisser la caméra (`edgeAt`).
 // Pixel art : tout est fait de blocs (aucun trait lissé), contour sombre.
 
 const PAL = {
@@ -76,12 +78,19 @@ function bake(name) {
 
 const BATTLE_CELL = 6;   // cases : regroupement des mêlées
 const BATTLE_HOLD = 2;   // secondes : une mêlée reste marquée après le dernier coup
+// Flèches de bord : zone libre de l'écran (px CSS : HUD en haut, barre d'outils en bas)
+const EDGE = { top: 70, bottom: 160, side: 20 };
+const EDGE_MAX = 7;        // flèches au plus
+const EDGE_BATTLE = 3;     // combattants pour signaler une mêlée
+const EDGE_ARMY = 3;       // guerriers pour signaler une armée en marche
 
 export class WarMarks {
   constructor() {
     this.icons = null;
     this.battles = new Map(); // cellule → { x, y, n, seen }
     this.scanT = 0;
+    this.edges = [];   // flèches de bord dessinées : { x, y, r (px du canvas), wx, wy (pixels iso) }
+    this.camps = [];   // campagnes (gardées entre deux relevés quand les marques sont effacées)
   }
 
   icon(name) {
@@ -133,21 +142,26 @@ export class WarMarks {
 
   // left, top : coin haut gauche (pixels de jeu) ; z : pixels écran par pixel de jeu.
   draw(ctx, game, world, left, top, z, dpr, overview) {
+    this.edges.length = 0;
     if (!game.diplomacy) return;
     const now = game.time || 0;
     // proche : on voit déjà la bataille, les marques s'effacent
     const tile = (z * 32) / dpr;
     const fade = overview ? 1 : Math.max(0, Math.min(1, (64 - tile) / 36));
-    if (fade <= 0.02) return;
-    if (now - this.scanT > 0.3 || now < this.scanT) { this.scanT = now; this.scan(game, now); }
+    const fresh = now - this.scanT > 0.3 || now < this.scanT;
+    if (fresh) { this.scanT = now; this.scan(game, now); }
     const u = Math.max(2, Math.round(dpr * 1.5)); // un bloc de pixel art à l'écran
     const W = ctx.canvas.width, H = ctx.canvas.height;
     const S = (x, y) => [(x - left) * z, (y - top) * z];
     const P = (c) => S((c.tx - c.ty) * 16, (c.tx + c.ty + 1) * 8 - world.level(c.tx, c.ty) * 8);
     const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180);
+    // campagnes : à chaque image quand les marques se voient, sinon au rythme des relevés
+    if (fade > 0.02 || fresh) this.camps = this.campaigns(game);
     ctx.save();
-    ctx.globalAlpha = fade;
     ctx.imageSmoothingEnabled = false;
+    if (!overview) this.drawEdges(ctx, world, left, top, z, dpr, u, W, H, pulse);
+    if (fade <= 0.02) { ctx.restore(); return; }
+    ctx.globalAlpha = fade;
 
     // fils rouges entre capitales en guerre (vue de carte)
     if (overview) {
@@ -159,7 +173,7 @@ export class WarMarks {
     }
 
     // flèches des campagnes
-    const camps = this.campaigns(game);
+    const camps = this.camps;
     for (const e of camps) {
       const r = e.r, war = r.kind === 'war' || r.kind === 'pillage', k = r.kind === 'war' ? r.k : r.from && r.from.kingdom; // raid viking : comme une armée
       const col = (k && k.color) || '#c42838';
@@ -202,6 +216,82 @@ export class WarMarks {
       this.stamp(ctx, this.icon('swords'), bx, by - 6 * s, s, W, H);
     }
     ctx.restore();
+  }
+
+  // ---- flèches au bord de l'écran : ce qui se passe hors du champ
+  drawEdges(ctx, world, left, top, z, dpr, u, W, H, pulse) {
+    const S = (x, y) => [(x - left) * z, (y - top) * z];
+    const iso = (c) => [(c.tx - c.ty) * 16, (c.tx + c.ty + 1) * 8 - world.level(c.tx, c.ty) * 8];
+    const x0 = EDGE.side * dpr, x1 = W - EDGE.side * dpr, y0 = EDGE.top * dpr, y1 = H - EDGE.bottom * dpr;
+    if (x1 - x0 < 60 || y1 - y0 < 60) return;
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const cand = [];
+    // sièges et villages mis à sac
+    const seen = new Set();
+    for (const e of this.camps) {
+      const r = e.r, c = r.target;
+      if ((r.kind !== 'war' && r.kind !== 'pillage') || c.dead || seen.has(c) || !(c.siege || r.sacked)) continue;
+      seen.add(c);
+      const [wx, wy] = iso(c);
+      cand.push({ kind: 'siege', wx, wy, pri: 300 });
+    }
+    // grandes mêlées
+    for (const b of this.battles.values()) if (b.cnt >= EDGE_BATTLE) cand.push({ kind: 'battle', wx: b.x, wy: b.y, pri: 200 + b.cnt, big: b.cnt >= 6 });
+    // armées en marche
+    for (const e of this.camps) {
+      if ((e.r.kind !== 'war' && e.r.kind !== 'pillage') || e.n < EDGE_ARMY) continue;
+      const k = e.r.kind === 'war' ? e.r.k : e.r.from && e.r.from.kingdom;
+      cand.push({ kind: 'army', wx: e.x, wy: e.y, pri: 100 + e.n, k, n: e.n });
+    }
+    if (!cand.length) return;
+    cand.sort((a, b) => b.pri - a.pri);
+    u += Math.max(1, u >> 1); // plus gros que les marques sur la carte : il faut les toucher du doigt
+    const min = 24 * u, R = 12 * u;
+    for (const c of cand) {
+      const [sx, sy] = S(c.wx, c.wy);
+      if (sx > x0 && sx < x1 && sy > y0 && sy < y1) continue; // à l'écran
+      // point du bord sur la droite centre → cible
+      const dx = sx - cx, dy = sy - cy;
+      const t = Math.min(dx ? ((dx > 0 ? x1 : x0) - cx) / dx : Infinity, dy ? ((dy > 0 ? y1 : y0) - cy) / dy : Infinity);
+      const d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d;
+      const ex = cx + dx * t - ux * R, ey = cy + dy * t - uy * R; // le centre de la plaque, en retrait du bord
+      if (this.edges.some((o) => Math.abs(o.x - ex) < min && Math.abs(o.y - ey) < min)) continue;
+      this.edges.push({ x: ex, y: ey, r: R + 6 * u, wx: c.wx, wy: c.wy });
+      this.edgeMark(ctx, c, ex, ey, ux, uy, u, W, H, pulse);
+      if (this.edges.length >= EDGE_MAX) break;
+    }
+  }
+
+  // une flèche de bord : plaque (icône) + pointe vers la cible
+  edgeMark(ctx, c, x, y, ux, uy, u, W, H, pulse) {
+    const col = c.kind === 'army' ? (c.k && c.k.color) || '#c42838' : c.kind === 'siege' ? '#ff9632' : '#ec5a5e';
+    const bob = Math.round(pulse * 2) * u; // la pointe bat vers le bord
+    this.head(ctx, x + ux * (10 * u + bob), y + uy * (10 * u + bob), ux, uy, u, 1.1, col);
+    if (c.kind === 'army') { this.badge(ctx, x, y, u, c.k, c.n, W, H); return; }
+    // plaque sombre en losange, puis l'icône
+    const r = 8 * u;
+    ctx.fillStyle = '#1c140e';
+    for (let yy = -r - u; yy <= r + u; yy += u) {
+      const w = r + u - Math.abs(yy);
+      ctx.fillRect(Math.round((x - w) / u) * u, Math.round((y + yy) / u) * u, Math.round((w * 2) / u) * u + u, u);
+    }
+    const a0 = ctx.globalAlpha;
+    ctx.globalAlpha = a0 * (0.55 + 0.45 * pulse);
+    this.burst(ctx, x, y, r, u);
+    ctx.globalAlpha = a0;
+    if (c.kind === 'siege') this.stamp(ctx, this.icon(Math.floor(performance.now() / 160) % 2 ? 'flame1' : 'flame0'), x, y - u, u, W, H);
+    else this.stamp(ctx, this.icon('swords'), x, y, u, W, H);
+  }
+
+  // flèche de bord sous le point (px CSS) ou null : { wx, wy } en pixels iso
+  edgeAt(px, py, dpr) {
+    const x = px * dpr, y = py * dpr;
+    let best = null, bd = Infinity;
+    for (const e of this.edges) {
+      const d = Math.hypot(e.x - x, e.y - y);
+      if (d < e.r && d < bd) { bd = d; best = e; }
+    }
+    return best;
   }
 
   // icône centrée en (x, y), agrandie d'un facteur entier
@@ -309,5 +399,7 @@ export class WarMarks {
     if (this.icons) for (const c of Object.values(this.icons)) c.width = c.height = 0;
     this.icons = null;
     this.battles.clear();
+    this.edges.length = 0;
+    this.camps = [];
   }
 }

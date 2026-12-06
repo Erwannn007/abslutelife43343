@@ -96,6 +96,9 @@ export class Input {
       this.clearTimers();
       // souris : bouton droit ou du milieu = se déplacer, même avec un outil
       if (e.pointerType === 'mouse' && e.button !== 0) { this.mode = 'pan'; return; }
+      // flèche au bord de l'écran (WarMarks) : toucher = y aller, aucun outil n'agit
+      const R = this.game.renderer, edge = R && R.war.edgeAt(e.clientX, e.clientY, R.dpr);
+      if (edge) { this.mode = 'edge'; this.edge = edge; return; }
       this.mode = 'pending';
       if (this.painter || this.tapper) {
         this.timer = setTimeout(() => {
@@ -127,6 +130,7 @@ export class Input {
     p.y = e.clientY;
     const cam = this.game.camera;
 
+    if (this.mode === 'edge' && Math.hypot(p.x - this.start.x, p.y - this.start.y) > TAP_MOVE) { this.mode = 'pan'; this.edge = null; }
     if (this.mode === 'pending' && Math.hypot(p.x - this.start.x, p.y - this.start.y) > TAP_MOVE) {
       if (this.painter) {
         // on glisse : le trait part du point touché et rattrape le doigt
@@ -159,7 +163,11 @@ export class Input {
     if (!this.ptrs.has(e.pointerId)) return;
     this.ptrs.delete(e.pointerId);
 
-    if (this.mode === 'pending' && !cancelled) {
+    if (this.mode === 'edge' && !cancelled && this.edge) {
+      const cam = this.game.camera;
+      cam.glideTo(this.edge.wx, this.edge.wy - 10, (Math.min(cam.vw, cam.vh) / cam.cfg.viewDefault) * 0.6);
+      this.edge = null;
+    } else if (this.mode === 'pending' && !cancelled) {
       // simple tap : une seule utilisation de l'outil
       this.clearTimers();
       this.game.useTool('start', e.clientX, e.clientY);
