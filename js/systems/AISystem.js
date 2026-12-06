@@ -18,10 +18,13 @@ export class AISystem {
 
   findEnemy(u) {
     const T = u.temper;
-    // vengeance : l'ennemi juré passe avant tout, où qu'il soit
-    if (u.nemesis && u.nemesis.alive && !u.nemesis.escaping && !u.nemesis.remove) return u.nemesis;
-    if (T.vengeful && u.lastAttacker && u.lastAttacker.alive) return u.lastAttacker;
-    if (u.duel && u.duel.alive) return u.duel; // duel pour le trône
+    // vengeance : l'ennemi juré passe avant tout, où qu'il soit (sur la même île : la mer
+    // ne se franchit qu'en navire, avec une campagne)
+    const N = this.game.navy, isle = N.isleAt(u.x, u.y);
+    const reach = (o) => o.alive && !o.aboard && (!isle || N.isleAt(o.x, o.y) === isle);
+    if (u.nemesis && reach(u.nemesis) && !u.nemesis.escaping && !u.nemesis.remove) return u.nemesis;
+    if (T.vengeful && u.lastAttacker && reach(u.lastAttacker)) return u.lastAttacker;
+    if (u.duel && reach(u.duel)) return u.duel; // duel pour le trône
     const home = u.home, grid = this.game.grid;
     // on ne regarde que là où un ennemi peut compter (grille spatiale) : autour du village
     // visé pour une chasse, dans un rayon de 10 à 12 cases sinon ; seul un soldat sans village
@@ -46,11 +49,12 @@ export class AISystem {
   }
 
   pickEnemy(u, pool) {
-    const T = u.temper, home = u.home;
+    const T = u.temper, home = u.home, N = this.game.navy, W = this.game.world, isle = N.isleAt(u.x, u.y);
     let best = null, bestScore = Infinity;
     for (let i = 0; i < pool.length; i++) {
       const o = pool[i];
       if (!this.isEnemy(u, o)) continue;
+      if (o.aboard || (isle && W.isle[(o.y | 0) * W.w + (o.x | 0)] !== isle)) continue; // de l'autre côté de l'eau
       if (u.slave && o.faction === u.slave.origin) continue; // un esclave ne fuit pas ses libérateurs
       const ddx = o.x - u.x, ddy = o.y - u.y, d = Math.sqrt(ddx * ddx + ddy * ddy);
       // un soldat qui a un village le défend : il ne frappe que les intrus sur son territoire
@@ -135,7 +139,7 @@ export class AISystem {
   update(dt) {
     this.dt = dt;
     for (const u of this.game.units) {
-      if (!u.alive || u.z > 0) continue;
+      if (!u.alive || u.z > 0 || u.aboard) continue; // à bord : le navire le porte
       u.cooldown -= dt;
       u.retarget -= dt;
       if (u.state === 'attack' || u.state === 'hurt' || u.state === 'cheer') { u.vx = u.vy = 0; continue; }

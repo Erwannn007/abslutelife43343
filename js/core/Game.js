@@ -5,6 +5,7 @@ import { Camera } from './Camera.js';
 import { Input } from './Input.js';
 import { rand } from './rng.js';
 import { generateWorld, WORLD_KINDS } from '../world/generator.js';
+import { Navy } from '../systems/Navy.js';
 import { Renderer } from '../render/Renderer.js';
 import { SpriteCache } from '../render/sprites/SpriteCache.js';
 import { Effects } from '../fx/Effects.js';
@@ -74,6 +75,7 @@ export class Game {
     this.fauna = new Fauna(this);
     this.tech = new Tech(this);       // âges et techniques des royaumes
     this.trade = new Trade(this);     // marchands et caravanes
+    this.navy = new Navy(this);       // îles, ports, navires, batailles navales
     this.roads = new Roads(this);     // usure et pavage des routes         // animaux sauvages et domestiques, chasse, élevage
     this.animals = [];
     this.camps = [];
@@ -135,6 +137,7 @@ export class Game {
     this.renderer.setWorld(world);
     this.grid.resize(world.w, world.h);
     this.fauna.reset(world);
+    this.navy.reset(world);
     if (!world.kind || !WORLD_KINDS[world.kind].blank) this.fauna.populate(); // monde vierge : sans bêtes
     // limites de la caméra = boîte du losange du monde (en pixels iso)
     this.camera.setBounds({ x0: -world.h * 16, x1: world.w * 16, y0: -MAX_HEIGHT * 8, y1: (world.w + world.h) * 8 + 16 });
@@ -197,6 +200,7 @@ export class Game {
     this.card.show(null);
     this.realms.hide();
     deserialize(this, bytes);
+    this.navy.reset(this.world); // îles et mers ; personne n'est resté en mer
     this.enterPlay();
   }
 
@@ -296,7 +300,7 @@ export class Game {
   unitAt(px, py) {
     let best = null;
     for (const u of this.units) {
-      if (!u.alive) continue;
+      if (!u.alive || u.aboard) continue;
       const k = scaleOf(u);
       const dx = px - u.sx, top = u.sy - u.z - headHeightOf(u) - 2;
       if (Math.abs(dx) <= 9 * k && py >= top && py <= u.sy + 4 && (!best || u.x + u.y > best.x + best.y)) best = u;
@@ -350,6 +354,7 @@ export class Game {
     this.slavery.update(dt);
     this.diplomacy.update(dt);
     this.social.update(dt);
+    this.navy.update(dt); // après les déplacements : les passagers suivent leur navire
     // on retire les disparus et les corps oubliés, sur place (pas de nouveau tableau à chaque pas)
     const U = this.units, ct = CONFIG.UNITS.corpseTime;
     let n = 0;

@@ -85,8 +85,15 @@ export class WorkSystem {
     if (u.state === 'work') { u.state = 'idle'; u.setAnim('idle'); }
   }
 
-  // Avance vers un point ; true quand il y est.
+  // Avance vers un point ; true quand il y est. Un but sur une autre île : la marine s'en
+  // charge (port, navire, traversée), voir systems/Navy.js.
   goTo(u, x, y, near = 0.3) {
+    const nav = this.game.navy.steer(u, x, y);
+    return nav === undefined ? this.walk(u, x, y, near) : nav;
+  }
+
+  // Marche à pied vers un point (chemin A*) ; true quand il y est.
+  walk(u, x, y, near = 0.3) {
     const d0 = Math.hypot(x - u.x, y - u.y);
     if (d0 <= near) { u.vx = u.vy = 0; u.pathGoal = null; u.stuckT = 0; return true; }
     // il n'avance plus (coincé contre un obstacle, à frotter de gauche à droite) : tout près du

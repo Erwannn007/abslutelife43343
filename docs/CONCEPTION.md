@@ -166,6 +166,8 @@ Avec un historique consultable (livre des légendes).
 - **Fiche d'individu** enrichie : famille, clan, métier, mémoire, relations, renommée,
   surnoms, cicatrices.
 - **Frontières** colorées sur la carte, bannières des royaumes au-dessus des villes.
+- **Navires** : colons, marchands et armées traversent la mer ; batailles navales et naufrages
+  dans la chronique. Plus tard : ports bâtis, flottes permanentes, pêche en mer, canons.
 - **Créer sa carte** (façon WorldBox) : au menu, continent, archipel, plaine vierge ou océan
   vierge ; onglet Terrain pour peindre océan, eau, sable, herbe, prairie, forêt (avec ses
   arbres), roche, relever les montagnes et creuser, avec un pinceau de 5 tailles.

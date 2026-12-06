@@ -31,7 +31,7 @@ const UNIT_SKIP = new Set([
   'wx', 'wy', 'wxD', 'wxT', 'wanderT', 'backHome', 'siegeOn', 'wallTarget', 'koChoice', 'pendingKO', 'steerSide',
   'flash', 'anim', 'animTime', 'animSpeed', 'frame', 'vx', 'vy', 'vz', 'kx', 'ky', 'cooldown', 'retarget',
   'moveCd', 'hitIdx', 'state', 'still', 'shoutT', 'fleeT', 'fleeing', 'raging', 'cheer', 'backoff', 'sinceHit',
-  'morale', 'taskWait', 'stuckT', 'taunted', 'remove', 'z',
+  'morale', 'taskWait', 'stuckT', 'taunted', 'remove', 'z', 'aboard',
 ]);
 const CAMP_SKIP = new Set(['type', 'shores']);
 const KINGDOM_SKIP = new Set(['type']);

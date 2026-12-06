@@ -147,6 +147,27 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   `fauna.habitat()`. Les bâtiments, remparts, feux et tas ne sont jamais repeints.
 - Aperçu d'un monde sans navigateur : `node tools/worldview.mjs <taille> out.png [graine] [zoom]`.
 
+## 3 bis-0. La mer et les navires
+
+- **Système** `systems/Navy.js` : `world.isle` (île de chaque case de terre) et `world.sea` (mer
+  de chaque case d'eau), rives par île (`coast`), recalculés par `navy.scan()` au chargement
+  et à la fin d'un trait de l'éditeur de carte. `isleAt(x, y)`, `trip(a, x, y, b)` (port
+  d'embarquement et rive d'arrivée, gardés une minute), `waterPath` (largeur d'abord, lissé).
+- **Transparent pour les autres systèmes** : `Work.goTo` demande d'abord `navy.steer(u, x, y)` ;
+  but sur une autre île → marche au port (`Work.walk`), embarquement (`board`), départ quand
+  le navire est plein (`CAP`) ou que personne n'arrive plus, traversée, débarquement (`land`),
+  retour au port, démonté après 90 s à quai. On ne prend la mer que pour un vrai voyage
+  (`u.raid`, `u.runTo`, tâche de commerce, rejoindre sa maison) ; `findEnemy` ignore les
+  ennemis d'une autre île. Passager : `u.aboard` (hors grille, hors IA, non dessiné, jamais
+  sauvegardé : au chargement `navy.reset` remet tout le monde à terre).
+- **Navire** `entities/Boat.js` (dessiné comme une unité) : usage `war` / `trade` / `colony`
+  selon les passagers, modèle `render/models/boat.js` (`boatLook({ kind, banner })`, animations
+  `idle sail sink`). Planche : `CW=70 CH=60 node tools/sheet.mjs boat out.png`.
+- **Guerre sur mer** : colonies au-delà de la mer (`Kingdoms.colonySpot` cherche plus loin quand
+  l'île est pleine), campagnes allongées (`raid.sea`), batailles navales (`battles`, un navire
+  de guerre attaque aussi marchands et colons ennemis), naufrage (`sink` : noyés). Chronique :
+  `war` `landing sea_battle sunk`, `realm` `overseas`. Au plus `MAX_FLEET` navires par royaume.
+
 ## 3 bis. Villageois, métiers, campements
 
 - Chaque peuple a ses **villageois** (`civ` dans `unitTypes.js`) : humains = modèle `villager`

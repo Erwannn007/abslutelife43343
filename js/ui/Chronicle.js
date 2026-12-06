@@ -45,11 +45,15 @@ export class Chronicle {
         case 'colony': this.add('home', [this.who(e.u), ` part fonder ${e.c.place} pour `, K]); break;
         case 'capital': this.add('home', [`${e.c.place} devient la capitale de `, K]); break;
         case 'fall': this.add('skull', [K, ' a disparu']); break;
+        case 'overseas': this.add('boat', [this.who(e.u), ` traverse la mer et débarque pour fonder ${e.c.place}`]); break;
       }
     });
     game.bus.on('war', (e) => {
       const R = (k) => this.realm(k);
       switch (e.kind) {
+        case 'landing': this.add('boat', [this.who(e.u), ` débarque avec ${e.n} guerrier${e.n > 1 ? 's' : ''} devant ${e.target.name}`]); break;
+        case 'sea_battle': this.add('boat', ['Bataille navale : ', e.a ? R(e.a) : 'des pillards', ' contre ', e.b ? R(e.b) : 'des inconnus']); break;
+        case 'sunk': this.add('skull', [`${e.what} `, e.lost ? R(e.lost) : 'sans pavillon', ` coulé${e.n ? ` : ${e.n} noyé${e.n > 1 ? 's' : ''}` : ''}`]); break;
         case 'declare': this.add('sword', [R(e.a), ' déclare la guerre à ', R(e.b)]); break;
         case 'join': this.add('sword', [R(e.a), ' entre en guerre aux côtés de ', R(e.ally)]); break;
         case 'peace': this.add('star', ['Paix entre ', R(e.a), ' et ', R(e.b)]); break;

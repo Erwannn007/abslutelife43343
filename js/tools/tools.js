@@ -149,7 +149,7 @@ function terrainTool(o) {
       const step = Math.max(0.5, (BRUSH_SIZES[game.brushSize] - 1) * 0.5);
       if (!this.last || Math.hypot(w.x - this.last.x, w.y - this.last.y) >= step) this.stroke(game, w);
     },
-    end(game) { this.done = null; this.last = null; game.fauna.habitat(); },
+    end(game) { this.done = null; this.last = null; game.fauna.habitat(); game.navy.scan(); },
   };
 }
 // les êtres restés dans l'eau regagnent la rive la plus proche

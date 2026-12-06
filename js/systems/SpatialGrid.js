@@ -34,7 +34,7 @@ export class SpatialGrid {
     S.fill(0);
     for (let i = 0; i < units.length; i++) {
       const u = units[i];
-      if (!u.alive) { u._gc = -1; continue; }
+      if (!u.alive || u.aboard) { u._gc = -1; continue; } // à bord d'un navire : hors d'atteinte
       const c = (u._gc = this.cellOf(u.x, u.y));
       S[c + 1]++;
     }

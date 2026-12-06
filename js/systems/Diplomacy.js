@@ -202,7 +202,9 @@ export class Diplomacy {
     }
     if (!target) return;
     const captain = army.slice().sort((a, b) => g.kingdoms.score(b) - g.kingdoms.score(a))[0];
-    const c = { kind: 'war', k, enemy, target, t: CAMPAIGN, taken: 0, party: army, captain, hold: 0 };
+    // au-delà de la mer : la traversée allonge la campagne
+    const N = g.navy, sea = N.isleAt(target.x, target.y) !== N.isleAt(k.capital.x, k.capital.y);
+    const c = { kind: 'war', k, enemy, target, t: CAMPAIGN * (sea ? 1.8 : 1), taken: 0, party: army, captain, hold: 0, sea };
     for (const u of army) { u.raid = c; u.target = null; }
     // les esclavagistes poussent leurs esclaves devant eux (pas ceux du peuple d'en face)
     let fodder = 0;

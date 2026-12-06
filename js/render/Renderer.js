@@ -306,6 +306,7 @@ export class Renderer {
     live.length = 0;
     dead.length = 0;
     for (const u of game.units) {
+      if (u.aboard) continue; // en mer, à bord d'un navire
       const sx = u.sx, sy = u.sy;
       if (sx < ix - 40 || sx > ix + bw + 40 || sy < iy - 20 || sy > iy + bh + 60) continue;
       (u.alive ? live : dead).push(u);
@@ -315,6 +316,12 @@ export class Renderer {
       const sx = a.sx, sy = a.sy;
       if (sx < ix - 40 || sx > ix + bw + 40 || sy < iy - 20 || sy > iy + bh + 60) continue;
       (a.alive ? live : dead).push(a);
+    }
+    // les navires (systems/Navy.js)
+    if (game.boats) for (const o of game.boats) {
+      const sx = o.sx, sy = o.sy;
+      if (sx < ix - 60 || sx > ix + bw + 60 || sy < iy - 20 || sy > iy + bh + 60) continue;
+      live.push(o);
     }
     live.sort((a, c) => a.x + a.y - (c.x + c.y));
     dead.sort((a, c) => a.x + a.y - (c.x + c.y));
@@ -332,6 +339,7 @@ export class Renderer {
     const sel = game.selected;
     if (sel && sel.alive) this.drawSelection(b, sel, t);
     for (const u of live) {
+      if (u.boat) continue;
       if (u.animal) { const k = u.shadow; b.drawImage(this.shadow, Math.round(u.sx - 8 * k), Math.round(u.sy - 3 * k), Math.round(16 * k), Math.round(7 * k)); }
       else b.drawImage(this.shadow, Math.round(u.sx) - 8, Math.round(u.sy) - 3);
     }
@@ -393,11 +401,11 @@ export class Renderer {
   drawBars(b, game) {
     const zoomedOut = this.camera.zoom < Math.min(this.camera.vw, this.camera.vh) / 420;
     for (const u of this.live) {
-      if (u.animal && u.hp >= u.maxHp) continue; // un animal : juste sa vie quand il est blessé
+      if ((u.animal || u.boat) && u.hp >= u.maxHp) continue; // un animal, un navire : juste sa vie quand il est blessé
       const headH = headHeightOf(u);
       const x = Math.round(u.sx) - 7, y = Math.round(u.sy - u.z) - headH - 6;
       // étoiles de niveau (1 à 5), toujours visibles
-      if (!u.animal && (!zoomedOut || u === game.selected)) {
+      if (!u.animal && !u.boat && (!zoomedOut || u === game.selected)) {
         // niveaux 1-5 : pastilles dorées ; 6-8 : pastilles rouges (rangs de légende)
         const legend = u.level > 5, n = legend ? u.level - 5 : u.level;
         const x0 = Math.round(u.sx) - Math.round(n * 2.5) + 1;
@@ -414,7 +422,7 @@ export class Renderer {
       b.fillRect(x - 1, y - 1, 16, 4);
       b.fillStyle = '#4a1d22';
       b.fillRect(x, y, 14, 2);
-      b.fillStyle = (u.home && u.home.kingdom && u.home.kingdom.color) || game.factionColor(u.faction);
+      b.fillStyle = (u.boat && u.kingdom && u.kingdom.color) || (u.home && u.home.kingdom && u.home.kingdom.color) || game.factionColor(u.faction);
       b.fillRect(x, y, wpx, 2);
     }
   }

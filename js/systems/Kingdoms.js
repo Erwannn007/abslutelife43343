@@ -470,13 +470,15 @@ export class Kingdoms {
   }
 
   colonySpot(c) {
-    const w = this.game.world;
-    for (let tries = 0; tries < 60; tries++) {
-      const a = rand(0, Math.PI * 2), d = rand(13, 22);
+    const w = this.game.world, N = this.game.navy, home = N.isleAt(c.x, c.y);
+    for (let tries = 0; tries < 90; tries++) {
+      // plus de place sur l'île : on cherche plus loin, de l'autre côté de la mer (en navire)
+      const far = tries >= 60, a = rand(0, Math.PI * 2), d = far ? rand(16, 45) : rand(13, 22);
       const tx = Math.floor(c.tx + Math.cos(a) * d), ty = Math.floor(c.ty + Math.sin(a) * d);
       if (tx < 4 || ty < 4 || tx >= w.w - 4 || ty >= w.h - 4) continue;
       const i = w.idx(tx, ty);
       if (w.objs[i] || !w.walkable(tx + 0.5, ty + 0.5) || !TILES[w.tiles[i]].grassy) continue;
+      if (far && w.isle && (w.isle[i] === home || !N.trip(home, tx + 0.5, ty + 0.5, w.isle[i]))) continue;
       if (this.game.camps.some((o) => !o.dead && Math.hypot(o.tx - tx, o.ty - ty) < 11)) continue;
       // assez de place autour pour bâtir
       let free = 0;

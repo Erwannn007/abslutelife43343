@@ -8,5 +8,6 @@ import { roman } from './roman.js';
 import { ottoman } from './ottoman.js';
 import { villager } from './villager.js';
 import { deer, boar, wolf, dog, sheep, cow, horse, chicken } from './beasts.js';
+import { boat } from './boat.js';
 
-export const MODELS = { knight, samurai, goblin, orc, bear, roman, ottoman, villager, deer, boar, wolf, dog, sheep, cow, horse, chicken };
+export const MODELS = { knight, samurai, goblin, orc, bear, roman, ottoman, villager, deer, boar, wolf, dog, sheep, cow, horse, chicken, boat };
