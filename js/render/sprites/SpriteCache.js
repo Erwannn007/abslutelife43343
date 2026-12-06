@@ -3,6 +3,7 @@ import { MODELS } from '../models/index.js';
 import { dirFacing } from '../iso.js';
 import { cropToContent } from '../pixel.js';
 import { SIZES } from '../../entities/personality.js';
+import { prefs } from '../../core/prefs.js';
 
 // Cadre de cuisson d'un humain (large pour les colosses de haut niveau ; rogné ensuite).
 export const SPRITE = { W: 112, H: 112, AX: 56, AY: 90 };
@@ -32,6 +33,7 @@ export function civGfx(type, who, size = 'normal') {
 
 // Hauteur du haut de la tête au-dessus des pieds, en pixels (barres de vie, toucher).
 export function headHeightOf(u) {
+  if (prefs.flat && u._fH) return u._fH; // sprites plats (render/flat/)
   return Math.round((MODELS[u.gfx.model].headHeight || HEAD_HEIGHT) * u.gfx.scale);
 }
 export function scaleOf(u) { return u.gfx.scale; }

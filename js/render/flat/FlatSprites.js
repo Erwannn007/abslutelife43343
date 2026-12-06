@@ -6,9 +6,9 @@ import { MODELS } from '../models/index.js';
 
 // Sprites plats (style simulateur de dieu) : une vue de profil, retournée en miroir quand
 // l'être va vers la gauche. Une bande par apparence × animation (images vers la droite puis
-// vers la gauche), agrandie ×2 à la cuisson ; renvoie des sprites au format de drawSprite.
+// vers la gauche) ; renvoie des sprites au format de drawSprite.
 // Cache borné (LRU) : la mémoire des bandes oubliées est rendue (width = height = 0).
-const S = 2;            // un pixel de dessin = 2 pixels de jeu
+const S = 1;            // un pixel de dessin = un pixel de jeu (êtres minuscules devant les cases)
 const MAX = 420;        // bandes gardées au plus
 const banners = new Map();
 const rgbBanner = (b) => { let r = banners.get(b); if (!r) banners.set(b, (r = b.map(hex))); return r; };
@@ -61,9 +61,13 @@ export class FlatSprites {
     const spr = [];
     for (let i = 0; i < F * 2; i++) {
       const left = i >= F;
-      spr.push({ img: c, sx: i * w, sy: 0, w, h, ox: (left ? FW - 1 - AX : AX) * S + S / 2, oy: (AY + 1) * S - 1 });
+      spr.push({ img: c, sx: i * w, sy: 0, w, h, ox: (left ? FW - AX : AX) * S, oy: (AY + 1) * S });
     }
-    st = { canvas: c, spr, F };
+    // hauteur du sprite au-dessus des pieds (barres de vie, toucher)
+    let top = AY;
+    const f0 = frames[0];
+    for (let y = 0; y < FH && top === AY; y++) for (let x = 0; x < FW; x++) if (f0.data[(y * FW + x) * 4 + 3]) { top = y; break; }
+    st = { canvas: c, spr, F, height: (AY + 1 - top) * S };
     this.strips.set(key, st);
     if (this.strips.size > MAX) {
       const old = this.strips.keys().next().value, o2 = this.strips.get(old);
@@ -86,6 +90,7 @@ export class FlatSprites {
     let anim = u.alive ? flatAnim(u.anim) : (u.anim === 'ko' ? 'ko' : 'die');
     if (u.ko && u.alive) anim = 'ko';
     const st = this.strip(u._fD, anim), A = FLAT_ANIMS[anim];
+    if (anim === 'idle' || anim === 'walk') u._fH = st.height;
     let i;
     if (A.once) {
       const m = animMeta(u.gfx.model, u.anim), dur = m.frames / m.fps;

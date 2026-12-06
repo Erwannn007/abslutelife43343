@@ -1,7 +1,8 @@
-// Sprites « plats » (style simulateur de dieu) : une seule vue de profil, tournée vers la
-// droite (retournée en miroir pour la gauche), quelques images par animation, aplats de
-// couleur, contour sombre. Dessinés pixel par pixel dans un buffer (makeBuffer), puis
-// agrandis ×2 par FlatSprites : un pixel de dessin = 2 pixels de jeu.
+// Sprites « plats » (style simulateur de dieu) : minuscules (un adulte ~10 px), une seule
+// vue (trois quarts face pour les gens, profil pour les bêtes) tournée vers la droite et
+// retournée en miroir pour la gauche, quelques images par animation, aplats de couleur,
+// contour sombre. Dessinés pixel par pixel dans un buffer (makeBuffer) ; un pixel de dessin
+// = un pixel de jeu (les cases font 32 × 16 : les êtres sont petits devant le monde).
 // JS pur (aucun canvas ici) : utilisable par tools/flatsheet.mjs sans navigateur.
 import { makeBuffer, outlineBuffer, hash, ramp } from '../raster.js';
 import { C } from '../models/common.js';
@@ -55,13 +56,14 @@ function P(b) {
 }
 
 // ---------------------------------------------------------------- peuples
-// morphologies (pixels de dessin)
+// Vue de trois quarts face (tournée vers la droite), toute petite : un adulte fait ~10 px.
+// morphologies : largeur de tête / torse, hauteurs (tête, torse, jambes), décalage de la tête
 const MORPH = {
-  human: { leg: 3, torso: 4, tw: 4, hw: 4, hh: 4, fwd: 0 },
-  child: { leg: 2, torso: 3, tw: 3, hw: 4, hh: 3, fwd: 0 },
-  goblin: { leg: 2, torso: 3, tw: 4, hw: 4, hh: 3, fwd: 1 },
-  orc: { leg: 3, torso: 5, tw: 6, hw: 4, hh: 4, fwd: 1 },
-  bear: { leg: 3, torso: 5, tw: 6, hw: 5, hh: 4, fwd: 1 },
+  human: { hw: 4, hh: 4, tw: 4, th: 3, leg: 3 },
+  child: { hw: 4, hh: 3, tw: 3, th: 2, leg: 2 },
+  goblin: { hw: 4, hh: 3, tw: 4, th: 2, leg: 2 },
+  orc: { hw: 4, hh: 4, tw: 6, th: 4, leg: 3 },
+  bear: { hw: 5, hh: 4, tw: 6, th: 4, leg: 3 },
 };
 const PEOPLE = {
   knight: { morph: 'human', skin: C.SKIN, culture: 'west' },
@@ -77,236 +79,234 @@ const GREY = ramp('#6a6a70', '#9a9aa2', '#c4c4cc', '#e6e6ee');
 const PANTS = [C.LEATHER, ramp('#2a2a34', '#3e3e4e', '#585868', '#727284'), ramp('#3a2e1c', '#5a4a2c', '#7a6640', '#9a8456')];
 const TIER = [C.LEATHER, C.IRON, C.STEEL, C.GOLD];
 
-// équipement : arme selon le peuple et le palier (1 à 4)
+// arme selon le peuple et le palier (1 à 4) ; len en pixels
 function gearOf(type, tier) {
   switch (type) {
-    case 'knight': return { w: tier >= 3 ? 'sword' : tier === 2 ? 'sword' : 'sword', len: 4 + (tier >= 3 ? 1 : 0), shield: tier >= 2 ? 'kite' : null };
-    case 'samurai': return { w: 'katana', len: 6, shield: null };
-    case 'roman': return { w: tier === 1 ? 'spear' : 'gladius', len: tier === 1 ? 7 : 3, shield: 'scutum' };
-    case 'ottoman': return { w: tier === 1 ? 'spear' : 'scimitar', len: tier === 1 ? 7 : 5, shield: tier >= 3 ? 'round' : null };
-    case 'goblin': return { w: tier === 1 ? 'dagger' : tier === 4 ? 'dagger' : 'spear', len: tier === 1 || tier === 4 ? 2 : 6, shield: null };
-    case 'orc': return { w: tier === 1 ? 'club' : 'axe', len: tier >= 4 ? 6 : 5, big: tier >= 3, shield: null };
-    case 'bear': return { w: tier === 1 ? 'claw' : 'club', len: tier >= 3 ? 6 : 5, big: tier >= 4, shield: null };
+    case 'knight': return { w: 'sword', len: tier >= 3 ? 5 : 4, shield: tier >= 2 ? 'kite' : null };
+    case 'samurai': return { w: 'katana', len: 5, shield: null };
+    case 'roman': return tier === 1 ? { w: 'spear', len: 6, shield: 'scutum' } : { w: 'gladius', len: 3, shield: 'scutum' };
+    case 'ottoman': return tier === 1 ? { w: 'spear', len: 6 } : { w: 'scimitar', len: 4, shield: tier >= 3 ? 'round' : null };
+    case 'goblin': return tier === 2 || tier === 3 ? { w: 'spear', len: 5 } : { w: 'dagger', len: 2 };
+    case 'orc': return tier === 1 ? { w: 'club', len: 4 } : { w: 'axe', len: tier >= 4 ? 5 : 4, big: tier >= 3 };
+    case 'bear': return tier === 1 ? { w: 'claw', len: 1 } : { w: 'club', len: tier >= 3 ? 5 : 4, big: tier >= 4 };
   }
   return { w: 'dagger', len: 2 };
 }
 const JOB_TOOL = { lumberjack: 'axe', miner: 'pick', farmer: 'hoe', builder: 'hammer', fisher: 'rod', hunter: 'spear', herder: 'staff' };
 
-// pose d'une image : jambes (décalage des pieds), affaissement, main avant, angle de l'arme
-function poseOf(anim, f, tool) {
-  const p = { legs: [0, 0], bob: 0, hand: [1, 3], back: [-1, 3], ang: -70, up2: false, crouch: 0, hop: 0, tilt: 0 };
-  const thrust = tool === 'spear' || tool === 'katana-thrust';
+// pose d'une image : jambe levée (-1 gauche, 1 droite), affaissement, saut,
+// main avant (décalage depuis l'épaule), main arrière, angle de l'arme (0 = vers l'avant, -90 = levée)
+function poseOf(anim, f, thrust) {
+  const p = { lift: 0, bob: 0, hop: 0, hand: [0, 2], back: [0, 2], ang: -80, up2: false, crouch: 0 };
   switch (anim) {
-    case 'idle': p.bob = f; p.hand = [2, 2]; p.ang = -75; break;
+    case 'idle': p.bob = f; break;
     case 'walk': case 'carry':
-      p.legs = [[1, -1], [0, 0], [-1, 1], [0, 0]][f]; p.bob = f & 1;
-      p.hand = [[1, 2], [2, 2], [2, 1], [2, 2]][f]; p.back = [[0, 3], [-1, 3], [-2, 3], [-1, 3]][f]; p.ang = -60;
-      if (anim === 'carry') { p.up2 = true; }
+      p.lift = [-1, 0, 1, 0][f]; p.bob = f & 1 ? 0 : 1; p.hand = [[0, 1], [0, 2], [0, 2], [0, 2]][f]; p.back = [[0, 2], [0, 2], [0, 1], [0, 2]][f]; p.ang = -70;
+      if (anim === 'carry') p.up2 = true;
       break;
     case 'attack':
-      if (thrust) { p.hand = [[-1, 2], [3, 1], [2, 2]][f]; p.ang = [0, 0, 10][f]; }
-      else { p.hand = [[-1, -1], [2, 1], [2, 3]][f]; p.ang = [-140, -10, 45][f]; }
-      p.legs = [[0, 0], [1, -1], [1, -1]][f];
+      if (thrust) { p.hand = [[0, 1], [2, 1], [1, 1]][f]; p.ang = [0, 0, 10][f]; }
+      else { p.hand = [[0, -2], [2, -1], [1, 2]][f]; p.ang = [-135, -20, 40][f]; }
+      p.lift = [0, 1, 0][f];
       break;
-    case 'cheer': p.hand = [0, -2 + f]; p.back = [-1, -2 + f]; p.ang = -90; p.hop = f ? 0 : 1; break;
-    case 'hurt': p.tilt = -1; p.hand = [-1, 2]; p.ang = -110; break;
-    case 'chop': p.hand = [[-1, -1], [1, 0], [2, 2]][f]; p.ang = [-130, -60, 30][f]; break;
-    case 'mine': p.hand = [[-1, -1], [1, 0], [2, 2]][f]; p.ang = [-120, -40, 50][f]; break;
+    case 'cheer': p.hand = [0, -2 + f]; p.back = [0, -2 + f]; p.ang = -90; p.hop = f ? 0 : 1; break;
+    case 'hurt': p.hand = [0, 1]; p.ang = -120; p.crouch = 1; break;
+    case 'chop': p.hand = [[0, -2], [1, 0], [2, 2]][f]; p.ang = [-135, -60, 30][f]; break;
+    case 'mine': p.hand = [[0, -2], [1, 0], [2, 2]][f]; p.ang = [-120, -40, 50][f]; break;
     case 'hammer': p.hand = [[1, 0], [2, 2]][f]; p.ang = [-90, 10][f]; p.crouch = 1; break;
-    case 'hoe': p.hand = [[1, 1], [2, 2]][f]; p.ang = [-50, 50][f]; break;
-    case 'gather': p.crouch = 2; p.hand = [[2, 3], [2, 2]][f]; p.back = [1, 3]; p.ang = 60; break;
-    case 'fish': p.hand = [2, 1]; p.ang = -35; break;
-    case 'play': p.hop = f ? 2 : 0; p.hand = [1, f ? -1 : 2]; p.back = [-1, f ? -1 : 2]; p.legs = f ? [1, -1] : [0, 0]; break;
+    case 'hoe': p.hand = [[1, 1], [1, 2]][f]; p.ang = [-50, 50][f]; break;
+    case 'gather': p.crouch = 1; p.hand = [[1, 3], [1, 2]][f]; p.back = [0, 3]; p.ang = 70; break;
+    case 'fish': p.hand = [1, 1]; p.ang = -40; break;
+    case 'play': p.hop = f ? 2 : 0; p.hand = [0, f ? -2 : 2]; p.back = [0, f ? -2 : 2]; break;
   }
   return p;
 }
 
-// Dessine un humanoïde debout (vers la droite) dans b.
+// Dessine un petit être debout dans b (pieds au milieu de AX-1 et AX, sur la ligne AY).
 function figure(b, d, anim, f) {
-  const { px, rect, line, clear } = P(b);
+  const { px, rect, line } = P(b);
   const pe = PEOPLE[d.type] || PEOPLE.knight, child = d.age === 'child', elder = d.age === 'elder';
-  const M = child ? { ...MORPH.child, fwd: pe.morph === 'human' ? 0 : MORPH[pe.morph].fwd } : MORPH[pe.morph];
-  const soldier = d.role === 'soldier', slave = d.role === 'slave', fem = d.fem, tier = d.tier || 1;
-  const tool = soldier ? gearOf(d.type, tier) : { w: JOB_TOOL[d.job] || (elder ? 'cane' : null), len: d.job === 'fisher' ? 7 : 5 };
-  const ps = poseOf(anim, f, tool.w === 'spear' ? 'spear' : '');
+  const human = pe.morph === 'human', M = child && human ? MORPH.child : MORPH[pe.morph];
+  const soldier = d.role === 'soldier', slave = d.role === 'slave', fem = d.fem && human, tier = d.tier || 1;
+  const tool = soldier ? gearOf(d.type, tier) : { w: JOB_TOOL[d.job] || (elder ? 'cane' : null), len: d.job === 'fisher' ? 6 : 4 };
+  const ps = poseOf(anim, f, tool.w === 'spear');
   if (d.load && (anim === 'walk' || anim === 'idle')) ps.up2 = true;
-  const skin = pe.skin, ban = d.banner, hair = elder ? GREY : HAIRS[d.seed % HAIRS.length];
-  const SH = C.SHOE[1];
-  // couleurs de l'habit
-  let shirt = slave ? C.RAGS : ban, pants = slave ? C.RAGS_DARK : PANTS[d.seed % PANTS.length], arm = shirt;
-  if (soldier) {
-    const metal = TIER[tier - 1];
+  const skin = pe.skin, ban = d.banner, hair = elder ? GREY : HAIRS[d.seed % HAIRS.length], SH = C.SHOE;
+  const metal = TIER[tier - 1];
+
+  // couleurs : haut (couleur du royaume), bas, manches
+  let shirt = slave ? C.RAGS : ban, pants = slave ? C.RAGS_DARK : PANTS[d.seed % PANTS.length], sleeve = shirt;
+  if (soldier && human) {
     pants = tier >= 3 ? metal : tier === 2 ? C.IRON : C.LEATHER;
-    arm = tier >= 2 ? (d.type === 'samurai' ? C.LACQ : metal) : ban;
+    sleeve = d.type === 'samurai' && tier >= 2 ? C.LACQ : tier >= 2 ? (tier >= 3 ? metal : C.IRON) : ban;
     if (d.type === 'samurai' && tier >= 2) pants = C.LACQ;
-    if (pe.morph !== 'human') { pants = pe.morph === 'bear' ? skin : tier >= 3 ? C.IRON : C.LEATHER; arm = skin; }
-  } else if (pe.morph !== 'human') { arm = skin; pants = pe.morph === 'bear' ? skin : C.LEATHER; }
+  }
+  if (!human) { sleeve = skin; pants = pe.morph === 'bear' ? skin : soldier && tier >= 3 ? C.IRON : C.LEATHER; }
   if (!soldier && d.culture === 'rome' && !slave) shirt = C.CREAM;
 
-  const lift = ps.hop, crouch = ps.crouch + ps.bob + (elder ? 1 : 0);
-  const feetY = AY - lift, hipY = feetY - M.leg + Math.min(M.leg - 1, crouch);
-  const cx = AX + ps.tilt, tw = M.tw, tx0 = cx - (tw >> 1), tTop = hipY - M.torso;
-  const sx = cx + (elder ? 1 : 0) + M.fwd; // épaules (le dos se voûte)
-  const hx0 = sx - (M.hw >> 1) + (pe.morph === 'human' ? 0 : 1), hTop = tTop - M.hh + (pe.morph === 'orc' || pe.morph === 'bear' ? 1 : 0);
+  // repères verticaux (du bas vers le haut)
+  const yF = AY - ps.hop;                                   // pieds
+  const down = Math.min(M.leg - 1, ps.crouch + ps.bob);     // affaissement
+  const yT1 = yF - M.leg + down;                            // bas du torse
+  const yT0 = yT1 - M.th + 1;                               // haut du torse (épaules)
+  const stoop = elder ? 1 : 0;
+  const yH1 = yT0 - 1 + (pe.morph === 'orc' || pe.morph === 'bear' ? 1 : 0) + stoop; // bas de la tête
+  const yH0 = yH1 - M.hh + 1;
+  const tx0 = AX - (M.tw >> 1), tx1 = tx0 + M.tw - 1;       // torse
+  const hx0 = AX - (M.hw >> 1) + stoop, hx1 = hx0 + M.hw - 1; // tête
 
-  // bras arrière (plus sombre) et sa main
-  const shY = tTop + 1;
-  const bh = [sx - 1 + ps.back[0], shY + ps.back[1]];
-  if (ps.up2) { bh[0] = sx; bh[1] = hTop - 1; }
-  line(sx - 1, shY, bh[0], bh[1], arm[1]);
-  px(bh[0], bh[1], skin[1]);
-  // jambes
-  const leg = (x, off, c) => { line(x, hipY + 1, x + off, feetY - 1, c); px(x + off, feetY, SH); px(x + off + 1, feetY, SH); };
-  leg(cx - 1, ps.legs[1], pants[1]);
-  leg(cx, ps.legs[0], pants[2]);
+  // bras arrière (côté gauche)
+  const shL = [tx0 - 1, yT0], shR = [tx1 + 1, yT0];
+  let bh = [shL[0] + ps.back[0], shL[1] + ps.back[1]];
+  if (ps.up2) bh = [tx0, yH0 - 1];
+  line(shL[0], shL[1], bh[0], bh[1], sleeve[1]);
+  px(bh[0], bh[1], skin[2]);
+
+  // jambes (deux colonnes), bottes ; la jambe levée raccourcit
+  const longRobe = (fem && !soldier) || (d.type === 'ottoman' && human && !slave) || (d.culture === 'rome' && !soldier && !slave);
+  const legX = M.tw >= 6 ? [AX - 2, AX + 1] : [AX - 1, AX];
+  legX.forEach((x, i) => {
+    const up = (ps.lift === -1 && i === 0) || (ps.lift === 1 && i === 1) ? 1 : 0;
+    const w = M.tw >= 6 ? 1 : 1;
+    for (let y = yT1 + 1; y <= yF - up; y++) rect(x, y, w, 1, y === yF - up ? SH[1] : pants[i ? 2 : 1]);
+  });
   // torse
-  rect(tx0, tTop, tw, hipY - tTop + 1, shirt[2]);
-  line(tx0, tTop, tx0 + tw - 1, tTop, shirt[3]);
-  line(tx0, hipY, tx0 + tw - 1, hipY, shirt[1]);
-  // robe, kaftan, toge : le torse descend sur les jambes
-  const long = (!soldier && fem && pe.morph === 'human') || (d.type === 'ottoman' && pe.morph === 'human' && !slave) || (d.culture === 'rome' && !soldier && !slave);
-  if (long) { rect(tx0, hipY, tw, Math.max(1, feetY - hipY - 1), shirt[2]); line(tx0, feetY - 1, tx0 + tw - 1, feetY - 1, shirt[1]); }
-  if (!soldier && d.culture === 'rome' && !slave) line(tx0 + tw - 2, tTop, tx0 + 1, hipY + 1, ban[2]); // bande de la toge
-  // ceinture
-  if (!slave && tw >= 4) line(tx0, hipY - 1, tx0 + tw - 1, hipY - 1, soldier ? C.LEATHER[1] : C.LEATHER[2]);
-  // armure du torse
-  if (soldier && pe.morph === 'human') {
-    if (d.type === 'knight' && tier >= 2) { line(tx0, tTop, tx0 + tw - 1, tTop, TIER[tier - 1][3]); px(tx0 + tw, tTop, TIER[tier - 1][2]); }
-    if (d.type === 'roman' && tier >= 2) for (let y = tTop + 1; y < hipY - 1; y += 2) line(tx0, y, tx0 + tw - 1, y, TIER[Math.min(3, tier - 1)][2]);
-    if (d.type === 'samurai' && tier >= 2) { rect(tx0 - 1, tTop, 1, 2, C.LACQ[2]); rect(tx0 + tw, tTop, 1, 2, C.LACQ[2]); if (tier >= 4) line(tx0, tTop, tx0 + tw - 1, tTop, C.GOLD[3]); }
+  rect(tx0, yT0, M.tw, yT1 - yT0 + 1, shirt[2]);
+  line(tx0, yT0, tx1, yT0, shirt[3]);
+  if (longRobe) { for (let y = yT1 + 1; y < yF; y++) line(tx0, y, tx1, y, y === yF - 1 ? shirt[1] : shirt[2]); }
+  if (!soldier && d.culture === 'rome' && !slave) line(tx1, yT0, tx0, yT1, ban[2]);                   // bande de la toge
+  if (!slave && M.th >= 3) line(tx0, yT1, tx1, yT1, C.LEATHER[human ? 2 : 1]);                       // ceinture
+  if (!human && !slave) {
+    // peaux nues : torse du peuple, pagne et écharpe du royaume
+    const armour = soldier && tier >= 3 && pe.morph === 'orc';
+    rect(tx0, yT0, M.tw, yT1 - yT0, armour ? (tier >= 4 ? C.BLACKSTEEL : C.IRON)[2] : skin[2]);
+    line(tx0, yT0, tx1, yT0, armour && tier >= 4 ? C.GOLD[2] : armour ? C.IRON[3] : skin[3]);
+    line(tx0, yT1, tx1, yT1, ban[2]);
+    if (M.th >= 3) line(tx0 + 1, yT0, tx1, yT1 - 1, ban[2]);
+    if (pe.morph === 'bear') px(AX, yT0 + 1, C.MUZZLE[2]);
+    if (pe.morph === 'orc' && soldier && tier >= 3) { px(tx0, yT0 - 1, C.BONE[3]); px(tx1, yT0 - 1, C.BONE[3]); }
   }
-  if (soldier && pe.morph === 'orc' && tier >= 3) { px(tx0, tTop - 1, C.BONE[3]); px(tx0 + tw - 1, tTop - 1, C.BONE[3]); }
-  if (pe.morph !== 'human' && !slave) {
-    // peaux nues : torse de la couleur du peuple, pagne ou écharpe du royaume
-    if (!soldier || pe.morph !== 'human') {
-      rect(tx0, tTop, tw, hipY - tTop - 1, soldier && tier >= 3 && pe.morph === 'orc' ? (tier >= 4 ? C.BLACKSTEEL : C.IRON)[2] : skin[2]);
-      if (soldier && tier >= 4 && pe.morph === 'orc') line(tx0, tTop, tx0 + tw - 1, tTop, C.GOLD[2]);
-      line(tx0, tTop, tx0 + tw - 1, tTop, skin[3]);
-      line(tx0 + 1, tTop, tx0 + tw - 1, hipY - 2, ban[2]); // écharpe
-      rect(tx0, hipY - 1, tw, 2, ban[2]); line(tx0, hipY, tx0 + tw - 1, hipY, ban[1]);
-      if (pe.morph === 'bear') { px(tx0 + tw - 2, tTop + 2, C.MUZZLE[2]); px(tx0 + tw - 1, tTop + 2, C.MUZZLE[2]); }
-    }
+  if (soldier && human) {
+    if (tier >= 2) line(tx0, yT0, tx1, yT0, (d.type === 'samurai' ? C.LACQ : metal)[3]);                // épaulières
+    if (d.type === 'knight' && tier >= 2) px(AX, yT0 + 1, C.GOLD[2]);                                   // blason
+    if (d.type === 'samurai') line(tx0, yT1 - 1, tx1, yT1 - 1, ban[3]);                                  // ceinture du royaume
+    if (d.type === 'samurai' && tier >= 2) { rect(tx0, yT0 + 1, M.tw, 1, C.LACQ[2]); }
+    if (d.type === 'roman' && tier >= 3) line(tx0, yT0 + 1, tx1, yT0 + 1, metal[2]);
+    if (tier >= 4) px(tx1, yT0, C.GOLD[3]);
   }
-  if (slave) { px(tx0 + 1, tTop + 2, C.RAGS[0]); px(tx0 + tw - 1, hipY, null); }
+  if (slave) px(tx0 + 1, yT1, C.RAGS[0]);
 
   // tête
-  const hw = M.hw, hh = M.hh;
-  rect(hx0, hTop, hw, hh, skin[2]);
-  line(hx0, hTop, hx0 + hw - 1, hTop, skin[3]);
-  const eyeX = hx0 + hw - 2, eyeY = hTop + (hh >= 4 ? 1 : 1);
-  px(eyeX, eyeY, slave ? skin[0] : C.EYE[0]);
-  if (pe.morph === 'goblin') { px(hx0 - 1, hTop + 1, skin[2]); px(hx0 - 2, hTop, skin[3]); px(hx0 + hw, hTop + 2, skin[2]); /* oreilles, nez */ }
-  if (pe.morph === 'orc') { px(hx0 + hw - 1, hTop + hh - 1, C.BONE[3]); px(hx0 + hw, hTop + 1, skin[2]); line(hx0, hTop + hh, hx0 + hw - 1, hTop + hh, skin[1]); }
-  if (pe.morph === 'bear') { rect(hx0 + hw, hTop + 2, 2, 2, C.MUZZLE[2]); px(hx0 + hw + 1, hTop + 2, C.BLACK[1]); px(hx0, hTop - 1, skin[1]); px(hx0 + 2, hTop - 1, skin[1]); }
-  if (pe.morph === 'human' && !child) px(hx0 + hw, hTop + 2, skin[2]); // nez
-  // cheveux (de dos) et barbe des anciens
+  rect(hx0, yH0, M.hw, M.hh, skin[2]);
+  line(hx0, yH0, hx1, yH0, skin[3]);
+  const eyeY = yH0 + (M.hh >= 4 ? 2 : 1);
+  if (pe.morph === 'bear') {
+    px(hx0, yH0 - 1, skin[1]); px(hx1, yH0 - 1, skin[1]);                 // oreilles rondes
+    rect(hx1 - 1, eyeY, 2, 2, C.MUZZLE[2]); px(hx1, eyeY, C.BLACK[1]);  // museau, truffe
+    px(hx1 - 2, eyeY - 1, C.EYE[0]); px(hx0 + 1, eyeY - 1, C.EYE[0]);
+  } else {
+    px(hx1, eyeY, C.EYE[0]); px(hx1 - 2, eyeY, C.EYE[0]);                // deux yeux (trois quarts)
+    if (slave) { px(hx1, eyeY, skin[0]); px(hx1 - 2, eyeY, skin[0]); }
+  }
+  if (pe.morph === 'goblin') { px(hx0 - 1, yH0 + 1, skin[2]); px(hx0 - 2, yH0, skin[3]); px(hx1 + 1, yH0 + 1, skin[2]); px(hx1 + 2, yH0, skin[3]); }
+  if (pe.morph === 'orc') { px(hx1 - 1, yH1, C.BONE[3]); px(hx0 + 1, yH1, C.BONE[3]); line(hx0, yH0, hx1, yH0, skin[1]); }
+  // cheveux (dessus et nuque, longs pour les femmes), barbe des anciens
   const hairs = () => {
-    if (pe.morph !== 'human') return;
-    line(hx0, hTop, hx0 + hw - 1, hTop, hair[2]);
-    line(hx0, hTop, hx0, hTop + (fem ? hh : 2), hair[2]);
-    if (fem) { px(hx0 - 1, hTop + 2, hair[2]); px(hx0 - 1, hTop + 3, hair[1]); px(hx0 + 1, hTop + 1, hair[2]); }
-    if (elder && !fem) line(hx0 + hw - 2, hTop + hh, hx0 + hw - 1, hTop + hh, GREY[3]);
+    if (!human) return;
+    line(hx0, yH0, hx1, yH0, hair[2]);
+    px(hx0, yH0 + 1, hair[2]);
+    if (fem) { line(hx0 - 1, yH0 + 1, hx0 - 1, yH0 + 3, hair[1]); px(hx0, yH0 + 2, hair[2]); px(hx1, yH0 + 1, hair[2]); }
+    if (elder && !fem) px(hx1 - 1, yH1, GREY[3]);
   };
-  // couvre-chefs
-  const hat = () => {
-    const metal = TIER[tier - 1];
-    if (soldier) {
-      switch (d.type) {
-        case 'knight':
-          if (tier === 1) { line(hx0, hTop, hx0 + hw - 1, hTop, C.LEATHER[2]); px(hx0, hTop + 1, C.LEATHER[1]); }
-          else if (tier === 2) { rect(hx0, hTop - 1, hw, 2, metal[2]); px(hx0 + hw - 1, hTop + 1, metal[2]); line(hx0, hTop - 1, hx0 + hw - 1, hTop - 1, metal[3]); }
-          else { rect(hx0, hTop - 1, hw, hh + 1, metal[2]); line(hx0, hTop - 1, hx0 + hw - 1, hTop - 1, metal[3]); line(hx0 + 1, hTop + 1, hx0 + hw - 1, hTop + 1, C.BLACK[0]); px(hx0 + 1, hTop - 2, C.PLUME[2]); px(hx0, hTop - 2, C.PLUME[2]); px(hx0 - 1, hTop - 1, C.PLUME[1]); }
-          break;
-        case 'samurai':
-          if (tier === 1) { line(hx0, hTop + 1, hx0 + hw - 1, hTop + 1, ban[2]); px(hx0 - 1, hTop + 1, ban[1]); hairs(); px(hx0 + 1, hTop - 1, hair[1]); }
-          else if (tier === 2) { line(hx0 - 1, hTop, hx0 + hw, hTop, C.STRAW[2]); line(hx0, hTop - 1, hx0 + hw - 1, hTop - 1, C.STRAW[3]); px(hx0 + 1, hTop - 2, C.STRAW[3]); }
-          else { rect(hx0, hTop - 1, hw, 2, tier >= 4 ? C.GOLDARM[2] : C.BLACK[2]); px(hx0 - 1, hTop + 1, C.BLACK[1]); px(hx0 + hw, hTop + 1, C.BLACK[1]); px(hx0 + 1, hTop - 2, C.GOLD[3]); px(hx0 + 2, hTop - 3, C.GOLD[3]); px(hx0 + 3, hTop - 2, C.GOLD[3]); }
-          break;
-        case 'roman':
-          if (tier === 1) { hairs(); }
-          else { rect(hx0, hTop - 1, hw, 2, metal[2]); px(hx0, hTop + 1, metal[1]); line(hx0 - 1, hTop - 2, hx0 + hw, hTop - 2, tier >= 4 ? C.GOLD[3] : C.PLUME[2]); line(hx0, hTop - 3, hx0 + hw - 1, hTop - 3, tier >= 4 ? C.GOLD[2] : C.PLUME[1]); }
-          break;
-        case 'ottoman':
-          if (tier <= 2) { rect(hx0 - 1, hTop - 2, hw + 1, 3, C.CREAM[2]); line(hx0 - 1, hTop - 2, hx0 + hw - 1, hTop - 2, C.CREAM[3]); if (tier === 2) px(hx0 + hw - 1, hTop - 2, ban[3]); }
-          else { rect(hx0, hTop - 1, hw, 2, C.CREAM[2]); rect(hx0, hTop - 4, 3, 3, C.CREAM[3]); px(hx0 - 1, hTop - 4, C.CREAM[2]); if (tier >= 4) { px(hx0 + 1, hTop - 5, C.GOLD[3]); line(hx0, hTop, hx0 + hw - 1, hTop, C.GOLD[2]); } }
-          break;
-        case 'goblin':
-          if (tier >= 3) { rect(hx0, hTop - 1, hw, 2, tier >= 4 ? C.GOLD[2] : C.RUST[2]); px(hx0 + hw - 1, hTop - 2, C.RUST[1]); }
-          break;
-        case 'orc':
-          if (tier >= 2) { line(hx0, hTop, hx0 + hw - 1, hTop, metal[2]); px(hx0, hTop - 1, C.BONE[3]); px(hx0 + hw - 1, hTop - 1, C.BONE[3]); }
-          break;
-        case 'bear':
-          if (tier >= 3) { line(hx0, hTop, hx0 + hw - 1, hTop, C.BONE[2]); px(hx0 + 1, hTop - 1, C.BONE[3]); px(hx0 + 3, hTop - 1, C.BONE[3]); }
-          break;
-      }
-    } else if (pe.morph === 'human') {
-      hairs();
-      if (slave) return;
-      if (d.culture === 'east' && (d.job === 'farmer' || d.job === 'fisher')) { line(hx0 - 1, hTop, hx0 + hw, hTop, C.STRAW[2]); line(hx0, hTop - 1, hx0 + hw - 1, hTop - 1, C.STRAW[3]); }
-      else if (d.culture === 'east' && !fem) px(hx0 + 1, hTop - 1, hair[1]); // chignon
-      if (d.culture === 'ottoman') { if (fem) { rect(hx0 - 1, hTop, 2, hh, C.CREAM[2]); line(hx0, hTop - 1, hx0 + hw - 1, hTop - 1, C.CREAM[3]); } else { rect(hx0, hTop - 2, 3, 2, C.RED[2]); px(hx0 - 1, hTop - 1, C.RED[1]); } }
+  const helm = (col, rows) => { rect(hx0, yH0 - 1, M.hw, rows + 1, col[2]); line(hx0, yH0 - 1, hx1, yH0 - 1, col[3]); };
+  if (soldier) {
+    switch (d.type) {
+      case 'knight':
+        if (tier === 1) { hairs(); line(hx0, yH0, hx1, yH0, C.LEATHER[2]); }
+        else if (tier === 2) { helm(metal, 1); px(hx1 - 1, yH0 + 1, metal[2]); }
+        else { helm(metal, 3); line(hx0 + 1, eyeY, hx1, eyeY, C.BLACK[1]); px(hx0 + 1, yH0 - 2, C.PLUME[2]); px(hx0, yH0 - 2, C.PLUME[3]); }
+        break;
+      case 'samurai':
+        if (tier === 1) { hairs(); line(hx0, yH0 + 1, hx1, yH0 + 1, ban[3]); px(hx0 + 1, yH0 - 1, hair[1]); }
+        else if (tier === 2) { line(hx0 - 1, yH0, hx1 + 1, yH0, C.STRAW[2]); line(hx0, yH0 - 1, hx1, yH0 - 1, C.STRAW[3]); }
+        else { helm(tier >= 4 ? C.GOLDARM : C.BLACK, 1); px(hx0 - 1, yH0 + 1, C.BLACK[1]); px(hx1 + 1, yH0 + 1, C.BLACK[1]); px(hx0 + 1, yH0 - 2, C.GOLD[3]); px(hx1 - 1, yH0 - 2, C.GOLD[3]); }
+        break;
+      case 'roman':
+        if (tier === 1) hairs();
+        else { helm(metal, 1); px(hx0, yH0 + 2, metal[1]); line(hx0, yH0 - 2, hx1, yH0 - 2, tier >= 4 ? C.GOLD[3] : C.PLUME[2]); }
+        break;
+      case 'ottoman':
+        if (tier <= 2) { rect(hx0 - 1, yH0 - 1, M.hw + 1, 2, C.CREAM[2]); line(hx0 - 1, yH0 - 1, hx1, yH0 - 1, C.CREAM[3]); if (tier === 2) px(hx1, yH0 - 1, ban[3]); }
+        else { rect(hx0, yH0 - 1, M.hw, 2, C.CREAM[2]); rect(hx0, yH0 - 3, 2, 2, C.CREAM[3]); if (tier >= 4) { px(hx0, yH0 - 4, C.GOLD[3]); line(hx0, yH0, hx1, yH0, C.GOLD[2]); } }
+        break;
+      case 'goblin': if (tier >= 3) helm(tier >= 4 ? C.GOLD : C.RUST, 0); break;
+      case 'orc': if (tier >= 2) { line(hx0, yH0, hx1, yH0, metal[2]); px(hx0, yH0 - 1, C.BONE[3]); px(hx1, yH0 - 1, C.BONE[3]); } break;
+      case 'bear': if (tier >= 3) { line(hx0, yH0, hx1, yH0, tier >= 4 ? C.GOLD[2] : C.BONE[2]); px(AX, yH0 - 1, C.BONE[3]); } break;
     }
-  };
-  hat();
-
-  // bouclier (devant le corps)
-  const g = tool;
-  if (soldier && g.shield && anim !== 'cheer') {
-    const sxS = cx + 1, syS = tTop + 1;
-    if (g.shield === 'scutum') { rect(sxS, syS - 1, 3, 6, ban[2]); line(sxS, syS - 1, sxS, syS + 4, ban[1]); px(sxS + 1, syS + 2, C.GOLD[3]); line(sxS + 2, syS - 1, sxS + 2, syS + 4, ban[3]); }
-    else if (g.shield === 'round') { rect(sxS, syS, 3, 3, C.WOOD[2]); px(sxS + 1, syS - 1, C.WOOD[2]); px(sxS + 1, syS + 3, C.WOOD[2]); px(sxS + 1, syS + 1, C.GOLD[3]); }
-    else { rect(sxS, syS, 3, 3, ban[2]); px(sxS + 1, syS + 3, ban[2]); line(sxS, syS, sxS + 2, syS, TIER[tier - 1][3]); px(sxS + 1, syS + 1, C.GOLD[3]); }
+  } else if (human) {
+    hairs();
+    if (!slave) {
+      if (d.culture === 'east' && (d.job === 'farmer' || d.job === 'fisher')) { line(hx0 - 1, yH0, hx1 + 1, yH0, C.STRAW[2]); line(hx0, yH0 - 1, hx1, yH0 - 1, C.STRAW[3]); }
+      else if (d.culture === 'east' && !fem) px(hx0 + 1, yH0 - 1, hair[1]); // chignon
+      if (d.culture === 'ottoman') { if (fem) { line(hx0 - 1, yH0, hx0 - 1, yH1, C.CREAM[2]); line(hx0, yH0 - 1, hx1, yH0 - 1, C.CREAM[3]); line(hx0, yH0, hx1, yH0, C.CREAM[2]); } else rect(hx0 + 1, yH0 - 2, 2, 2, C.RED[2]); }
+    }
   }
 
-  // bras avant, main et arme / outil
-  let hx = sx + ps.hand[0], hy = shY + ps.hand[1];
-  if (ps.up2) { hx = sx + 2; hy = hTop - 1; }
-  line(sx, shY, hx, hy, arm[2]);
-  px(hx, hy, pe.morph === 'bear' ? skin[3] : skin[3]);
+  // bouclier, porté du côté gauche, devant le bras arrière
+  if (soldier && tool.shield && anim !== 'cheer') {
+    const sx = tx0 - 2, sy = yT0;
+    if (tool.shield === 'scutum') { rect(sx, sy - 1, 2, 4, ban[2]); line(sx, sy - 1, sx, sy + 2, ban[1]); px(sx + 1, sy, C.GOLD[3]); }
+    else if (tool.shield === 'round') { rect(sx, sy, 2, 2, C.WOOD[2]); px(sx + 1, sy, C.GOLD[3]); }
+    else { rect(sx, sy, 2, 2, ban[2]); px(sx + 1, sy + 2, ban[1]); px(sx, sy, metal[3]); }
+  }
+
+  // bras avant (côté droit), main, arme ou outil
+  let hx = shR[0] + ps.hand[0], hy = shR[1] + ps.hand[1];
+  if (ps.up2) { hx = tx1; hy = yH0 - 1; }
+  line(shR[0], shR[1], hx, hy, sleeve[2]);
+  px(hx, hy, skin[3]);
   if (slave) { px(hx, hy + 1, C.STEEL[2]); px(bh[0], bh[1] + 1, C.STEEL[2]); }
-  // charge portée au-dessus de la tête
   if (ps.up2 && d.load) {
     const LC = { wood: C.WOOD, stone: GREY, iron: C.IRON, gold: C.GOLD, food: ramp('#5a2a10', '#9a4a1a', '#d08a2a', '#f0c050'), wool: C.CREAM };
     const lc = LC[d.load] || C.WOOD;
-    rect(sx - 2, hTop - 4, 5, 3, lc[2]); line(sx - 2, hTop - 4, sx + 2, hTop - 4, lc[3]); line(sx - 2, hTop - 2, sx + 2, hTop - 2, lc[1]);
-    if (d.load === 'wood') { px(sx - 1, hTop - 3, lc[1]); px(sx + 1, hTop - 3, lc[1]); }
-  } else if (g.w) {
-    const a = (ps.ang * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a);
-    const L = g.len, glow = soldier && d.level >= 7;
-    const blade = glow ? (d.type === 'orc' || d.type === 'goblin' ? C.BLOODGLOW : C.GLOW) : soldier ? TIER[Math.max(1, tier - 1)] : C.STEEL;
-    const end = (k) => [hx + dx * k, hy + dy * k];
-    const shaft = (n, c) => line(hx, hy, ...end(n), c);
-    switch (g.w) {
-      case 'sword': case 'gladius': case 'katana': case 'scimitar': case 'dagger': {
-        const hilt = g.w === 'katana' ? 2 : 1;
-        line(hx - dx, hy - dy, hx, hy, C.LEATHER[1]);
-        line(...end(1), ...end(L), (i, n) => (i === n ? blade[3] : blade[2]));
-        if (g.w === 'scimitar') { const [ex, ey] = end(L); px(ex - dy, ey + dx, blade[3]); }
-        if (g.w !== 'katana' && g.w !== 'dagger') { const [gx, gy] = end(1); px(gx - dy, gy + dx, C.GOLD[2]); px(gx + dy, gy - dx, C.GOLD[2]); }
-        if (hilt === 2) px(hx - dx * 2, hy - dy * 2, C.BLACK[2]);
-        break;
-      }
-      case 'spear': shaft(L - 1, C.WOOD[2]); px(...end(L), blade[3]); px(...end(L - 1), blade[2]); break;
-      case 'club': shaft(L - 2, C.WOOD[2]); line(...end(L - 2), ...end(L), C.WOOD[3]); { const [ex, ey] = end(L - 1); px(ex - dy, ey + dx, C.WOOD[1]); if (g.big) px(ex + dy, ey - dx, C.GOLD[2]); } break;
-      case 'axe': { shaft(L, C.WOOD[2]); const [ex, ey] = end(L - 1); const n = g.big ? 2 : 1; for (let k = 1; k <= n; k++) { px(ex + dy * k, ey - dx * k, blade[2]); px(ex + dy * k - dx, ey - dx * k - dy, blade[3]); } if (g.big) { px(ex - dy, ey + dx, blade[2]); } break; }
-      case 'claw': px(hx + 1, hy, C.BONE[3]); px(hx + 1, hy + 1, C.BONE[3]); break;
-      case 'pick': { shaft(L, C.WOOD[2]); const [ex, ey] = end(L); px(ex + dy, ey - dx, C.IRON[2]); px(ex + dy * 2, ey - dx * 2, C.IRON[3]); px(ex - dy, ey + dx, C.IRON[2]); px(ex - dy * 2, ey + dx * 2, C.IRON[3]); break; }
-      case 'hoe': { shaft(L, C.WOOD[2]); const [ex, ey] = end(L); px(ex - dy, ey + dx, C.IRON[2]); px(ex - dy * 2 + dx * -0, ey + dx * 2, C.IRON[3]); break; }
-      case 'hammer': { shaft(3, C.WOOD[2]); const [ex, ey] = end(3); px(ex, ey, C.IRON[2]); px(ex + dy, ey - dx, C.IRON[2]); px(ex - dy, ey + dx, C.IRON[3]); break; }
-      case 'rod': { shaft(L, C.WOOD[3]); const [ex, ey] = end(L); line(ex, ey + 1, ex + 1, AY - 1 + (f ? 0 : -1), [200, 200, 210]); break; }
-      case 'staff': case 'cane': shaft(g.w === 'cane' ? 3 : 6, C.WOOD[2]); if (g.w === 'cane') line(hx, hy, hx + 1, AY, C.WOOD[2]); break;
-    }
-    if (glow) { const [ex, ey] = end(L); px(ex + 1, ey, C.GLOW[1]); }
-  }
+    rect(tx0, yH0 - 3, M.tw, 2, lc[2]); line(tx0, yH0 - 3, tx1, yH0 - 3, lc[3]);
+  } else if (tool.w) weaponAt(px, line, tool, hx, hy, ps.ang, soldier, d, tier, f);
+
   // couronne
   if (d.crown) {
-    const cy = hTop - (soldier && (d.type === 'knight' && tier >= 2 || d.type === 'roman' || d.type === 'samurai' && tier >= 2) ? 2 : 1) - (d.type === 'roman' && tier >= 2 ? 2 : 0) - (d.type === 'ottoman' ? 2 : 0);
-    line(hx0, cy, hx0 + hw - 1, cy, C.GOLD[2]);
-    for (let i = 0; i < hw; i += 2) px(hx0 + i, cy - 1, C.GOLD[3]);
-    px(hx0 + 1, cy, C.RED[3]);
+    let top = yH0 - 1;
+    for (let y = yH0 - 5; y < yH0; y++) { let any = false; for (let x = hx0; x <= hx1; x++) if (b.get(x, y)) any = true; if (any) { top = y - 1; break; } }
+    line(hx0, top, hx1, top, C.GOLD[2]);
+    px(hx0, top - 1, C.GOLD[3]); px(hx1, top - 1, C.GOLD[3]); if (M.hw >= 4) px(hx0 + 2, top - 1, C.GOLD[3]);
   }
-  void clear;
+}
+
+// arme / outil tenu en (hx, hy), angle en degrés (0 = vers l'avant)
+function weaponAt(px, line, g, hx, hy, angDeg, soldier, d, tier, f) {
+  const a = (angDeg * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a), L = g.len;
+  const glow = soldier && d.level >= 7;
+  const blade = glow ? (d.type === 'orc' || d.type === 'goblin' ? C.BLOODGLOW : C.GLOW) : soldier ? TIER[Math.max(1, tier - 1)] : C.STEEL;
+  const end = (k) => [hx + dx * k, hy + dy * k];
+  const shaft = (n, c) => line(hx, hy, ...end(n), c);
+  const side = (k, s) => { const [ex, ey] = end(k); return [ex - dy * s, ey + dx * s]; };
+  switch (g.w) {
+    case 'sword': case 'gladius': case 'katana': case 'scimitar': case 'dagger':
+      line(...end(1), ...end(L), (i, n) => (i === n ? blade[3] : blade[2]));
+      if (g.w === 'sword' || g.w === 'gladius') { px(...side(1, 1), C.GOLD[2]); }
+      if (g.w === 'scimitar') px(...side(L, 1), blade[3]);
+      break;
+    case 'spear': shaft(L - 1, C.WOOD[2]); px(...end(L), blade[3]); break;
+    case 'club': shaft(L - 1, C.WOOD[2]); px(...end(L), C.WOOD[3]); px(...side(L - 1, 1), g.big ? C.GOLD[2] : C.WOOD[1]); break;
+    case 'axe': shaft(L, C.WOOD[2]); px(...side(L - 1, -1), blade[2]); px(...side(L, -1), blade[3]); if (g.big) px(...side(L - 1, 1), blade[2]); break;
+    case 'claw': px(hx + 1, hy, C.BONE[3]); break;
+    case 'pick': shaft(L, C.WOOD[2]); px(...side(L, 1), C.IRON[3]); px(...side(L, -1), C.IRON[3]); break;
+    case 'hoe': shaft(L, C.WOOD[2]); px(...side(L, 1), C.IRON[3]); break;
+    case 'hammer': shaft(2, C.WOOD[2]); px(...end(3), C.IRON[2]); px(...side(3, 1), C.IRON[3]); break;
+    case 'rod': { shaft(L, C.WOOD[3]); const [ex, ey] = end(L); line(ex + 1, ey + 1, ex + 1, ey + 2 + f, [200, 200, 210]); break; }
+    case 'staff': shaft(5, C.WOOD[2]); break;
+    case 'cane': line(hx, hy, hx + 1, AY, C.WOOD[2]); break;
+  }
+  if (glow && g.w !== 'claw') px(...end(L + 1), C.GLOW[1]);
 }
 
 // ---------------------------------------------------------------- bêtes
@@ -433,7 +433,7 @@ export function bakeFlat(d, anim) {
   const draw = (b, a, f) => {
     if (d.kind === 'animal') (d.species === 'chicken' ? hen : quad)(b, d, a, f);
     else figure(b, d, a, f);
-    outlineBuffer(b, 0.3);
+    outlineBuffer(b, 0.35);
   };
   for (let f = 0; f < A.frames; f++) {
     const b = makeBuffer(FW, FH);
@@ -441,7 +441,7 @@ export function bakeFlat(d, anim) {
       if (f === 0) {
         // genoux à terre / la bête qui flanche
         if (d.kind === 'animal') draw(b, 'hurt', 0);
-        else figure(b, d, 'gather', 0), outlineBuffer(b, 0.3);
+        else figure(b, d, 'hurt', 0), outlineBuffer(b, 0.35);
       } else if (d.kind === 'animal') {
         if (anim === 'die') for (let i = -3; i <= 3; i++) b.set(AX + i, AY, C.BLOOD[hash(i, 5, 7) < 0.5 ? 2 : 1]);
         (d.species === 'chicken' ? hen : quad)(b, { ...d, dead: true }, 'sleep', 0);

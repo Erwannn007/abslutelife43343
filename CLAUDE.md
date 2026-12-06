@@ -78,13 +78,16 @@ image de chaque animation, à chaque niveau et à chaque taille (cache rogné, `
 
 ### Sprites plats (réglage « Sprites : plats », par défaut)
 
-Deuxième style, façon simulateur de dieu : **une seule vue de profil** (vers la droite, retournée
-en miroir quand l'être va vers la gauche ; de face / de dos il garde son côté), **2 à 4 images**
-par animation, aplats de 2–3 tons, contour sel-out (`outlineBuffer` 0.3), un pixel de dessin =
-2 pixels de jeu. Habit à la **couleur du royaume** (`k.banner`) pour lire les camps de loin.
+Deuxième style, façon simulateur de dieu : êtres **minuscules** devant les cases (adulte ~10 px,
+enfant et gobelin ~7, orc et homme-ours ~11 ; bêtes 5 à 10 px), **un pixel de dessin = un pixel
+de jeu**, une seule vue (**trois quarts face** pour les gens, **profil** pour les bêtes), tournée
+vers la droite et retournée en miroir vers la gauche (de face / de dos : il garde son côté),
+**2 à 4 images** par animation, aplats de 2–3 tons, contour sel-out (`outlineBuffer` 0.35).
+Habit à la **couleur du royaume** (`k.banner`) pour lire les camps de loin. Ombre réduite
+(`Renderer`), barres de vie à la hauteur du sprite (`u._fH` lu par `headHeightOf`).
 - `render/flat/flatArt.js` (JS pur) : `bakeFlat(desc, anim)` → buffers `FW×FH`, pieds en `AX, AY`.
   Humanoïdes `figure` (morphologies `MORPH` : human, child, goblin, orc, bear ; `PEOPLE` ; armes
-  `gearOf(type, palier)` ; outils `JOB_TOOL` ; couvre-chefs par peuple et palier 1–4 = niveaux 1–2,
+  `gearOf(type, palier)` tenues par `weaponAt` ; outils `JOB_TOOL` ; couvre-chefs par peuple et palier 1–4 = niveaux 1–2,
   3–4, 5–6, 7–8 ; niveaux 7–8 lame qui brille ; couronne, haillons et fers, charge sur la tête,
   robe / kaftan / toge, enfants, anciens voûtés). Bêtes `quad` (gabarits `BEAST`) et `hen`.
   Animations `FLAT_ANIMS` ; `flatAnim(nom)` ramène les animations des modèles détaillés

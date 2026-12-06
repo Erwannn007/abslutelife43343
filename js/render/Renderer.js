@@ -440,7 +440,10 @@ export class Renderer {
     if (sel && sel.alive) this.drawSelection(b, sel, t);
     for (const u of live) {
       if (u.boat) continue;
-      if (u.animal) { const k = u.shadow; b.drawImage(this.shadow, Math.round(u.sx - 8 * k), Math.round(u.sy - 3 * k), Math.round(16 * k), Math.round(7 * k)); }
+      // sprites plats : êtres minuscules, ombre réduite
+      const fk = prefs.flat && !u.passengers ? 0.55 : 1;
+      if (u.animal) { const k = u.shadow * fk; b.drawImage(this.shadow, Math.round(u.sx - 8 * k), Math.round(u.sy - 3 * k), Math.round(16 * k), Math.round(7 * k)); }
+      else if (fk < 1) b.drawImage(this.shadow, Math.round(u.sx) - 5, Math.round(u.sy) - 2, 10, 4);
       else b.drawImage(this.shadow, Math.round(u.sx) - 8, Math.round(u.sy) - 3);
     }
 
