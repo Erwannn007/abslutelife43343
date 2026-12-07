@@ -1,5 +1,6 @@
 import { OBJ } from '../world/objects.js';
 import { placeName } from './names.js';
+import { TICK } from '../core/tick.js';
 
 let NEXT_CAMP = 1;
 export function reserveCampIds(max) { NEXT_CAMP = Math.max(NEXT_CAMP, max + 1); }
@@ -41,16 +42,46 @@ export class Camp {
     this.walls = null;      // remparts { R, ring, hp, sealed, done } (systems/Kingdoms.js)
     this.siege = false;     // portes fermées : une armée ennemie est aux portes
     this.dead = false;
+    // champs posés plus tard par les systèmes : déclarés ici, même « forme » d'objet pour tous
+    this._in = this._inT = this._inK = this._pT = this._pN = this._pop = this._rT = this._rN = this._rP = this._vil = this._cap =
+    this._bvT = this._bvN = this._r = this._ct = this.shores = this._herd = this._sex =
+    this._horses = this.tamed = this._pillT = this._full = this._wolvesY = this._landed =
+    this.streets = this.badSpots = this.routes = this.betrayed = this.raidCd = this._blocked = undefined;
   }
 
-  get isVillage() { return this.buildings.some((b) => b.kind === 'hall'); }
+  // (gardés le temps d'un pas de simulation, ou jusqu'à ce qu'un bâtiment s'ajoute :
+  //  lus des milliers de fois par pas par les soldats qui gardent le territoire)
+  get isVillage() {
+    if (this._bvT !== TICK.n || this._bvN !== this.buildings.length) this.cacheBuildings();
+    return this._vil;
+  }
   get name() { return this.isVillage ? this.place : `Camp de ${this.place}`; }
   count(kind) { let n = 0; for (const b of this.buildings) if (b.kind === kind) n++; return n; }
-  get cap() { return BASE_CAP + this.buildings.reduce((n, b) => n + BUILDINGS[b.kind].cap, 0); }
+  get cap() {
+    if (this._bvT !== TICK.n || this._bvN !== this.buildings.length) this.cacheBuildings();
+    return this._cap;
+  }
+  cacheBuildings() {
+    let vil = false, cap = BASE_CAP;
+    for (const b of this.buildings) { if (b.kind === 'hall') vil = true; cap += BUILDINGS[b.kind].cap; }
+    this._vil = vil; this._cap = cap; this._bvT = TICK.n; this._bvN = this.buildings.length;
+  }
   // rayon du territoire (cases) : grandit avec les bâtiments
-  get radius() { return Math.min(10, 3 + this.buildings.length * 0.6 + (this.isVillage ? 1.5 : 0) + Math.min(2, this.population * 0.08)); }
+  get radius() {
+    const pop = this.population;
+    if (this._rT === TICK.n && this._rN === this.buildings.length && this._rP === pop) return this._r;
+    this._rT = TICK.n; this._rN = this.buildings.length; this._rP = pop;
+    return (this._r = Math.min(10, 3 + this.buildings.length * 0.6 + (this.isVillage ? 1.5 : 0) + Math.min(2, pop * 0.08)));
+  }
 
-  get population() { let n = 0; for (const u of this.members) if (u.alive || u.ko) n++; return n; }
+  // habitants vivants (ou K.O.) ; recompté à chaque pas, ou quand quelqu'un arrive ou s'en va
+  get population() {
+    if (this._pT === TICK.n && this._pN === this.members.size) return this._pop;
+    let n = 0;
+    for (const u of this.members) if (u.alive || u.ko) n++;
+    this._pT = TICK.n; this._pN = this.members.size;
+    return (this._pop = n);
+  }
 
   // Où se tient-on pour déposer : à côté du feu.
   // (le côté libre le plus proche de celui qui arrive : les tas et les maisons bouchent les autres)

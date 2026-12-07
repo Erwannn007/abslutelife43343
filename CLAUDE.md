@@ -463,7 +463,34 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
 - Vérifier un changement de l'état : sauvegarder, charger, re-sauvegarder ; les deux paquets
   doivent être identiques (comparés par entité, voir l'historique du dépôt).
 
-## 3 quinquies. Performances (iPhone, des centaines de soldats en x3)
+## 3 quinquies. Performances (iPhone, des milliers d'individus en x3)
+
+- **Le lag vient de la simulation, pas du dessin** (mesuré : la carte en tuiles coûte ~1 % du
+  temps ; à 1500+ individus, la simulation fait 90 %). Mesurer avant de toucher au visuel.
+- **Une seule « forme » d'objet par classe** : tous les champs qu'un système pose plus tard sur
+  un `Unit`, un `Animal`, un `Camp` ou un `Kingdom` sont **déclarés à `undefined` à la fin du
+  constructeur** (liste commentée). Sans ça, chaque individu avait sa propre forme pour le
+  moteur JS (684 formes pour 734 individus) et toute la simulation était ~4× plus lente.
+  **Un champ nouveau sur un individu = l'ajouter à cette liste.** Jamais de `delete` sur eux.
+- **Boucle** (`core/Loop.js`) : au plus `BUDGET` ms de simulation par image ; si l'appareil peine,
+  des pas sont fusionnés (pas plus long, jusqu'à `MERGE` pas et `MAX_DT` s de jeu) puis le retard
+  est oublié (le monde ralentit au lieu de figer l'écran ; avant : spirale jusqu'à 8 images/s).
+  Les tirs droits avancent par petits bonds (`Projectiles.update`) pour ne rien traverser.
+- **Valeurs gardées le temps d'un pas** (`core/tick.js`, `TICK.n` avancé par `Game.update`) :
+  `Camp.population`, `radius`, `cap`, `isVillage` (recomptés aussi si `members.size` ou le nombre
+  de bâtiments change). `Diplomacy.rel` garde la relation sur le royaume (`_rc`, oubliée quand
+  `gen` change : table vidée ou rechargée).
+- **Gardes d'un village** : `AISystem.intruders(c)` = étrangers sur le territoire, revus 4 fois
+  par seconde pour tout le village ; chaque garde choisit dans cette liste (plus de recherche à
+  10 cases par garde). `pickEnemy` filtre par distance **avant** la diplomatie.
+- Soldats au repos (ni cible, ni campagne, ni peur) : un pas sur deux, pas double, comme les
+  villageois. « Débordé ? » et l'ennemi qu'on fuit sont revus 4 fois par seconde.
+- `PhysicsSystem` parcourt les cases de la grille (chaque paire une fois, aucune requête).
+- Dessins répétés à chaque image = cuits une fois puis recopiés (pointes et plaques des flèches
+  de guerre, lucioles tirées une fois par monde) ; pas de chaîne `rgba(…)` neuve par image.
+- En « Sprites : plats », aucun sprite détaillé n'est cuit d'avance au lancement.
+- Banc d'essai : grand monde, 12 peuples, x3, Chromium (Playwright) ; ~1500 vivants : 9 → 59
+  images/s ; ~2100 : 41 → 6 ms par pas de simulation.
 
 - **Jamais de boucle sur `game.units` dans du code appelé par individu** : la grille
   spatiale `game.grid.query(x, y, r, tampon)` (tableaux plats, aucune `Map`) ne lit que les

@@ -53,6 +53,14 @@ export class Animal {
     this.anim = 'idle'; this.animTime = Math.random() * 2; this.animSpeed = 1; this.frame = 0;
     this.refresh();
     this.hp = this.maxHp;
+    // champs posés plus tard (Fauna, métiers, chevaux de selle, rendu) : déclarés ici pour que
+    // toutes les bêtes gardent la même « forme » d'objet (lecture des champs bien plus rapide)
+    this.hx = this.hy = this._gc = this.goal = this.progD = this.progT = this._stall = this._pathT =
+    this._gx = this._gy = this._path = this.hunter = this.side = this.target = this.chaseT = this.fed =
+    this.hitDone = this.foe = this.foeT = this.follow = this.still = this.heldUntil = this.calmBy =
+    this.caravan = this.mountFor = this.mountT = this.ready = this.remove = this.rider = this._lk =
+    this._lkG = this._lkV = this._fD = this._fG = this._fH = this._fK = this._fL = this._fM = this._fV =
+    this._fl = undefined;
   }
 
   get S() { return SPECIES[this.species]; }

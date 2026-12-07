@@ -35,6 +35,7 @@ export class Diplomacy {
   constructor(game) {
     this.game = game;
     this.rels = new Map();
+    this.gen = 0; // change quand la table des relations est vidée ou rechargée
     this.t = 0;
     game.bus.on('newYear', () => this.year());
     game.bus.on('death', ({ victim, killer }) => this.onDeath(victim, killer));
@@ -44,12 +45,22 @@ export class Diplomacy {
     });
   }
 
-  clear() { this.rels.clear(); this.t = 0; }
+  clear() { this.rels.clear(); this.gen++; this.t = 0; }
 
   kOf(u) { return u && u.home && !u.home.dead ? u.home.kingdom : null; }
 
   rel(a, b) {
     if (a === b) return { state: 'self', opinion: 100 };
+    // relation gardée sur le royaume (lue des milliers de fois par pas par `hostile`)
+    // (oubliée quand la table des relations est vidée ou rechargée : `gen`)
+    let rc = a._rc;
+    if (!rc || a._rcG !== this.gen) { rc = a._rc = new Map(); a._rcG = this.gen; }
+    let r = rc.get(b);
+    if (!r) rc.set(b, (r = this.relOf(a, b)));
+    return r;
+  }
+
+  relOf(a, b) {
     const key = a.id < b.id ? a.id * 65536 + b.id : b.id * 65536 + a.id; // clé numérique (appelé très souvent)
     let r = this.rels.get(key);
     if (!r) {

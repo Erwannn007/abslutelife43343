@@ -99,6 +99,24 @@ export class Unit {
     this.wanderT = Math.random() * 2;
     this.wx = null;
     this.wy = null;
+    // Tous les champs posés plus tard par les systèmes, déclarés ici dans le même ordre pour
+    // tout le monde : sans ça, chaque individu avait sa propre « forme » d'objet pour le moteur
+    // JavaScript (684 formes pour 734 individus) et chaque lecture de champ était lente.
+    // (undefined, comme un champ absent : rien ne change pour le jeu ni pour les sauvegardes ;
+    //  un champ nouveau posé sur un individu s'ajoute à cette liste)
+    this._tmK = this._tm = this._gc = this.queen = this.bonds = this.taskWait = this.progD = this.progT = this.noPath =
+    this.path = this.pathGoal = this.pathGX = this.pathGY = this.pathT = this.stuckT = this.loadN =
+    this.steerSide = this.backHome = this.fleeT = this.shoutT = this._onT = this._on = this.wxD =
+    this.wxT = this.spouse = this.lover = this.married = this.longing = this.forbidden =
+    this.ambition = this._blkT = this._blkO = this._blk = this._lk = this._lkG = this._lkV =
+    this.koChoice = this.koT = this.escapeT = this.still = this._fe = this._feT = this.lastBirth =
+    this.aboard = this.front = this.runTo = this.achieved = this.mission = this._seeT = this.grief =
+    this.taunted = this.widowOf = this.mourn = this.cargo = this.plotOn = this.duel = this.siegeOn =
+    this.trueFather = this.bastard = this.converted = this.sweetheart = this.pineT = this.sorrow =
+    this.duelT = this.faithfulTo = this.mastery = this.adoptedBy = this.regrets = this._kite =
+    this._siegeNo = this._fD = this._fG = this._fH = this._fK = this._fL = this._fM = this._fV =
+    this._fl = this.booty = this.mount = this.traitor = this.wallTarget = this.rebel =
+    this._horseComing = undefined;
   }
 
   get displayName() { return this.epithet ? `${this.name} ${this.epithet}` : this.name; }
@@ -149,7 +167,12 @@ export class Unit {
   }
   get moves() { return this.role === 'soldier' ? this.type.levels[this.level - 1].moves : ['brawl']; }
   get nextXp() { return this.level < MAX_LEVEL ? LEVEL_XP[this.level] : null; }
-  get temper() { return TEMPERAMENTS[this.persona.temper]; }
+  // (gardé sur l'individu : lu à chaque pas par l'IA)
+  get temper() {
+    const k = this.persona.temper;
+    if (this._tmK !== k) { this._tmK = k; this._tm = TEMPERAMENTS[k]; }
+    return this._tm;
+  }
   get size() { return SIZES[this.persona.size]; }
   get traitLabels() { return this.persona.traits.map((t) => TRAITS[t].label); }
 
@@ -348,18 +371,20 @@ export class Unit {
 
     const meta = animMeta(this.gfx.model, this.anim);
     this.animTime += dt * this.animSpeed;
-    const f = frameAt(meta, this.animTime);
-    this.frame = f.index;
+    // (même calcul que frameAt, sans objet neuf : appelé pour chacun à chaque pas)
+    const fi = Math.floor(this.animTime * meta.fps);
+    const index = meta.once ? Math.min(meta.frames - 1, fi) : fi % meta.frames, fDone = meta.once && fi >= meta.frames;
+    this.frame = index;
     if (this.state === 'attack' && this.move) {
       const hits = this.move.hits;
-      while (this.hitIdx < hits.length && f.index >= hits[this.hitIdx].f) {
+      while (this.hitIdx < hits.length && index >= hits[this.hitIdx].f) {
         game.combat.resolveHit(this, this.move, hits[this.hitIdx]);
         this.hitIdx++;
         if (!this.alive) return;
       }
     }
-    if (f.done && this.state === 'dead' && !this.alive && !this.ko && this.z <= 0 && this.vz === 0 && Math.abs(this.kx) + Math.abs(this.ky) < 0.05) this.still = true;
-    if (f.done && (this.state === 'attack' || this.state === 'hurt' || this.state === 'cheer')) {
+    if (fDone && this.state === 'dead' && !this.alive && !this.ko && this.z <= 0 && this.vz === 0 && Math.abs(this.kx) + Math.abs(this.ky) < 0.05) this.still = true;
+    if (fDone && (this.state === 'attack' || this.state === 'hurt' || this.state === 'cheer')) {
       if (this.state === 'attack' && this.temper.backoff) this.backoff = 0.7;
       this.state = 'idle';
       this.move = null;

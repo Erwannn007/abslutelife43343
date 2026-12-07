@@ -269,18 +269,31 @@ export class WarMarks {
     this.head(ctx, x + ux * (10 * u + bob), y + uy * (10 * u + bob), ux, uy, u, 1.1, col);
     if (c.kind === 'army') { this.badge(ctx, x, y, u, c.k, c.n, W, H); return; }
     // plaque sombre en losange, puis l'icône
-    const r = 8 * u;
-    ctx.fillStyle = '#1c140e';
-    for (let yy = -r - u; yy <= r + u; yy += u) {
-      const w = r + u - Math.abs(yy);
-      ctx.fillRect(Math.round((x - w) / u) * u, Math.round((y + yy) / u) * u, Math.round((w * 2) / u) * u + u, u);
-    }
+    // (plaque et éclat dessinés une fois par taille, puis recopiés)
+    const P = this.plate(u), o = P.half, px = Math.round(x / u) * u - o, py = Math.round(y / u) * u - o;
+    ctx.drawImage(P.plate, px, py);
     const a0 = ctx.globalAlpha;
     ctx.globalAlpha = a0 * (0.55 + 0.45 * pulse);
-    this.burst(ctx, x, y, r, u);
+    ctx.drawImage(P.burst, px, py);
     ctx.globalAlpha = a0;
     if (c.kind === 'siege') this.stamp(ctx, this.icon(Math.floor(performance.now() / 160) % 2 ? 'flame1' : 'flame0'), x, y - u, u, W, H);
     else this.stamp(ctx, this.icon('swords'), x, y, u, W, H);
+  }
+
+  plate(u) {
+    const M = this.plates || (this.plates = new Map());
+    let P = M.get(u);
+    if (P) return P;
+    const r = 8 * u, half = r + 2 * u, mk = () => { const c = document.createElement('canvas'); c.width = c.height = half * 2 + u; return c; };
+    const plate = mk(), burst = mk(), a = plate.getContext('2d');
+    a.fillStyle = '#1c140e';
+    for (let yy = -r - u; yy <= r + u; yy += u) {
+      const w = r + u - Math.abs(yy);
+      a.fillRect(Math.round((half - w) / u) * u, Math.round((half + yy) / u) * u, Math.round((w * 2) / u) * u + u, u);
+    }
+    this.burst(burst.getContext('2d'), half, half, r, u);
+    M.set(u, (P = { plate, burst, half }));
+    return P;
   }
 
   // flèche de bord sous le point (px CSS) ou null : { wx, wy } en pixels iso
@@ -321,8 +334,27 @@ export class WarMarks {
     ctx.globalAlpha = a0;
   }
 
-  // pointe de flèche pleine (blocs), contour sombre
+  // pointe de flèche : dessinée une fois par direction (64 directions), taille et couleur, puis
+  // recopiée (des centaines de blocs par pointe, à chaque image, coûtaient un tiers du rendu)
   head(ctx, x, y, dx, dy, u, k, col) {
+    const N = 64, ai = ((Math.round((Math.atan2(dy, dx) / (Math.PI * 2)) * N) % N) + N) % N;
+    const key = `${ai}|${u}|${k}|${col}`;
+    let H = this.heads || (this.heads = new Map()), c = H.get(key);
+    if (!c) {
+      const a = (ai / N) * Math.PI * 2, L = 7 * u * k, half = Math.ceil((L + 3 * u) / u) * u;
+      c = document.createElement('canvas');
+      c.width = c.height = half * 2;
+      // même grille de blocs qu'à l'écran : la pointe est dessinée autour du centre du canevas
+      this.headBlocks(c.getContext('2d'), half, half, Math.cos(a), Math.sin(a), u, k, col);
+      H.set(key, c);
+      if (H.size > 160) { const o = H.keys().next().value, old = H.get(o); H.delete(o); old.width = old.height = 0; }
+    }
+    const half = c.width / 2;
+    ctx.drawImage(c, Math.round((x - half) / u) * u, Math.round((y - half) / u) * u);
+  }
+
+  // pointe de flèche pleine (blocs), contour sombre
+  headBlocks(ctx, x, y, dx, dy, u, k, col) {
     const L = 7 * u * k, Wd = 5 * u * k, nx = -dy, ny = dx;
     const tip = [x + dx * L, y + dy * L], a = [x + nx * Wd, y + ny * Wd], b = [x - nx * Wd, y - ny * Wd];
     const minX = Math.min(tip[0], a[0], b[0]) - 2 * u, maxX = Math.max(tip[0], a[0], b[0]) + 2 * u;
@@ -398,6 +430,10 @@ export class WarMarks {
   release() {
     if (this.icons) for (const c of Object.values(this.icons)) c.width = c.height = 0;
     this.icons = null;
+    if (this.heads) for (const c of this.heads.values()) c.width = c.height = 0;
+    this.heads = null;
+    if (this.plates) for (const P of this.plates.values()) P.plate.width = P.plate.height = P.burst.width = P.burst.height = 0;
+    this.plates = null;
     this.battles.clear();
     this.edges.length = 0;
     this.camps = [];

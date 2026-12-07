@@ -35,6 +35,15 @@ export class AISystem {
       pool = grid.query(tg.x, tg.y, tg.radius + 4, this.qa);
       for (const o of grid.query(u.x, u.y, 4, this.qb)) pool.push(o);
       if (u.lastAttacker) pool.push(u.lastAttacker);
+    } else if (home && !home.dead && home.kingdom && !u.rebel) {
+      // garde d'un village : seuls comptent les intrus sur son territoire (liste faite une fois
+      // pour tout le village, au lieu que chaque garde passe tout le village en revue) et qui
+      // l'a frappé ; les haines personnelles (ennemi juré, duel) sont vues plus haut
+      const L = this.intruders(home), qa = this.qa;
+      qa.length = 0;
+      for (let i = 0; i < L.length; i++) qa.push(L[i]);
+      if (u.lastAttacker) qa.push(u.lastAttacker);
+      return this.pickEnemy(u, qa);
     } else {
       // d'abord tout près : un ennemi à moins de r1 bat forcément ceux qui sont plus loin
       // (score = distance, sauf le sanguinaire qui regarde jusqu'à 7 cases)
@@ -48,31 +57,52 @@ export class AISystem {
     return best;
   }
 
+  // Étrangers sur le territoire d'un village (hors de son royaume), revus quatre fois par seconde.
+  intruders(c) {
+    const now = this.game.time;
+    if (c._inT > now && c._inK === c.kingdom) return c._in;
+    const L = c._in || (c._in = []), k = c.kingdom, R = c.radius + 2, D = this.game.diplomacy;
+    L.length = 0;
+    const near = this.game.grid.query(c.x, c.y, R, this.qc);
+    for (let i = 0; i < near.length; i++) {
+      const o = near[i];
+      if (!o.alive || D.kOf(o) === k) continue;
+      const ex = o.x - c.x, ey = o.y - c.y;
+      if (ex * ex + ey * ey <= R * R) L.push(o);
+    }
+    c._inT = now + 0.25;
+    c._inK = k;
+    return L;
+  }
+
   pickEnemy(u, pool) {
     const T = u.temper, home = u.home, N = this.game.navy, W = this.game.world, isle = N.isleAt(u.x, u.y);
     let best = null, bestScore = Infinity;
+    // les filtres de distance (peu coûteux) passent avant la question « est-ce un ennemi ? »
+    // (diplomatie), et le rayon du territoire n'est lu qu'une fois
+    const tg = u.raid ? u.raid.target : null, last = u.lastAttacker;
+    const tgR = tg ? tg.radius + 4 : 0, guard = !tg && !u.rebel && home && !home.dead, homeR = guard ? home.radius + 2 : 0;
     for (let i = 0; i < pool.length; i++) {
       const o = pool[i];
-      if (!this.isEnemy(u, o)) continue;
-      if (o.aboard || (isle && W.isle[(o.y | 0) * W.w + (o.x | 0)] !== isle)) continue; // de l'autre côté de l'eau
-      if (u.slave && o.faction === u.slave.origin) continue; // un esclave ne fuit pas ses libérateurs
+      if (!o.alive || o === u || o.aboard) continue;
       const ddx = o.x - u.x, ddy = o.y - u.y, d = Math.sqrt(ddx * ddx + ddy * ddy);
       // un soldat qui a un village le défend : il ne frappe que les intrus sur son territoire
-      // ou qui l'attaquent (les guerres entre royaumes viendront avec la diplomatie, étape 6)
-      if (u.raid) {
-        // chasse aux esclaves : on ne s'intéresse qu'aux gens du village visé (et à qui nous attaque)
-        const tg = u.raid.target;
-        if (o !== u.lastAttacker && Math.hypot(o.x - tg.x, o.y - tg.y) > tg.radius + 4 && d > 4) continue;
-        // remparts fermés : ceux de l'autre côté sont hors d'atteinte
-        if (tg.walls && tg.walls.sealed && d > 1.6 && this.game.kingdoms.inside(o, tg) !== this.game.kingdoms.inside(u, tg)) continue;
+      // ou qui l'attaquent
+      if (tg) {
+        // campagne ou chasse : on ne s'intéresse qu'aux gens du village visé (et à qui nous attaque)
+        if (o !== last && d > 4) { const ex = o.x - tg.x, ey = o.y - tg.y; if (ex * ex + ey * ey > tgR * tgR) continue; }
       } else if (u.rebel) {
         if (d > 12) continue; // révoltés : ils frappent leurs anciens maîtres autour d'eux
-      } else {
-        if (home && !home.dead && o !== u.lastAttacker && Math.hypot(o.x - home.x, o.y - home.y) > home.radius + 2) continue;
-        if (home && d > 10) continue;
-        // à l'abri des remparts fermés, on ne sort pas
-        if (home && home.walls && home.walls.sealed && d > 1.6 && this.game.kingdoms.inside(u, home) !== this.game.kingdoms.inside(o, home)) continue;
+      } else if (home) {
+        if (d > 10) continue;
+        if (guard && o !== last) { const ex = o.x - home.x, ey = o.y - home.y; if (ex * ex + ey * ey > homeR * homeR) continue; }
       }
+      if (isle && W.isle[(o.y | 0) * W.w + (o.x | 0)] !== isle) continue; // de l'autre côté de l'eau
+      if (u.slave && o.faction === u.slave.origin) continue; // un esclave ne fuit pas ses libérateurs
+      if (!this.isEnemy(u, o)) continue;
+      // remparts fermés : ceux de l'autre côté sont hors d'atteinte ; à l'abri, on ne sort pas
+      if (tg) { if (tg.walls && tg.walls.sealed && d > 1.6 && this.game.kingdoms.inside(o, tg) !== this.game.kingdoms.inside(u, tg)) continue; }
+      else if (!u.rebel && home && home.walls && home.walls.sealed && d > 1.6 && this.game.kingdoms.inside(u, home) !== this.game.kingdoms.inside(o, home)) continue;
       // sanguinaire : préfère une proie blessée proche à un ennemi en pleine forme
       let score = T.targetWeak && d < 7 ? d * 0.4 + (o.hp / o.maxHp) * 6 : d;
       if (o.isCivilian) score += T.targetWeak ? 1 : 4; // les soldats visent d'abord les soldats
@@ -177,6 +207,13 @@ export class AISystem {
         this.game.work.think(u, u.feared > 0 ? dt : dt2);
         continue;
       }
+      // soldat au repos (ni adversaire, ni campagne, ni peur) : comme les villageois, il ne
+      // réfléchit qu'un pas sur deux, avec un pas double (il garde sa vitesse entre-temps)
+      let dtU = dt;
+      if (!u.target && !u.raid && !u.pendingKO && !u.fleeing && !(u.feared > 0) && !(u.cheer > 0) && u.retarget > 0) {
+        if ((u.id & 1) === odd) continue;
+        dtU = dt * 2;
+      }
       // un vaincu à ses pieds : l'achever ou l'épargner
       if (u.pendingKO) {
         const v = u.pendingKO;
@@ -205,16 +242,22 @@ export class AISystem {
       // ---- renommée : de temps en temps, il jauge ceux qui l'entourent
       if (u.retarget <= 0) {
         // moral : une légende alliée à côté donne du cœur à l'ouvrage
+        // (seuls les redoutés comptent : la renommée est lue avant la diplomatie)
         let best = 0;
-        for (const o of this.game.grid.query(u.x, u.y, 3)) {
-          if (o !== u && o.alive && !this.game.diplomacy.hostile(u, o)) best = Math.max(best, renownTier(o));
+        const near = this.game.grid.query(u.x, u.y, 3.5, this.qb);
+        for (let i = 0; i < near.length; i++) {
+          const o = near[i];
+          if (o.renown < 120 || o === u || !o.alive) continue;
+          const tier = renownTier(o);
+          if (tier > best && Math.abs(o.x - u.x) <= 3 && Math.abs(o.y - u.y) <= 3 && !this.game.diplomacy.hostile(u, o)) best = tier;
         }
         u.morale = best >= 2 ? 1 + 0.08 * best : 1;
         // peur : un ennemi redouté ou légendaire fait fuir ceux qui en ont la possibilité
         if (u.temper.flee > 0 && u.feared <= 0 && !u.fleeing) {
           const mine = renownTier(u);
-          for (const o of this.game.grid.query(u.x, u.y, 3.5)) {
-            if (!this.isEnemy(u, o)) continue;
+          for (let i = 0; i < near.length; i++) {
+            const o = near[i];
+            if (o.renown < 120 || !this.isEnemy(u, o)) continue;
             const tier = renownTier(o);
             if (tier >= 2 && tier > mine && o.level >= u.level && Math.random() < 0.35 * tier) {
               u.feared = 2.5;
@@ -242,14 +285,23 @@ export class AISystem {
       const T = u.temper, speed = u.stats.speed * u.speedMul, hpr = u.hp / u.maxHp;
 
       // ---- fuite (au moins 3 s une fois décidée, pour ne pas hésiter sans arrêt)
-      const outnumbered = () => T.outnumbered && this.enemiesNear(u, 2.5) >= this.count(u, 2.5, false) + 3;
-      u.fleeT = (u.fleeT || 0) - dt;
-      u.shoutT = (u.shoutT || 0) - dt;
+      // (débordé ? jugé au plus quatre fois par seconde : deux recherches autour de lui)
+      const now = this.game.time;
+      const outnumbered = () => {
+        if (!T.outnumbered) return false;
+        if (u._onT > now) return u._on;
+        u._onT = now + 0.25;
+        return (u._on = this.enemiesNear(u, 2.5) >= this.count(u, 2.5, false) + 3);
+      };
+      u.fleeT = (u.fleeT || 0) - dtU;
+      u.shoutT = (u.shoutT || 0) - dtU;
       if (u.fleeing) {
-        const safe = this.enemiesNear(u, 6) === 0;
-        if (u.fleeT <= 0 && (safe || (hpr > (T.flee || 0) + 0.25 && !outnumbered()))) {
-          u.fleeing = false;
-          if (!safe) this.shout(u, 'Je reviens !', '#bfe3ff');
+        if (u.fleeT <= 0) {
+          const safe = this.enemiesNear(u, 6) === 0;
+          if (safe || (hpr > (T.flee || 0) + 0.25 && !outnumbered())) {
+            u.fleeing = false;
+            if (!safe) this.shout(u, 'Je reviens !', '#bfe3ff');
+          }
         }
       } else if ((T.flee && hpr < T.flee) || outnumbered()) {
         u.fleeing = true;
@@ -260,7 +312,9 @@ export class AISystem {
         this.shout(u, 'Fuyez !', '#cfd6e4');
       }
       if (u.fleeing) {
-        const e = this.findEnemy(u);
+        // celui qu'on fuit : revu quatre fois par seconde
+        if (!(u._feT > now) || !u._fe || !u._fe.alive) { u._fe = this.findEnemy(u); u._feT = now + 0.25; }
+        const e = u._fe;
         if (e) {
           const dx = u.x - e.x, dy = u.y - e.y, d = Math.hypot(dx, dy) || 1;
           u.vx = (dx / d) * speed * 1.1;
@@ -285,7 +339,7 @@ export class AISystem {
       if (!t && u.raid && u.raid.kind === 'war' && this.siege(u)) continue;
       if (!t && u.raid) { this.marchTo(u, u.raid.target.x, u.raid.target.y, 2.5); continue; }
       if (!t && u.raid === null && u.home && u.rebel == null && Math.hypot(u.x - u.home.x, u.y - u.home.y) > 9) { this.marchTo(u, u.home.x, u.home.y, 3); continue; }
-      if (!t) { this.wander(u, dt); continue; }
+      if (!t) { this.wander(u, dtU); continue; }
       const dx = t.x - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy) || 1;
       u.face(dx, dy);
       // retrouvailles avec l'ennemi juré

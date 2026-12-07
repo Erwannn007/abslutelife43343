@@ -43,7 +43,14 @@ export class Projectiles {
     }
   }
 
+  // (pas de simulation allongé quand l'appareil peine : un tir droit avance par petits bonds
+  //  pour ne jamais passer à travers sa cible)
   update(dt) {
+    const n = Math.ceil(dt / 0.034 - 1e-9);
+    for (let i = 0; i < n; i++) this.step(dt / n);
+  }
+
+  step(dt) {
     const g = this.game, L = this.list;
     for (let i = L.length - 1; i >= 0; i--) {
       const p = L[i];

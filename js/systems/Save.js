@@ -349,6 +349,7 @@ export function deserialize(game, bytes) {
   game.kingdoms.list = kingdoms.filter(Boolean);
   for (const c of D.camps.values()) game.kingdoms.register(c);
   game.diplomacy.rels.clear();
+  game.diplomacy.gen++;
   for (const r of rels) if (r && r.a && r.b) game.diplomacy.rels.set(r.a.id < r.b.id ? r.a.id * 65536 + r.b.id : r.b.id * 65536 + r.a.id, r);
   game.nemesis.returning = returning.filter((r) => r && r.u);
   game.work.growing = growing instanceof Map ? growing : new Map();

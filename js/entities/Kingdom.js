@@ -39,6 +39,9 @@ export class Kingdom {
     this.tradeY = 0;
     this.tradeLast = 0;
     this.tradeGold = 0;
+    // champs posés plus tard par les systèmes : déclarés ici, même « forme » d'objet pour tous
+    this.hive = this._bonus = this._rc = this._rcG = this._ports = this.bankLast = this.known =
+    this.marchCd = undefined;
   }
 
   // effets cumulés des techniques (cache, refait à chaque découverte)

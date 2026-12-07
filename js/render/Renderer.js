@@ -351,23 +351,37 @@ export class Renderer {
       ctx.globalCompositeOperation = 'lighter';
       const tx0 = Math.max(0, Math.floor((left / 16 + top / 8) / 2) - 2), ty0 = Math.max(0, Math.floor((top / 8 - left / 16) / 2) - 30);
       let n = 0;
+      // cases à lucioles, rangée par rangée (tirées une fois par monde, plus de 4900 tirages par image)
+      if (this.fliesW !== w) {
+        this.fliesW = w;
+        this.flies = [];
+        for (let ty = 0; ty < w.h; ty++) {
+          const row = [];
+          for (let tx = 0; tx < w.w; tx++) if (hash(tx, ty, 501) <= 0.05) row.push(tx, hash(tx, ty, 502) * 6.28);
+          this.flies.push(row);
+        }
+      }
       for (let ty = ty0; ty < Math.min(w.h, ty0 + 70) && n < 60; ty++) {
-        for (let tx = tx0; tx < Math.min(w.w, tx0 + 70) && n < 60; tx++) {
-          if (hash(tx, ty, 501) > 0.05 || !w.walkable(tx + 0.5, ty + 0.5)) continue;
-          const ph = hash(tx, ty, 502) * 6.28;
+        const row = this.flies[ty];
+        for (let j = 0; j < row.length && n < 60; j += 2) {
+          const tx = row[j];
+          if (tx < tx0 || tx >= tx0 + 70 || !w.walkable(tx + 0.5, ty + 0.5)) continue;
+          const ph = row[j + 1];
           const fx = tx + 0.5 + Math.sin(t * 0.7 + ph) * 0.6, fy = ty + 0.5 + Math.cos(t * 0.5 + ph) * 0.6;
           const sx = ((fx - fy) * 16 - left) * z, sy = ((fx + fy) * 8 - w.level(tx, ty) * 8 - 10 - Math.sin(t * 1.3 + ph) * 4 - top) * z;
           if (sx < 0 || sy < 0 || sx > W || sy > H) continue;
+          // (couleurs fixes et transparence par globalAlpha : pas de chaîne « rgba(…) » à lire)
           const a = sky.night * (0.5 + 0.5 * Math.sin(t * 3 + ph));
-          ctx.fillStyle = `rgba(200,255,120,${a * 0.3})`;
+          ctx.globalAlpha = a * 0.3; ctx.fillStyle = '#c8ff78';
           ctx.fillRect(sx - z * 2.5, sy - z * 2.5, z * 5, z * 5);
-          ctx.fillStyle = `rgba(230,255,150,${a * 0.6})`;
+          ctx.globalAlpha = a * 0.6; ctx.fillStyle = '#e6ff96';
           ctx.fillRect(sx - z * 1.5, sy - z * 1.5, z * 3, z * 3);
-          ctx.fillStyle = `rgba(255,255,210,${a})`;
+          ctx.globalAlpha = a; ctx.fillStyle = '#ffffd2';
           ctx.fillRect(sx - z * 0.5, sy - z * 0.5, z, z);
           n++;
         }
       }
+      ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     }
   }
@@ -388,13 +402,14 @@ export class Renderer {
     if (!n) return;
     const span = 1024, cols = season === 3 ? ['#ffffff', '#eef4ff', '#dfe8f8'] : season === 2 ? ['#d8752a', '#c84a22', '#e8b43a', '#a85a20'] : ['#ffd6e2', '#fff0f6', '#f6aac4'];
     const fall = season === 3 ? 22 : 14, drift = season === 3 ? 8 : 18, seed = 601 + season;
-    for (let i = 0; i < n; i++) {
+    // (couleur par couleur : une seule couleur à poser par série de grains)
+    for (let ci = 0; ci < cols.length; ci++) for (let i = ci, first = true; i < n; i += cols.length) {
       const h1 = hash(i, 1, seed), h2 = hash(i, 2, seed), h3 = hash(i, 3, seed), sp = 0.6 + h3 * 0.8;
       const wx = h1 * span + t * drift * sp + Math.sin(t * 1.3 + i) * (season === 3 ? 3 : 7);
       const wy = h2 * span + t * fall * sp;
       const x = ((((wx - left) % span) + span) % span), y = ((((wy - top) % span) + span) % span);
       if (x > W || y > H) continue;
-      ctx.fillStyle = cols[i % cols.length];
+      if (first) { ctx.fillStyle = cols[ci]; first = false; }
       const big = season === 3 ? (h3 > 0.75 ? 2 : 1) : (Math.sin(t * 4 + i) > 0 ? 2 : 1); // les feuilles tournoient
       ctx.fillRect(Math.round(x) * z, Math.round(y) * z, big * z, (season === 3 ? big : 1) * z);
     }

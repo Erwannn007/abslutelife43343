@@ -1,5 +1,7 @@
 import { CONFIG } from '../config.js';
 import { EventBus } from './EventBus.js';
+import { TICK } from './tick.js';
+import { prefs } from './prefs.js';
 import { Loop } from './Loop.js';
 import { Camera } from './Camera.js';
 import { Input } from './Input.js';
@@ -99,7 +101,7 @@ export class Game {
     this.tools = [PAN, ...this.toolCats.flatMap((c) => c.tools)]; // liste à plat
     this.tool = PAN;
     this.input = new Input(canvas, this);
-    this.loop = new Loop(CONFIG.SIM.step, CONFIG.SIM.maxSteps, (dt) => this.update(dt), (t) => { this.camera.tick(t); this.renderer.render(this, t); });
+    this.loop = new Loop(CONFIG.SIM.step, CONFIG.SIM.maxSteps, (dt) => this.update(dt), (t) => { this.camera.tick(t); this.renderer.render(this, t); }, () => this.speed);
   }
 
   boot() {
@@ -116,10 +118,15 @@ export class Game {
     window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
     onResize();
     this.startPreview();
-    const detailed = Object.values(UNIT_TYPES).filter((t) => !t.flatOnly); // les peuples « plats » n'ont pas de modèle détaillé
-    this.sprites.prewarm(detailed);
-    // les autres niveaux, plus tard et en douceur
-    setTimeout(() => this.sprites.prewarm(detailed, [2, 3, 4, 5, 6, 7, 8], ['idle', 'walk']), 4000);
+    // sprites détaillés cuits d'avance, seulement si on les affiche (en « Sprites : plats », le
+    // réglage par défaut, c'était des centaines de rendus 3D inutiles au lancement ; s'il change
+    // de réglage en cours de partie, ils sont cuits à la demande, par petits morceaux)
+    if (!prefs.flat) {
+      const detailed = Object.values(UNIT_TYPES).filter((t) => !t.flatOnly); // les peuples « plats » n'ont pas de modèle détaillé
+      this.sprites.prewarm(detailed);
+      // les autres niveaux, plus tard et en douceur
+      setTimeout(() => { if (!prefs.flat) this.sprites.prewarm(detailed, [2, 3, 4, 5, 6, 7, 8], ['idle', 'walk']); }, 4000);
+    }
     this.loop.start();
     // écran de chargement : on le retire dès que la première image est dessinée
     const hideBoot = () => {
@@ -346,6 +353,7 @@ export class Game {
     if (this.paused) return;
     dt *= this.speed;
     this.time += dt;
+    TICK.n++;
     this.pathBudget = 10; // chemins A* calculés au plus par pas de simulation
     this.clock.update(dt);
     this.grid.rebuild(this.units);
