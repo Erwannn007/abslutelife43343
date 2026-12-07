@@ -51,7 +51,7 @@ export class MainMenu {
     } });
     const paintStyle = () => { const st = spriteStyle(); styleBtn.textContent = `Sprites : ${STYLES.find(([k]) => k === st)[1]}`; styleBtn.classList.toggle('on', st === 'detailed'); };
     paintStyle();
-    this.spriteRow = el('div', { class: 'menu-row one' }, [styleBtn]);
+    this.spriteRow = el('div', { class: 'menu-row' }, [styleBtn, toggle('heralds', 'Annonces')]);
 
     this.root = el('div', { class: 'menu-screen' }, [
       el('div', { class: 'panel menu' }, [

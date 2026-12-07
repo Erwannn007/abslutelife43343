@@ -318,26 +318,30 @@ button { -webkit-appearance: none; appearance: none; font-family: inherit; }
 /* ---------------------------------------------------------- grande annonce (au centre) */
 .herald {
   position: fixed;
-  top: 40vh;
+  top: calc(var(--sat) + 54px);
   left: 50%;
   transform: translateX(-50%);
-  min-width: min(78vw, 290px);
-  max-width: min(92vw, 380px);
-  padding: 4px 4px 4px;
+  width: max-content;
+  max-width: min(94vw, 380px);
+  padding: 0 4px;
+  border-width: 6px;
+  border-image-width: 6px;
   text-align: center;
+  font-size: 8px;
+  line-height: 1.5;
   pointer-events: auto;
   cursor: pointer;
   touch-action: manipulation;
-  z-index: 2;
-  animation: herald-in 0.35s steps(4);
+  z-index: 3;
+  animation: herald-in 0.3s steps(3);
 }
 .herald.out { animation: herald-out 0.4s steps(4) forwards; }
-.herald-title { font-size: 18px; line-height: 1.1; letter-spacing: 1px; margin: 0 4px 4px; }
+.herald-title { font-size: 9px; margin-right: 6px; }
 .herald.tone-war .herald-title { color: #ff6a5e; }
 .herald.tone-gold .herald-title { color: var(--gold); }
-.herald-sub { font-size: 10px; line-height: 1.35; padding: 0 4px; }
-@keyframes herald-in { from { transform: translate(-50%, -24px) scale(0.6); opacity: 0; } 60% { transform: translate(-50%, 4px) scale(1.08); } }
-@keyframes herald-out { to { transform: translate(-50%, -16px); opacity: 0; } }
+.herald-sub { font-size: 8px; }
+@keyframes herald-in { from { transform: translate(-50%, -12px); opacity: 0; } }
+@keyframes herald-out { to { transform: translate(-50%, -8px); opacity: 0; } }
 
 /* ---------------------------------------------------------- barre de pouvoirs (bas), comme WorldBox */
 .toolbar {
@@ -660,9 +664,6 @@ img.save-thumb { background: none; }
 .realm-drive { font-style: italic; opacity: 0.85; }
 
 /* ---- guerres (fenêtre et vue guerre) */
-.war-view { width: 100%; height: 36px; font-size: 10px; margin-bottom: 4px; flex: none; }
-.war-focus { font-size: 9px; margin: 0 2px 4px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
-.war-all { height: 26px; font-size: 8px; }
 .war-row { padding: 2px 4px 4px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
 .war-row.on { box-shadow: inset 0 0 0 2px var(--gold); }
 .war-row:active { transform: translateY(1px); }
@@ -678,33 +679,6 @@ img.save-thumb { background: none; }
 .war-stats .mid { color: var(--cream-dim); text-align: center; }
 .war-lead { text-align: center; font-size: 9px; color: var(--gold); }
 .war-past { font-size: 8px; line-height: 1.5; padding: 0 4px; }
-.war-pill {
-  position: fixed;
-  top: calc(var(--sat) + 56px);
-  right: calc(env(safe-area-inset-right) + 6px);
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 4px;
-  border: 8px solid transparent;
-  border-image: var(--tex-btn-red) 8 / 8px stretch;
-  background-color: #b8283a;
-  background-clip: padding-box;
-  color: var(--cream);
-  text-shadow: var(--shadow-text);
-  font-family: inherit;
-  font-size: 9px;
-  text-transform: uppercase;
-  pointer-events: auto;
-  cursor: pointer;
-  z-index: 3;
-  max-width: 70vw;
-  white-space: nowrap;
-  overflow: hidden;
-}
-.war-pill img { width: 14px; height: 14px; }
-.war-pill .x { width: 12px; height: 12px; }
 
 /* Fiche d'un royaume en vue de carte (survol / toucher, ui/RealmTip.js) */
 .realm-tip { position: fixed; z-index: 4; width: 220px; padding: 8px 10px; cursor: pointer; pointer-events: auto; display: flex; flex-direction: column; gap: 4px; }

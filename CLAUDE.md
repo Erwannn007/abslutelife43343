@@ -100,7 +100,7 @@ Habit à la **couleur du royaume** (`k.banner`) pour lire les camps de loin. Omb
 - `render/flat/FlatSprites.js` : description mémorisée sur l'individu (`_fD`), bandes cuites
   par apparence × animation (droite puis gauche), LRU `MAX` ; `Renderer.drawUnit` s'en sert si
   `prefs.flat` (navires : toujours le modèle détaillé). Portraits et icônes restent détaillés.
-- Réglages joueur : `core/prefs.js` (`prefs`, `setPref` : `seasons`, `dayNight`, `flat`).
+- Réglages joueur : `core/prefs.js` (`prefs`, `setPref` : `seasons`, `dayNight`, `flat`, `heralds`).
 - Planche : `node tools/flatsheet.mjs out.png peoples|levels|civs|animals|anims [zoom]`
   (`levels` : `TYPE=roman`, 8 niveaux × 4 poses ; `anims` : `TYPE=orc LV=8 ANIMS=walk,attack`, `CIV=1` ;
   `riders` : cavaliers de chaque peuple cavalier + la Reine des fourmis et Meruem).
@@ -222,13 +222,11 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   village le plus proche de la cible) jusqu'au village du défenseur, couleur du royaume, épaisseur
   selon l'effectif, nombre de guerriers à la queue (`count`) ; anneau et flammes des sièges, épées des
   mêlées d'au moins `BIG_BATTLE` combattants, fil rouge entre capitales en vue de carte, épées à côté
-  du fanion (`warring`). **Vue guerre** (`game.warView`, bouton épées du HUD → fenêtre Guerres,
-  pastille rouge « Vue guerre » pour en sortir ; `game.warFocus` = une seule guerre) : la carte
-  s'assombrit en plus. **Flèches de bord** (`drawEdges`) : sièges et grandes mêlées, `EDGE_MAX` au
+  du fanion (`warring`). **Flèches de bord** (`drawEdges`) : sièges et grandes mêlées, `EDGE_MAX` au
   plus ; toucher une flèche (`edgeAt`, mode `edge` de `Input`) = `camera.glideTo`.
 - **Fenêtre Guerres** (`ui/WarPanel.js`) : guerres en cours (drapeaux, forces, morts `r.dead`,
   villages pris `r.taken`, avantage) et terminées (`diplomacy.past`, 12 au plus, remplie par
-  `Diplomacy.endWar` : vainqueur ou match nul) ; toucher une guerre = vue guerre sur elle + caméra.
+  `Diplomacy.endWar` : vainqueur ou match nul) ; toucher une guerre = caméra sur le front.
 - **Contrôles** (`core/Input.js`) : avec un outil, appuyer et glisser peint tout de suite (petit
   délai `PAINT_DELAY` pour laisser arriver le 2ᵉ doigt d'un pincement) ; doigt immobile = phase
   `hold` (relever / creuser / adoucir continuent, outils `repeat`) ; 2 doigts = déplacer / zoomer
@@ -578,7 +576,9 @@ dans `buildCategories()` + son icône dans `ICONS` de `theme.js` (`#` couleur, `
 
 **Chronique** (`ui/Chronicle.js`) : `add(icône, morceaux, niveau | { lvl, at, herald, tone })`.
 Niveaux 0 mineur / 1 notable / 2 majeur (liseré d'or, 16 s, jamais chassé par moins important ;
-`LIFE`, `MAX`). `herald` = grande annonce au centre (`.herald`, file de 3, `tone` `war` / `gold`).
+`LIFE`, `MAX`). `herald` = petite annonce en bandeau sous le haut de l'écran (`.herald`, file de 3, `tone` `war` /
+`gold` ; la chronique passe dessous le temps qu'elle reste), coupée par le réglage « Annonces »
+(`prefs.heralds`, menu).
 Les morts ordinaires sont regroupées par bataille (`battleDeath` : « Bataille de <village> : n morts »,
 pertes par royaume) ; souverains, chefs et héros gardent leur ligne. Toucher une ligne ou l'annonce =
 `camera.glideTo` vers `at` (individu suivi et sélectionné, village, royaume → capitale, navire, point

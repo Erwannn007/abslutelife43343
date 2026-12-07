@@ -2,8 +2,9 @@
 //  seasons  : false → toujours l'été ; dayNight : false → toujours le plein jour
 //  flat     : true → sprites plats (une vue de profil, render/flat/) ; false → modèles détaillés
 //  chibi    : avec flat, troisième style : chibis à grosse tête (render/flat/chibiArt.js)
+//  heralds  : false → pas d'annonces des grands événements (ils restent dans la chronique)
 const KEY = 'absolutelife.prefs';
-const DEFAULTS = { seasons: true, dayNight: true, flat: true, chibi: false };
+const DEFAULTS = { seasons: true, dayNight: true, flat: true, chibi: false, heralds: true };
 
 export const prefs = (() => {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; }

@@ -2,30 +2,19 @@ import { el } from './dom.js';
 import { bannerURL, ICON_URL } from './theme.js';
 
 // Fenêtre des guerres (bouton épées, en haut à droite), façon WorldBox :
-// - le bouton « Vue guerre » : la carte s'assombrit et ne montre que les guerres
-//   (une flèche par campagne, sièges, vraies batailles ; voir render/WarMarks.js) ;
 // - les guerres en cours : qui attaque qui, depuis quand, forces en présence (soldats),
-//   morts et villages pris de chaque camp, qui a l'avantage. Toucher une guerre : vue guerre
-//   sur cette guerre seulement (game.warFocus) et caméra sur le front ;
+//   morts et villages pris de chaque camp, qui a l'avantage. Toucher une guerre : caméra sur
+//   le front ;
 // - les dernières guerres terminées, avec leur vainqueur.
-// Quand la vue guerre est active, une étiquette rouge en haut à droite permet de la quitter.
 export class WarPanel {
   constructor(game) {
     this.game = game;
-    this.viewBtn = el('button', { class: 'btn war-view', onclick: () => this.setView(!game.warView) });
-    this.focusRow = el('div', { class: 'war-focus hidden' });
     this.list = el('div', { class: 'realm-list' });
     this.root = el('div', { class: 'panel realm-panel war-panel hidden' }, [
       el('div', { class: 'realm-head' }, [el('b', { text: 'Guerres' }), el('button', { class: 'card-close', text: '×', onclick: () => this.hide() })]),
-      this.viewBtn,
-      this.focusRow,
       this.list,
     ]);
-    this.pillTxt = el('span');
-    this.pill = el('button', { class: 'war-pill hidden', onclick: () => this.setView(false) }, [
-      el('img', { src: ICON_URL.war, alt: '' }), this.pillTxt, el('img', { class: 'x', src: ICON_URL.close, alt: 'Quitter' }),
-    ]);
-    game.ui.append(this.root, this.pill);
+    game.ui.append(this.root);
     this.sig = '';
     setInterval(() => this.refresh(), 1000);
   }
@@ -34,14 +23,6 @@ export class WarPanel {
   toggle() { this.isOpen ? this.hide() : this.show(); }
   show() { this.game.realms.hide(); this.root.classList.remove('hidden'); this.sig = ''; this.refresh(); }
   hide() { this.root.classList.add('hidden'); }
-
-  setView(on, focus = null) {
-    const g = this.game;
-    g.warView = on;
-    g.warFocus = on ? focus : null;
-    this.sig = '';
-    this.refresh();
-  }
 
   wars() {
     const D = this.game.diplomacy;
@@ -60,7 +41,6 @@ export class WarPanel {
   }
 
   goTo(r) {
-    this.setView(true, r);
     const p = this.front(r);
     if (p) this.game.camera.glideTo(p.x, p.y);
     this.hide();
@@ -80,22 +60,11 @@ export class WarPanel {
 
   refresh() {
     const g = this.game;
-    // étiquette de la vue guerre
-    if (g.warFocus && g.warFocus.state !== 'war') g.warFocus = null;
-    this.pill.classList.toggle('hidden', !g.warView || g.mode !== 'play');
-    this.pillTxt.textContent = g.warFocus ? `${g.warFocus.a.name} / ${g.warFocus.b.name}` : 'Vue guerre';
     if (!this.isOpen) return;
     const wars = this.wars(), D = g.diplomacy;
-    const sig = `${g.warView}|${g.warFocus ? g.warFocus.a.id + '-' + g.warFocus.b.id : ''}|${(D.past || []).length}|` + wars.map((r) => `${r.a.id}-${r.b.id}:${JSON.stringify(r.dead || {})}:${JSON.stringify(r.taken || {})}:${D.power(r.a)}:${D.power(r.b)}`).join('|') + g.clock.year;
+    const sig = `${(D.past || []).length}|` + wars.map((r) => `${r.a.id}-${r.b.id}:${JSON.stringify(r.dead || {})}:${JSON.stringify(r.taken || {})}:${D.power(r.a)}:${D.power(r.b)}`).join('|') + g.clock.year;
     if (sig === this.sig) return;
     this.sig = sig;
-    this.viewBtn.textContent = g.warView ? 'Vue guerre : activée' : 'Vue guerre : désactivée';
-    this.viewBtn.classList.toggle('green', g.warView);
-    if (g.warFocus) {
-      this.focusRow.replaceChildren('Seulement : ', this.name(g.warFocus.a), ' contre ', this.name(g.warFocus.b), ' ',
-        el('button', { class: 'btn war-all', text: 'Tout montrer', onclick: () => this.setView(true) }));
-      this.focusRow.classList.remove('hidden');
-    } else this.focusRow.classList.add('hidden');
 
     const rows = [];
     rows.push(el('div', { class: 'realm-title', text: `Guerres en cours (${wars.length})` }));
@@ -128,8 +97,7 @@ export class WarPanel {
     bar.children[0].style.cssText = `width:${Math.round(share * 100)}%;background:${att.color}`;
     bar.children[1].style.cssText = `width:${100 - Math.round(share * 100)}%;background:${def.color}`;
     const years = y - r.since;
-    const focused = g.warFocus === r;
-    return el('div', { class: `inset war-row${focused ? ' on' : ''}`, onclick: () => this.goTo(r) }, [
+    return el('div', { class: 'inset war-row', onclick: () => this.goTo(r) }, [
       el('div', { class: 'war-sides' }, [
         this.flag(att),
         el('div', { class: 'war-mid' }, [

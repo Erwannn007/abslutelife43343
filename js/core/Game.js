@@ -154,8 +154,6 @@ export class Game {
     this.nemesis.clear();
     this.peoples.reset();
     if (this.realmTip) this.realmTip.clear();
-    this.warView = false;   // vue guerre : la carte ne montre que les guerres (WarMarks)
-    this.warFocus = null;   // relation { a, b } : une seule guerre
     this.renderer.setWorld(world);
     this.grid.resize(world.w, world.h);
     this.fauna.reset(world);
@@ -224,8 +222,6 @@ export class Game {
     this.card.show(null);
     this.realms.hide();
     this.wars.hide();
-    this.warView = false;
-    this.warFocus = null;
     deserialize(this, bytes);
     this.navy.reset(this.world); // îles et mers ; personne n'est resté en mer
     this.enterPlay();

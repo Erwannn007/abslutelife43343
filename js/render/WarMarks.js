@@ -1,8 +1,7 @@
 import { makeBuffer, outlineBuffer } from './raster.js';
 
 // Marques de guerre, dessinées à l'écran (taille fixe, lisibles de très loin).
-// Toujours visibles (en « vue guerre », bouton épées / fenêtre des guerres, la carte
-// s'assombrit en plus pour les faire ressortir) :
+// Toujours visibles :
 // - UNE flèche par campagne, du village de l'attaquant jusqu'au village du défenseur (toutes
 //   ses armées réunies), couleur du royaume, épaisseur selon le nombre de guerriers, ce nombre
 //   écrit à la queue de la flèche ;
@@ -11,7 +10,6 @@ import { makeBuffer, outlineBuffer } from './raster.js';
 // - vue de carte : fil pointillé rouge entre les capitales en guerre ;
 // - hors de l'écran : au plus EDGE_MAX flèches au bord (sièges, batailles) ; les toucher fait
 //   glisser la caméra (`edgeAt`).
-// game.warFocus = relation { a, b } : on ne montre que cette guerre (fenêtre des guerres).
 // Les chasses aux esclaves n'ont pas de flèche (elles restent dans la chronique).
 // Pixel art : tout est fait de blocs (aucun trait lissé), contour sombre.
 
@@ -152,27 +150,18 @@ export class WarMarks {
     if (fade > 0.02 || fresh) this.camps = this.campaigns(game);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    const F = game.warFocus && game.warFocus.state === 'war' ? game.warFocus : null;
-    const inFocus = (k) => !F || k === F.a || k === F.b;
     const camps = this.camps.filter((e) => (e.r.kind === 'war' || e.r.kind === 'pillage') && e.r.target && !e.r.target.dead);
     const kOf = (r) => (r.kind === 'war' ? r.k : r.from && r.from.kingdom);
     // villages visés : assiégés / mis à sac
     const hit = new Map(); // village → { on }
     for (const e of camps) {
-      if (!inFocus(kOf(e.r)) && !inFocus(e.r.target.kingdom)) continue;
       const h = hit.get(e.r.target) || { on: false };
       if (e.r.target.siege || e.r.sacked) h.on = true;
       hit.set(e.r.target, h);
     }
     const flame = () => this.icon(Math.floor(performance.now() / 160) % 2 ? 'flame1' : 'flame0');
 
-    // ---- vue guerre : la carte s'assombrit un peu, les guerres ressortent
-    if (game.warView) {
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = 'rgba(8, 8, 12, 0.32)';
-      ctx.fillRect(0, 0, W, H);
-    }
-    if (!overview) this.drawEdges(ctx, world, left, top, z, dpr, u, W, H, pulse, inFocus);
+    if (!overview) this.drawEdges(ctx, world, left, top, z, dpr, u, W, H, pulse);
     if (fade <= 0.02) { ctx.restore(); return; }
     ctx.globalAlpha = fade;
 
@@ -180,7 +169,6 @@ export class WarMarks {
     if (overview) {
       for (const r of game.diplomacy.rels.values()) {
         if (r.state !== 'war' || r.a.fallen || r.b.fallen || !r.a.capital || !r.b.capital || r.a.capital.dead || r.b.capital.dead) continue;
-        if (F && r !== F) continue;
         const [x0, y0] = P(r.a.capital), [x1, y1] = P(r.b.capital);
         this.line(ctx, x0, y0, x1, y1, u, 1, '#c42838', '#2a0a0e', 0, 0.55, W, H, 3, 3);
       }
@@ -191,7 +179,6 @@ export class WarMarks {
     const fronts = new Map();
     for (const e of camps) {
       const k = kOf(e.r);
-      if (!inFocus(k)) continue;
       const key = `${k ? k.id : 'x'}|${e.r.target.id}`;
       let f = fronts.get(key);
       if (!f) fronts.set(key, (f = { k, r: e.r, target: e.r.target, n: 0 }));
@@ -257,7 +244,7 @@ export class WarMarks {
   }
 
   // ---- flèches au bord de l'écran : ce qui se passe hors du champ
-  drawEdges(ctx, world, left, top, z, dpr, u, W, H, pulse, inFocus = () => true) {
+  drawEdges(ctx, world, left, top, z, dpr, u, W, H, pulse) {
     const S = (x, y) => [(x - left) * z, (y - top) * z];
     const iso = (c) => [(c.tx - c.ty) * 16, (c.tx + c.ty + 1) * 8 - world.level(c.tx, c.ty) * 8];
     const x0 = EDGE.side * dpr, x1 = W - EDGE.side * dpr, y0 = EDGE.top * dpr, y1 = H - EDGE.bottom * dpr;
@@ -269,7 +256,6 @@ export class WarMarks {
     for (const e of this.camps) {
       const r = e.r, c = r.target;
       if ((r.kind !== 'war' && r.kind !== 'pillage') || c.dead || seen.has(c) || !(c.siege || r.sacked)) continue;
-      if (!inFocus(r.kind === 'war' ? r.k : r.from && r.from.kingdom) && !inFocus(c.kingdom)) continue;
       seen.add(c);
       const [wx, wy] = iso(c);
       cand.push({ kind: 'siege', wx, wy, pri: 300 });

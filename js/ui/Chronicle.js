@@ -1,3 +1,4 @@
+import { prefs } from '../core/prefs.js';
 import { el } from './dom.js';
 import { AGES, TECHS } from '../entities/tech.js';
 import { ICON_URL } from './theme.js';
@@ -396,8 +397,9 @@ export class Chronicle {
     if (b.line !== this.root.firstChild && b.n % 5 === 0) this.root.prepend(b.line); // grande bataille : remonte
   }
 
-  // ---- annonce au centre (événements majeurs)
+  // ---- petite annonce en haut de l'écran (événements majeurs), sous la date
   announce(title, tone, parts, at) {
+    if (!prefs.heralds) return; // réglage du menu : annonces coupées
     if (this.heralds.length >= HERALD_QUEUE) this.heralds.shift();
     const copy = parts.map((p) => (typeof p === 'string' ? p : p.cloneNode(true)));
     this.heralds.push({ title, tone: tone || 'gold', parts: copy, at });
@@ -408,16 +410,19 @@ export class Chronicle {
     const h = this.heralds.shift();
     this.herald = h || null;
     const E = this.heraldEl;
+    if (!h) this.root.style.top = '';
     if (!h) { E.classList.add('hidden'); return; }
     const fresh = el('div', { class: `herald panel ${h.tone === 'gold' ? 'gold' : ''} tone-${h.tone}` }, [
-      el('div', { class: 'herald-title', text: h.title.toUpperCase() }),
-      el('div', { class: 'inset herald-sub' }, h.parts),
+      el('span', { class: 'herald-title', text: h.title.toUpperCase() }),
+      el('span', { class: 'herald-sub' }, h.parts),
     ]);
     h.t = HERALD_TIME;
     this.goes(fresh, h.at);
     fresh.addEventListener('click', () => { if (this.herald === h) h.t = Math.min(h.t, 0.3); });
     E.replaceWith(fresh);
     this.heraldEl = fresh;
+    // la chronique passe sous l'annonce le temps qu'elle reste
+    requestAnimationFrame(() => { if (this.heraldEl === fresh) this.root.style.top = `${Math.round(fresh.getBoundingClientRect().bottom + 4)}px`; });
   }
 
   // Temps qui passe (réel, gelé quand la partie est en pause) : effacements.
@@ -447,6 +452,7 @@ export class Chronicle {
     this.heralds = [];
     this.herald = null;
     this.heraldEl.classList.add('hidden');
+    this.root.style.top = '';
   }
   show() { this.root.classList.remove('hidden'); }
   hide() { this.root.classList.add('hidden'); this.heraldEl.classList.add('hidden'); this.heralds = []; this.herald = null; }
