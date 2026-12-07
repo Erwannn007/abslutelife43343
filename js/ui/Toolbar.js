@@ -15,7 +15,10 @@ export class Toolbar {
     this.slots = new Map(); // outil → { btn, img }
     const slot = (tool) => {
       const img = el('img', { src: tool.icon(game), alt: tool.label });
-      const btn = el('button', { class: 'pslot', title: tool.label, onclick: () => this.select(tool) }, [img]);
+      const btn = el('button', { class: 'pslot', onclick: () => this.select(tool) }, [img]);
+      // survol à la souris : le nom du pouvoir s'affiche tant que le pointeur reste dessus
+      btn.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.renderTag(tool, true); });
+      btn.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') this.tag.classList.add('hidden'); });
       this.slots.set(tool, { btn, img });
       return btn;
     };
@@ -113,8 +116,7 @@ export class Toolbar {
     this.levelTxt.textContent = n ? `Niv ${n}` : 'Villag.';
   }
 
-  renderTag() {
-    const t = this.game.tool;
+  renderTag(t = this.game.tool, hover = false) {
     const n = this.game.spawnLevel;
     const lvl = t.type ? ` · ${n ? t.type.levels[n - 1].title : 'Villageois'}` : '';
     const cat = this.cats.find((c) => c.tools.includes(t));
@@ -124,7 +126,7 @@ export class Toolbar {
     void this.tag.offsetWidth;
     this.tag.classList.add('pop');
     clearTimeout(this.tagTimer);
-    this.tagTimer = setTimeout(() => this.tag.classList.add('hidden'), 2600);
+    if (!hover) this.tagTimer = setTimeout(() => this.tag.classList.add('hidden'), 2600);
   }
 
   select(tool) {

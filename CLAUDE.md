@@ -560,7 +560,7 @@ anthracite pleine largeur (`.hotbar`), onglets d'icônes centrés au-dessus (`.t
 rouge), gros bouton rouge « retour » à gauche (`.back-btn` = `PAN`), pouvoirs sur deux rangées
 regroupés par familles (`.tool-group` dans `.tool-page` qui défile ; `groups: [n, …]` = tailles des
 familles), pouvoir choisi encadré de rouge et rappelé à gauche de l'écran avec une croix rouge
-(`.tool-current`) ; son nom apparaît un instant au-dessus (`.tool-tag`).
+(`.tool-current`) ; son nom apparaît un instant au-dessus (`.tool-tag`), et tant que la souris survole un pouvoir.
 `buildCategories()` renvoie `{ id, label, icon, level?, brush?, groups?, tools }` : `terrain` (peindre
 les 7 sols, relever / creuser, taille du pinceau `game.brushSize` → `BRUSH_SIZES`, outils
 `terrainTool({ cell })`), `peoples` (+ sélecteur de niveau), `animals`, `nature` (planter : `world.setObj`, défricher), `powers` (foudre
