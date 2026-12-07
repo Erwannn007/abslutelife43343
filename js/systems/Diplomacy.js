@@ -45,7 +45,18 @@ export class Diplomacy {
     });
   }
 
-  clear() { this.rels.clear(); this.gen++; this.t = 0; }
+  clear() { this.rels.clear(); this.gen++; this.t = 0; this.past = []; }
+
+  // Fin d'une guerre : on la garde dans l'histoire (fenêtre des guerres, 12 dernières).
+  endWar(r) {
+    if (r.state !== 'war') return;
+    const d = r.dead || {}, t = r.taken || {}, score = (k, o) => (t[k.id] || 0) * 10 + (d[o.id] || 0) - (d[k.id] || 0);
+    const sa = score(r.a, r.b) + (r.b.fallen ? 100 : 0), sb = score(r.b, r.a) + (r.a.fallen ? 100 : 0);
+    const winner = Math.abs(sa - sb) < 3 ? null : sa > sb ? r.a : r.b;
+    if (!this.past) this.past = [];
+    this.past.unshift({ a: r.a, b: r.b, since: r.since, end: this.game.clock.year, dead: { ...d }, taken: { ...t }, winner });
+    if (this.past.length > 12) this.past.length = 12;
+  }
 
   kOf(u) { return u && u.home && !u.home.dead ? u.home.kingdom : null; }
 
@@ -106,7 +117,11 @@ export class Diplomacy {
 
   onDeath(victim, killer) {
     const kv = this.kOf(victim), kk = this.kOf(killer);
-    if (kv && kk && kv !== kk) { const r = this.rel(kv, kk); r.opinion = Math.max(-100, r.opinion - 3); if (r.state === 'war') r.losses++; }
+    if (kv && kk && kv !== kk) {
+      const r = this.rel(kv, kk);
+      r.opinion = Math.max(-100, r.opinion - 3);
+      if (r.state === 'war') { r.losses++; if (!r.dead) r.dead = {}; r.dead[kv.id] = (r.dead[kv.id] || 0) + 1; }
+    }
   }
 
   power(k) { return k.members().filter((m) => m.role === 'soldier').length; }
@@ -160,15 +175,18 @@ export class Diplomacy {
     r.startT = this.game.time;
     r.losses = 0;
     r.attacker = att;
+    r.dead = {};   // morts de chaque camp (id du royaume → nombre), pour la fenêtre des guerres
+    r.taken = {};  // villages pris par chaque camp
     this.emit('declare', { a: att, b: def });
     // les alliés du défenseur entrent en guerre à ses côtés
     for (const x of this.relationsOf(def)) if (x.state === 'alliance' && x.other !== att) {
       const r2 = this.rel(x.other, att);
-      if (r2.state !== 'war') { r2.state = 'war'; r2.since = r.since; r2.startT = r.startT; r2.losses = 0; this.emit('join', { a: x.other, b: att, ally: def }); }
+      if (r2.state !== 'war') { r2.state = 'war'; r2.since = r.since; r2.startT = r.startT; r2.losses = 0; r2.attacker = att; r2.dead = {}; r2.taken = {}; this.emit('join', { a: x.other, b: att, ally: def }); }
     }
   }
 
   peace(r) {
+    this.endWar(r);
     r.state = 'peace';
     r.since = this.game.clock.year;
     r.truce = r.since + 2;
@@ -188,7 +206,7 @@ export class Diplomacy {
     for (const u of g.units) if (u.raid && u.raid.kind === 'war') camps.set(u.raid, true);
     for (const c of camps.keys()) this.updateCampaign(c, step);
     for (const r of this.rels.values()) {
-      if (r.state !== 'war' || r.a.fallen || r.b.fallen) { if (r.state === 'war' && (r.a.fallen || r.b.fallen)) r.state = 'peace'; continue; }
+      if (r.state !== 'war' || r.a.fallen || r.b.fallen) { if (r.state === 'war' && (r.a.fallen || r.b.fallen)) { this.endWar(r); r.state = 'peace'; } continue; }
       for (const k of [r.a, r.b]) this.maybeMarch(k, k === r.a ? r.b : r.a);
     }
     // duels : ils durent un temps
@@ -326,6 +344,8 @@ export class Diplomacy {
     g.world.ownerVersion++;
     g.nemesis.addRenown(by, 40);
     if (by) { by.deeds.conquests = (by.deeds.conquests || 0) + 1; }
+    const wr = this.rel(k, old);
+    if (wr.state === 'war') { if (!wr.taken) wr.taken = {}; wr.taken[k.id] = (wr.taken[k.id] || 0) + 1; }
     this.emit('conquest', { c, k, old, u: by });
     if (!old.settlements.length) {
       old.fallen = true;

@@ -1,14 +1,18 @@
 import { makeBuffer, outlineBuffer } from './raster.js';
 
-// Marques de guerre façon WorldBox, dessinées à l'écran (taille fixe, lisibles de très loin) :
-// - une flèche en chevrons, couleur du royaume, de chaque armée en campagne vers sa cible,
-//   avec un écusson (épées croisées + nombre de guerriers) sur l'armée ;
-// - chasses aux esclaves : flèche plus fine avec une chaîne ;
+// Marques de guerre, dessinées à l'écran (taille fixe, lisibles de très loin).
+// Hors « vue guerre » (game.warView faux) : presque rien, une petite flamme sur les villages
+// assiégés ou mis à sac. En vue guerre (bouton épées, fenêtre des guerres) : la carte
+// s'assombrit un peu et l'on voit :
+// - UNE flèche par campagne (royaume → village visé, toutes ses armées réunies), couleur du
+//   royaume, épaisseur selon le nombre de guerriers, ce nombre écrit à la queue de la flèche ;
 // - village assiégé : flammes et anneau rouge qui bat ;
-// - mêlées : épées croisées sur fond d'éclat rouge, tenues 2 s après le dernier coup ;
+// - les vraies batailles seulement (BIG_BATTLE combattants ou plus) : épées croisées ;
 // - vue de carte : fil pointillé rouge entre les capitales en guerre ;
-// - hors de l'écran : flèches au bord (sièges, grandes mêlées, armées en marche), à toutes les
-//   distances de zoom sauf la vue de carte ; les toucher fait glisser la caméra (`edgeAt`).
+// - hors de l'écran : au plus EDGE_MAX flèches au bord (sièges, batailles) ; les toucher fait
+//   glisser la caméra (`edgeAt`).
+// game.warFocus = relation { a, b } : on ne montre que cette guerre (fenêtre des guerres).
+// Les chasses aux esclaves n'ont pas de flèche (elles restent dans la chronique).
 // Pixel art : tout est fait de blocs (aucun trait lissé), contour sombre.
 
 const PAL = {
@@ -54,16 +58,6 @@ const ART = {
     '.rRoyoRr.',
     '..rrrrr..',
   ],
-  chain: [
-    '.cc......',
-    'c..c.....',
-    'c..Ccc...',
-    '.cCc..c..',
-    '...c..Ccc',
-    '....cCc..c',
-    '......c..c',
-    '.......cc.',
-  ],
 };
 
 function bake(name) {
@@ -80,9 +74,8 @@ const BATTLE_CELL = 6;   // cases : regroupement des mêlées
 const BATTLE_HOLD = 2;   // secondes : une mêlée reste marquée après le dernier coup
 // Flèches de bord : zone libre de l'écran (px CSS : HUD en haut, barre d'outils en bas)
 const EDGE = { top: 70, bottom: 160, side: 20 };
-const EDGE_MAX = 7;        // flèches au plus
-const EDGE_BATTLE = 3;     // combattants pour signaler une mêlée
-const EDGE_ARMY = 3;       // guerriers pour signaler une armée en marche
+const EDGE_MAX = 3;        // flèches au plus
+const BIG_BATTLE = 8;      // combattants pour qu'une mêlée soit marquée comme bataille
 
 export class WarMarks {
   constructor() {
@@ -101,7 +94,7 @@ export class WarMarks {
   // Royaumes actuellement en guerre (pour l'icône sur les fanions).
   warring(game) {
     const out = new Set(), D = game.diplomacy;
-    if (!D) return out;
+    if (!D || !game.warView) return out;
     for (const r of D.rels.values()) if (r.state === 'war' && !r.a.fallen && !r.b.fallen) { out.add(r.a); out.add(r.b); }
     return out;
   }
@@ -159,7 +152,37 @@ export class WarMarks {
     if (fade > 0.02 || fresh) this.camps = this.campaigns(game);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    if (!overview) this.drawEdges(ctx, world, left, top, z, dpr, u, W, H, pulse);
+    const F = game.warFocus && game.warFocus.state === 'war' ? game.warFocus : null;
+    const inFocus = (k) => !F || k === F.a || k === F.b;
+    const camps = this.camps.filter((e) => (e.r.kind === 'war' || e.r.kind === 'pillage') && e.r.target && !e.r.target.dead);
+    const kOf = (r) => (r.kind === 'war' ? r.k : r.from && r.from.kingdom);
+    // villages visés : assiégés / mis à sac
+    const hit = new Map(); // village → { on }
+    for (const e of camps) {
+      if (!inFocus(kOf(e.r)) && !inFocus(e.r.target.kingdom)) continue;
+      const h = hit.get(e.r.target) || { on: false };
+      if (e.r.target.siege || e.r.sacked) h.on = true;
+      hit.set(e.r.target, h);
+    }
+    const flame = () => this.icon(Math.floor(performance.now() / 160) % 2 ? 'flame1' : 'flame0');
+
+    // ---- hors vue guerre : seulement une petite flamme sur les villages assiégés
+    if (!game.warView) {
+      if (!overview) for (const [c, h] of hit) {
+        if (!h.on) continue;
+        const [cx, cy] = P(c);
+        if (cx < -40 || cy < -40 || cx > W + 40 || cy > H + 40) continue;
+        this.stamp(ctx, flame(), cx, cy - Math.max(8 * u, c.radius * 8 * z) - 2 * u, u, W, H);
+      }
+      ctx.restore();
+      return;
+    }
+
+    // ---- vue guerre : la carte s'assombrit, les guerres ressortent
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(8, 8, 12, 0.32)';
+    ctx.fillRect(0, 0, W, H);
+    if (!overview) this.drawEdges(ctx, world, left, top, z, dpr, u, W, H, pulse, inFocus);
     if (fade <= 0.02) { ctx.restore(); return; }
     ctx.globalAlpha = fade;
 
@@ -167,59 +190,77 @@ export class WarMarks {
     if (overview) {
       for (const r of game.diplomacy.rels.values()) {
         if (r.state !== 'war' || r.a.fallen || r.b.fallen || !r.a.capital || !r.b.capital || r.a.capital.dead || r.b.capital.dead) continue;
+        if (F && r !== F) continue;
         const [x0, y0] = P(r.a.capital), [x1, y1] = P(r.b.capital);
         this.line(ctx, x0, y0, x1, y1, u, 1, '#c42838', '#2a0a0e', 0, 0.55, W, H, 3, 3);
       }
     }
 
-    // flèches des campagnes
-    const camps = this.camps;
+    // une flèche par campagne : toutes les armées d'un royaume vers un même village
+    const fronts = new Map();
     for (const e of camps) {
-      const r = e.r, war = r.kind === 'war' || r.kind === 'pillage', k = r.kind === 'war' ? r.k : r.from && r.from.kingdom; // raid viking : comme une armée
-      const col = (k && k.color) || '#c42838';
-      const [ax, ay] = S(e.x, e.y), [tx, ty] = P(r.target);
+      const k = kOf(e.r);
+      if (!inFocus(k)) continue;
+      const key = `${k ? k.id : 'x'}|${e.r.target.id}`;
+      let f = fronts.get(key);
+      if (!f) fronts.set(key, (f = { k, target: e.r.target, x: 0, y: 0, n: 0 }));
+      f.x += e.x * e.n; f.y += e.y * e.n; f.n += e.n;
+    }
+    for (const f of fronts.values()) {
+      const col = (f.k && f.k.color) || '#c42838';
+      const [ax, ay] = S(f.x / f.n, f.y / f.n), [tx, ty] = P(f.target);
       const d = Math.hypot(tx - ax, ty - ay), gap = 14 * u;
+      const th = f.n < 6 ? 2 : f.n < 15 ? 3 : 4; // épaisseur selon l'armée
       if (d > gap * 2) {
-        const f0 = (8 * u) / d, f1 = 1 - gap / d;
+        const f0 = (6 * u) / d, f1 = 1 - gap / d;
         const x0 = ax + (tx - ax) * f0, y0 = ay + (ty - ay) * f0, x1 = ax + (tx - ax) * f1, y1 = ay + (ty - ay) * f1;
-        this.line(ctx, x0, y0, x1, y1, u, war ? 2 : 1, col, '#1c140e', performance.now() / 1000 * (war ? 10 : 7), 1, W, H, 4, 2);
-        this.head(ctx, x1, y1, (tx - ax) / d, (ty - ay) / d, u, war ? 1 : 0.7, col);
+        this.line(ctx, x0, y0, x1, y1, u, th, col, '#141416', performance.now() / 1000 * 8, 1, W, H, 5, 2);
+        this.head(ctx, x1, y1, (tx - ax) / d, (ty - ay) / d, u, 0.8 + th * 0.2, col);
       }
-      if (war) this.badge(ctx, ax, ay - 10 * u, u, k, e.n, W, H);
-      else this.stamp(ctx, this.icon('chain'), ax, ay - 8 * u, u, W, H);
+      this.count(ctx, ax, ay, u, f.n, col, W, H);
     }
 
     // villages assiégés : anneau rouge qui bat + flammes
-    const hit = new Set();
-    const sacked = new Set(); // pillé par les Vikings : flammes comme pendant un siège
-    for (const e of camps) if (e.r.kind === 'war' || e.r.kind === 'pillage') { hit.add(e.r.target); if (e.r.sacked) sacked.add(e.r.target); }
-    for (const c of hit) {
-      if (c.dead) continue;
+    for (const [c, h] of hit) {
       const [cx, cy] = P(c);
       if (cx < -80 || cy < -80 || cx > W + 80 || cy > H + 80) continue;
-      const R = Math.max(10 * u, c.radius * 16 * z), on = c.siege || sacked.has(c);
-      ctx.globalAlpha = fade * (on ? 0.6 + 0.4 * pulse : 0.45 + 0.3 * pulse);
-      this.ring(ctx, cx, cy, R, R / 2, u, on ? '#ec5a5e' : '#c42838');
+      const R = Math.max(10 * u, c.radius * 16 * z);
+      ctx.globalAlpha = fade * (h.on ? 0.6 + 0.4 * pulse : 0.4 + 0.25 * pulse);
+      this.ring(ctx, cx, cy, R, R / 2, u, h.on ? '#ec5a5e' : '#c42838');
       ctx.globalAlpha = fade;
-      if (on) this.stamp(ctx, this.icon(Math.floor(performance.now() / 160) % 2 ? 'flame1' : 'flame0'), cx, cy - R / 2 - 2 * u, u, W, H);
+      if (h.on) this.stamp(ctx, flame(), cx, cy - R / 2 - 2 * u, u, W, H);
     }
 
-    // mêlées
+    // les vraies batailles seulement
     for (const b of this.battles.values()) {
-      if (!b.cnt) continue;
+      if (b.cnt < BIG_BATTLE) continue;
       const [bx, by] = S(b.x, b.y);
       if (bx < -60 || by < -60 || bx > W + 60 || by > H + 60) continue;
-      const big = b.cnt >= 6, s = big ? u + Math.max(1, u >> 1) : u;
+      const s = u + Math.max(1, u >> 1);
       ctx.globalAlpha = fade * (0.35 + 0.35 * pulse);
-      this.burst(ctx, bx, by - 6 * s, (big ? 10 : 8) * s, u);
+      this.burst(ctx, bx, by - 6 * s, 10 * s, u);
       ctx.globalAlpha = fade;
       this.stamp(ctx, this.icon('swords'), bx, by - 6 * s, s, W, H);
     }
     ctx.restore();
   }
 
+  // nombre de guerriers d'une campagne : plaque sombre liserée de la couleur du royaume
+  count(ctx, x, y, u, n, col, W, H) {
+    if (x < -60 || y < -60 || x > W + 60 || y > H + 60) return;
+    const fs = Math.round(5 * u), t = String(n);
+    ctx.font = `700 ${fs}px Silkscreen, monospace`;
+    const tw = Math.ceil(ctx.measureText(t).width), w = tw + 6 * u, h = fs + 4 * u;
+    const x0 = Math.round((x - w / 2) / u) * u, y0 = Math.round((y - h / 2) / u) * u;
+    ctx.fillStyle = '#141416'; ctx.fillRect(x0 - u, y0 - u, w + 2 * u, h + 2 * u);
+    ctx.fillStyle = col; ctx.fillRect(x0, y0, w, h);
+    ctx.fillStyle = '#26262a'; ctx.fillRect(x0 + u, y0 + u, w - 2 * u, h - 2 * u);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff'; ctx.fillText(t, x0 + w / 2, y0 + h / 2 + Math.round(u / 2));
+  }
+
   // ---- flèches au bord de l'écran : ce qui se passe hors du champ
-  drawEdges(ctx, world, left, top, z, dpr, u, W, H, pulse) {
+  drawEdges(ctx, world, left, top, z, dpr, u, W, H, pulse, inFocus = () => true) {
     const S = (x, y) => [(x - left) * z, (y - top) * z];
     const iso = (c) => [(c.tx - c.ty) * 16, (c.tx + c.ty + 1) * 8 - world.level(c.tx, c.ty) * 8];
     const x0 = EDGE.side * dpr, x1 = W - EDGE.side * dpr, y0 = EDGE.top * dpr, y1 = H - EDGE.bottom * dpr;
@@ -231,18 +272,13 @@ export class WarMarks {
     for (const e of this.camps) {
       const r = e.r, c = r.target;
       if ((r.kind !== 'war' && r.kind !== 'pillage') || c.dead || seen.has(c) || !(c.siege || r.sacked)) continue;
+      if (!inFocus(r.kind === 'war' ? r.k : r.from && r.from.kingdom) && !inFocus(c.kingdom)) continue;
       seen.add(c);
       const [wx, wy] = iso(c);
       cand.push({ kind: 'siege', wx, wy, pri: 300 });
     }
-    // grandes mêlées
-    for (const b of this.battles.values()) if (b.cnt >= EDGE_BATTLE) cand.push({ kind: 'battle', wx: b.x, wy: b.y, pri: 200 + b.cnt, big: b.cnt >= 6 });
-    // armées en marche
-    for (const e of this.camps) {
-      if ((e.r.kind !== 'war' && e.r.kind !== 'pillage') || e.n < EDGE_ARMY) continue;
-      const k = e.r.kind === 'war' ? e.r.k : e.r.from && e.r.from.kingdom;
-      cand.push({ kind: 'army', wx: e.x, wy: e.y, pri: 100 + e.n, k, n: e.n });
-    }
+    // vraies batailles
+    for (const b of this.battles.values()) if (b.cnt >= BIG_BATTLE) cand.push({ kind: 'battle', wx: b.x, wy: b.y, pri: 200 + b.cnt, big: true });
     if (!cand.length) return;
     cand.sort((a, b) => b.pri - a.pri);
     u += Math.max(1, u >> 1); // plus gros que les marques sur la carte : il faut les toucher du doigt
@@ -264,10 +300,9 @@ export class WarMarks {
 
   // une flèche de bord : plaque (icône) + pointe vers la cible
   edgeMark(ctx, c, x, y, ux, uy, u, W, H, pulse) {
-    const col = c.kind === 'army' ? (c.k && c.k.color) || '#c42838' : c.kind === 'siege' ? '#ff9632' : '#ec5a5e';
+    const col = c.kind === 'siege' ? '#ff9632' : '#ec5a5e';
     const bob = Math.round(pulse * 2) * u; // la pointe bat vers le bord
     this.head(ctx, x + ux * (10 * u + bob), y + uy * (10 * u + bob), ux, uy, u, 1.1, col);
-    if (c.kind === 'army') { this.badge(ctx, x, y, u, c.k, c.n, W, H); return; }
     // plaque sombre en losange, puis l'icône
     // (plaque et éclat dessinés une fois par taille, puis recopiés)
     const P = this.plate(u), o = P.half, px = Math.round(x / u) * u - o, py = Math.round(y / u) * u - o;
@@ -399,29 +434,6 @@ export class WarMarks {
       const w = r2 - Math.abs(y);
       ctx.fillRect(Math.round((cx - w) / u) * u, Math.round((cy + y) / u) * u, Math.round((w * 2) / u) * u + u, u);
     }
-  }
-
-  // écusson d'armée : bannière du royaume, épées croisées, nombre de guerriers
-  badge(ctx, x, y, u, k, n, W, H) {
-    if (x < -60 || y < -60 || x > W + 60 || y > H + 60) return;
-    const [dark, mid, base, light] = k && k.banner ? k.banner : ['#4a0c14', '#8a1626', '#c42838', '#ec5a5e'];
-    const bw = 15 * u, bh = 15 * u, x0 = Math.round(x - bw / 2), y0 = Math.round(y - bh / 2);
-    ctx.fillStyle = '#1c140e'; ctx.fillRect(x0 - u, y0 - u, bw + 2 * u, bh + 2 * u);
-    ctx.fillRect(x0 + 4 * u, y0 + bh + u, bw - 8 * u, u); ctx.fillRect(x0 + 6 * u, y0 + bh + 2 * u, bw - 12 * u, u);
-    ctx.fillStyle = dark; ctx.fillRect(x0, y0, bw, bh);
-    ctx.fillStyle = mid; ctx.fillRect(x0 + u, y0 + u, bw - 2 * u, bh - 2 * u);
-    ctx.fillStyle = base; ctx.fillRect(x0 + u, y0 + u, bw - 2 * u, u);
-    ctx.fillStyle = light; ctx.fillRect(x0 + 2 * u, y0 + u, bw - 4 * u, Math.max(1, u >> 1));
-    ctx.fillStyle = mid; ctx.fillRect(x0 + 4 * u, y0 + bh, bw - 8 * u, u); ctx.fillRect(x0 + 6 * u, y0 + bh + u, bw - 12 * u, u);
-    this.stamp(ctx, this.icon('swords'), x, y, u, W, H);
-    // nombre de guerriers, à droite
-    const fs = Math.round(5 * u);
-    ctx.font = `700 ${fs}px Silkscreen, monospace`;
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    ctx.lineWidth = u; ctx.strokeStyle = '#1c140e';
-    const tx = x0 + bw + 2 * u, ty = y0 + bh / 2;
-    ctx.strokeText(String(n), tx, ty);
-    ctx.fillStyle = '#ffe07a'; ctx.fillText(String(n), tx, ty);
   }
 
   // petite icône « en guerre » à côté d'un fanion

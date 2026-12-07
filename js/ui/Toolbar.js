@@ -3,10 +3,11 @@ import { MAX_LEVEL } from '../entities/unitTypes.js';
 import { ICON_URL } from './theme.js';
 import { BRUSH_SIZES, undoTerrain, undoCount } from '../tools/tools.js';
 
-// Barre de pouvoirs du bas, façon WorldBox : une rangée d'onglets de catégories
-// (Terrain, Peuples, Animaux, Nature, Pouvoirs), puis la planche des outils de la catégorie ouverte.
-// « Regarder » reste toujours en tête ; le sélecteur de niveau n'apparaît qu'avec les peuples,
-// celui de la taille du pinceau qu'avec le terrain.
+// Barre de pouvoirs du bas, copiée de WorldBox : bande anthracite sur toute la largeur, onglets
+// d'icônes centrés posés dessus (rouge = ouvert), gros bouton rouge « retour » à gauche (revient à
+// « Regarder »), pouvoirs sur deux rangées rangés par familles (`groups` de la catégorie).
+// Le pouvoir choisi est rappelé sur le bord gauche de l'écran, avec une croix rouge pour le lâcher.
+// Le sélecteur de niveau n'apparaît qu'avec les peuples, la taille du pinceau qu'avec le terrain.
 export class Toolbar {
   constructor(game) {
     this.game = game;
@@ -18,7 +19,6 @@ export class Toolbar {
       this.slots.set(tool, { btn, img });
       return btn;
     };
-    this.pan = slot(game.tools[0]);
     this.pages = new Map(this.cats.map((c) => [c, c.tools.map(slot)]));
 
     this.stars = el('div', { class: 'stars' });
@@ -37,17 +37,24 @@ export class Toolbar {
     ]);
 
     this.tabs = new Map(this.cats.map((c) => {
-      const b = el('button', { class: 'tool-tab', title: c.label, onclick: () => this.open(c) }, [
-        el('img', { src: ICON_URL[c.icon], alt: '' }), el('span', {}, [c.label]),
-      ]);
+      const b = el('button', { class: 'tool-tab', title: c.label, onclick: () => this.open(c) }, [el('img', { src: ICON_URL[c.icon], alt: c.label })]);
       return [c, b];
     }));
     this.tag = el('div', { class: 'panel tool-tag hidden' });
     this.page = el('div', { class: 'tool-page' });
+    // gros bouton rouge à gauche (comme WorldBox) : lâcher le pouvoir, revenir à « Regarder »
+    this.back = el('button', { class: 'back-btn', title: 'Regarder', onclick: () => this.select(game.tools[0]) }, [el('img', { src: ICON_URL.back, alt: 'Retour' })]);
+    // rappel du pouvoir choisi, sur le bord gauche, avec sa croix rouge
+    this.curImg = el('img', { alt: '' });
+    this.current = el('div', { class: 'tool-current hidden' }, [
+      el('div', { class: 'pslot on' }, [this.curImg]),
+      el('button', { class: 'tool-cancel', onclick: () => this.select(game.tools[0]) }, [el('img', { src: ICON_URL.close, alt: 'Annuler' })]),
+    ]);
     this.root = el('div', { class: 'toolbar hidden' }, [
       this.tag,
+      this.current,
       el('div', { class: 'tool-tabs' }, [...this.tabs.values()]),
-      el('div', { class: 'panel hotbar' }, [this.pan, el('div', { class: 'tool-sep' }), this.page]),
+      el('div', { class: 'hotbar' }, [this.back, this.page]),
     ]);
     game.ui.append(this.root);
     this.open(this.cats[0]);
@@ -80,7 +87,14 @@ export class Toolbar {
     for (const [c, b] of this.tabs) b.classList.toggle('on', c === cat);
     // la taille du pinceau d'abord (la planche du terrain défile)
     if (cat.brush) this.renderUndo();
-    this.page.replaceChildren(...(cat.brush ? [this.brushBtn, this.undoBtn] : []), ...this.pages.get(cat), ...(cat.level ? [this.levelBtn] : []));
+    // pouvoirs en familles (cat.groups = tailles), sur deux rangées, comme WorldBox
+    const tools = this.pages.get(cat), groups = [];
+    if (cat.brush) groups.push([this.brushBtn, this.undoBtn]);
+    if (cat.level) groups.push([this.levelBtn]);
+    let i = 0;
+    for (const n of cat.groups || [tools.length]) { groups.push(tools.slice(i, i + n)); i += n; }
+    if (i < tools.length) groups.push(tools.slice(i));
+    this.page.replaceChildren(...groups.filter((g) => g.length).map((g) => el('div', { class: 'tool-group' }, g)));
     this.page.scrollLeft = 0;
   }
 
@@ -89,6 +103,7 @@ export class Toolbar {
     this.renderLevel();
     // les icônes des soldats montrent l'équipement du niveau choisi
     for (const [tool, s] of this.slots) if (tool.type) s.img.src = tool.icon(this.game);
+    if (this.game.tool.type) this.curImg.src = this.game.tool.icon(this.game);
     this.renderTag();
   }
 
@@ -115,6 +130,11 @@ export class Toolbar {
   select(tool) {
     this.game.tool = tool;
     for (const [t, s] of this.slots) s.btn.classList.toggle('on', t === tool);
+    const pan = tool === this.game.tools[0];
+    this.back.classList.toggle('on', pan);
+    this.current.classList.toggle('hidden', pan);
+    if (!pan) this.curImg.src = tool.icon(this.game);
+    if (pan) { this.tag.classList.add('hidden'); return; }
     this.renderTag();
   }
 

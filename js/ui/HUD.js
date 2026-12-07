@@ -5,7 +5,7 @@ import { ICON_URL } from './theme.js';
 import { FACTIONS } from '../entities/factions.js';
 
 // Haut de l'écran, comme WorldBox. À gauche : la date du monde (soleil ou lune), la
-// population, la pause et la vitesse. À droite : royaumes et menu. Toucher la date déplie
+// population, la pause et la vitesse. À droite : guerres, royaumes et menu. Toucher la date déplie
 // la liste des peuples présents avec leur nombre.
 export class HUD {
   constructor(game) {
@@ -36,10 +36,11 @@ export class HUD {
     this.speedBtn = el('button', { class: 'btn', onclick: () => this.cycleSpeed() }, [el('img', { src: ICON_URL.fast, alt: 'Vitesse' }), this.speedTxt]);
     const menuBtn = el('button', { class: 'btn', onclick: () => game.openMenu() }, [el('img', { src: ICON_URL.menu, alt: 'Menu' })]);
     this.realmBtn = el('button', { class: 'btn', onclick: () => game.realms.toggle() }, [el('img', { src: ICON_URL.crown, alt: 'Royaumes' })]);
+    this.warBtn = el('button', { class: 'btn', onclick: () => game.wars.toggle() }, [el('img', { src: ICON_URL.war, alt: 'Guerres' })]);
 
     this.root = el('div', { class: 'hud-top hidden' }, [
       el('div', { class: 'hud-left' }, [el('div', { class: 'hud-btns' }, [this.dateTag, this.pauseBtn, this.speedBtn]), this.peoples]),
-      el('div', { class: 'hud-btns' }, [this.realmBtn, menuBtn]),
+      el('div', { class: 'hud-btns' }, [this.warBtn, this.realmBtn, menuBtn]),
     ]);
     game.ui.append(this.root);
     setInterval(() => this.refresh(), 250);

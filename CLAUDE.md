@@ -211,17 +211,17 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   maisons du royaume en sombre ; 1/4 ou 1/8 de pixel de jeu), refaite quand le terrain ou les
   frontières changent (1,5 s au plus). Êtres = points (gens : couleur du royaume, bêtes, navires),
   `drawRealmNames` : un fanion par royaume (nom, habitants ; sans chevauchement), ni nuit ni météo.
-- **Marques de guerre** (`render/WarMarks.js`, façon WorldBox, à l'écran, taille fixe, lisibles de
-  très loin ; s'effacent quand on zoome près) : flèche en chevrons couleur du royaume de chaque
-  armée en campagne (`u.raid`) vers sa cible + écusson (épées croisées, nombre de guerriers) ;
-  chasse aux esclaves = flèche fine + chaîne ; village visé = anneau rouge, flammes pendant le
-  siège (`c.siege`) ; mêlées (cellules de `BATTLE_CELL` cases, tenues `BATTLE_HOLD` s) = épées
-  sur éclat rouge ; vue de carte : fil pointillé rouge entre capitales en guerre ; épées à côté
-  du fanion d'un royaume en guerre (`warring`).
-  **Flèches de bord** (`drawEdges`, sauf en vue de carte, à tous les zooms) : sièges et sacs, mêlées
-  d'au moins `EDGE_BATTLE` combattants, armées d'au moins `EDGE_ARMY` guerriers hors de la zone libre
-  (`EDGE` : sous le HUD, au-dessus de la barre d'outils), `EDGE_MAX` au plus, triées par importance ;
-  toucher une flèche (`edgeAt`, mode `edge` de `Input`) = `camera.glideTo` vers l'endroit.
+- **Marques de guerre** (`render/WarMarks.js`, à l'écran, taille fixe) : **hors vue guerre**, rien
+  qu'une petite flamme sur les villages assiégés. **Vue guerre** (`game.warView`, bouton épées du
+  HUD → fenêtre Guerres, pastille rouge « Vue guerre » pour en sortir ; `game.warFocus` = une seule
+  guerre) : voile sombre, **une flèche par front** (armées regroupées par royaume × cible, épaisseur
+  selon l'effectif, plaque du nombre `count`), anneau et flammes des sièges, épées des mêlées d'au
+  moins `BIG_BATTLE` combattants, fil rouge entre capitales en vue de carte, épées à côté du fanion
+  (`warring`). **Flèches de bord** (`drawEdges`, vue guerre seulement) : sièges et grandes mêlées,
+  `EDGE_MAX` au plus ; toucher une flèche (`edgeAt`, mode `edge` de `Input`) = `camera.glideTo`.
+- **Fenêtre Guerres** (`ui/WarPanel.js`) : guerres en cours (drapeaux, forces, morts `r.dead`,
+  villages pris `r.taken`, avantage) et terminées (`diplomacy.past`, 12 au plus, remplie par
+  `Diplomacy.endWar` : vainqueur ou match nul) ; toucher une guerre = vue guerre sur elle + caméra.
 - **Contrôles** (`core/Input.js`) : avec un outil, appuyer et glisser peint tout de suite (petit
   délai `PAINT_DELAY` pour laisser arriver le 2ᵉ doigt d'un pincement) ; doigt immobile = phase
   `hold` (relever / creuser / adoucir continuent, outils `repeat`) ; 2 doigts = déplacer / zoomer
@@ -543,22 +543,25 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
 
 L'interface **copie WorldBox** (on ne réinvente pas la roue), en pixel art généré par
 `js/ui/theme.js` (1 pixel d'interface = 2 px CSS), styles dans `css/style.css`. Matières :
-`.panel` (fenêtre d'ardoise bleu nuit, liseré clair, `.gold` pour les annonces), `.inset`
-(encart creusé : lignes de liste, sections), `.pslot` (bouton de pouvoir carré, cadre doré
-`.on`), `.btn` (bouton bombé bleu, `.green` pour l'action principale), `.card-close` (bouton
+`.panel` (fenêtre d'ardoise anthracite, liseré clair, `.gold` pour les annonces), `.inset`
+(encart creusé : lignes de liste, sections), `.pslot` (bouton de pouvoir carré, cadre rouge
+`.on`), `.btn` (bouton bombé gris, `.green` pour l'action principale), `.card-close` (bouton
 rouge de fermeture), `.win-title` (ruban de titre doré qui dépasse en haut d'une fenêtre ; le
 `<b>` d'un `.realm-head` en fait un aussi). Texte blanc à contour d'encre, titres en or, détails
-en bleu-gris ; sur ardoise, les couleurs de faction/royaume en clair (`FACTIONS[f].color`,
+en gris clair ; sur ardoise, les couleurs de faction/royaume en clair (`FACTIONS[f].color`,
 `k.banner[3]`). Toute nouvelle interface réutilise ces matières.
 
 **Haut de l'écran** (`ui/HUD.js`) : à gauche la date (soleil / lune, année, saison, population ;
-la toucher déplie les peuples présents), pause et vitesse ; à droite royaumes et menu.
+la toucher déplie les peuples présents), pause et vitesse ; à droite guerres, royaumes et menu.
 Les fenêtres (fiche, royaumes, sauvegardes) se centrent sous le haut de l'écran.
 
-**Barre de pouvoirs** (`ui/Toolbar.js`, registre `js/tools/tools.js`) façon WorldBox : onglets
-de catégories (`.tool-tab`) posés sur la barre (`.hotbar`, page `.tool-page` qui défile) ; le nom
-du pouvoir choisi apparaît un instant au-dessus (`.tool-tag`).
-`buildCategories()` renvoie `{ id, label, icon, level?, brush?, tools }` : `terrain` (peindre
+**Barre de pouvoirs** (`ui/Toolbar.js`, registre `js/tools/tools.js`) façon WorldBox : bande
+anthracite pleine largeur (`.hotbar`), onglets d'icônes centrés au-dessus (`.tool-tab`, l'actif en
+rouge), gros bouton rouge « retour » à gauche (`.back-btn` = `PAN`), pouvoirs sur deux rangées
+regroupés par familles (`.tool-group` dans `.tool-page` qui défile ; `groups: [n, …]` = tailles des
+familles), pouvoir choisi encadré de rouge et rappelé à gauche de l'écran avec une croix rouge
+(`.tool-current`) ; son nom apparaît un instant au-dessus (`.tool-tag`).
+`buildCategories()` renvoie `{ id, label, icon, level?, brush?, groups?, tools }` : `terrain` (peindre
 les 7 sols, relever / creuser, taille du pinceau `game.brushSize` → `BRUSH_SIZES`, outils
 `terrainTool({ cell })`), `peoples` (+ sélecteur de niveau), `animals`, `nature` (planter : `world.setObj`, défricher), `powers` (foudre
 `effects.bolt`, soin, fureur `o.buff`, élévation, gomme). `PAN` (« Regarder ») toujours en tête ;

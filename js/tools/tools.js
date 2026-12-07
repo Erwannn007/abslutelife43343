@@ -426,7 +426,7 @@ function eraser() {
 export function buildCategories() {
   return [
     {
-      id: 'terrain', label: 'Terrain', icon: 'mount', brush: true,
+      id: 'terrain', label: 'Terrain', icon: 'mount', brush: true, groups: [7, 4],
       tools: [
         paintTool('deep', 'Océan'), paintTool('water', 'Eau'), paintTool('sand', 'Sable'), paintTool('grass', 'Herbe'),
         paintTool('meadow', 'Prairie'), paintTool('forest', 'Forêt'), paintTool('stone', 'Roche'), heightTool(true), heightTool(false), flattenTool(), smoothTool(),
@@ -435,7 +435,7 @@ export function buildCategories() {
     { id: 'peoples', label: 'Peuples', icon: 'crown', level: true, tools: Object.values(UNIT_TYPES).map(spawnTool) },
     { id: 'animals', label: 'Animaux', icon: 'paw', tools: WILD.map(animalTool) },
     {
-      id: 'nature', label: 'Nature', icon: 'tree',
+      id: 'nature', label: 'Nature', icon: 'tree', groups: [4, 3, 1],
       tools: [
         plantTool('oak', 'Chêne'), plantTool('pine', 'Sapin'), plantTool('bush', 'Buisson'), plantTool('berries', 'Baies'),
         plantTool('rock', 'Rocher'), plantTool('iron', 'Filon de fer'), plantTool('gold', "Filon d'or"), clearTool(),

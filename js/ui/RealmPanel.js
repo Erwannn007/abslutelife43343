@@ -32,7 +32,7 @@ export class RealmPanel {
   }
 
   toggle() { this.root.classList.contains('hidden') ? this.show() : this.hide(); }
-  show() { this.root.classList.remove('hidden'); this.sig = ''; this.refresh(); }
+  show() { if (this.game.wars) this.game.wars.hide(); this.root.classList.remove('hidden'); this.sig = ''; this.refresh(); }
   hide() { this.root.classList.add('hidden'); this.game.routeView = null; }
 
   goTo(c) {

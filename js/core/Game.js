@@ -45,6 +45,7 @@ import { Toolbar } from '../ui/Toolbar.js';
 import { UnitCard } from '../ui/UnitCard.js';
 import { Chronicle } from '../ui/Chronicle.js';
 import { RealmPanel } from '../ui/RealmPanel.js';
+import { WarPanel } from '../ui/WarPanel.js';
 import { SaveMenu } from '../ui/SaveMenu.js';
 import { serialize, deserialize } from '../systems/Save.js';
 import { writeSave, readSave, askPersistence } from './Storage.js';
@@ -111,6 +112,7 @@ export class Game {
     this.card = new UnitCard(this);
     this.chronicle = new Chronicle(this);
     this.realms = new RealmPanel(this);
+    this.wars = new WarPanel(this);   // fenêtre des guerres et vue guerre
     this.saves = new SaveMenu(this);
     this.setupAutosave();
     const onResize = () => this.renderer.resize();
@@ -149,6 +151,8 @@ export class Game {
     this.projectiles.clear();
     this.nemesis.clear();
     this.peoples.reset();
+    this.warView = false;   // vue guerre : la carte ne montre que les guerres (WarMarks)
+    this.warFocus = null;   // relation { a, b } : une seule guerre
     this.renderer.setWorld(world);
     this.grid.resize(world.w, world.h);
     this.fauna.reset(world);
@@ -168,6 +172,7 @@ export class Game {
     this.previewT = 0.5;
     this.hud.hide();
     this.realms.hide();
+    if (this.wars) this.wars.hide();
     this.toolbar.hide();
     this.chronicle.hide();
     this.menu.show(false);
@@ -215,6 +220,9 @@ export class Game {
     this.selected = null;
     this.card.show(null);
     this.realms.hide();
+    this.wars.hide();
+    this.warView = false;
+    this.warFocus = null;
     deserialize(this, bytes);
     this.navy.reset(this.world); // îles et mers ; personne n'est resté en mer
     this.enterPlay();
