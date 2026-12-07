@@ -105,6 +105,25 @@ Habit à la **couleur du royaume** (`k.banner`) pour lire les camps de loin. Omb
   (`levels` : `TYPE=roman`, 8 niveaux × 4 poses ; `anims` : `TYPE=orc LV=8 ANIMS=walk,attack`, `CIV=1` ;
   `riders` : cavaliers de chaque peuple cavalier + la Reine des fourmis et Meruem).
 
+### Sprites chibis (réglage « Sprites : chibis », troisième style)
+
+« Flat low-resolution 2D pixel art, tiny chibi characters, top-down 3/4 perspective, compact
+color palette, chunky pixel clusters, minimal shading, crisp hard edges, miniature fantasy sprites. »
+- `render/flat/chibiArt.js` (JS pur) : `bakeChibi(desc, anim)` → buffers `CW×CH` (petite grille,
+  pieds en `CAX, CAY`), **agrandis ×`CS` (2)** sans lissage en jeu : chaque pixel de dessin = un amas
+  de 2×2. **Grosse tête** (6×5 pour un adulte, ~60 % de la hauteur), buste 4×2, jambes trapues ;
+  vue de dessus de trois quarts (cheveux / casque sur le haut du crâne, visage en bas, deux yeux),
+  tournée vers la droite, miroir vers la gauche. **Deux tons** par matière (base + ombre à droite)
+  et un éclat, contour `outlineBuffer` 0.32 sur la petite grille (donc épais et net).
+- Mêmes descriptions (`flatDescOf`), mêmes tenues par niveau (`LEVELS`, `civSpec`, exportés par
+  `flatArt.js`) et mêmes animations (`FLAT_ANIMS`) que les sprites plats : seul le dessin change.
+  Morphologies chibis `MORPH`, bêtes `BEAST` / `quad` / `hen`, `rider`, `queen`, mort `laid`.
+- `FlatSprites` prend un style (`FLAT_STYLE` / `CHIBI_STYLE`) ; `Renderer.chibi` sert si
+  `prefs.flat && prefs.chibi` (peuples `flatOnly` compris). Portraits : `flatIconCanvas(d, Z, style)`.
+- Réglage : `spriteStyle()` / `setSpriteStyle('flat' | 'chibi' | 'detailed')` (`core/prefs.js`) ;
+  bouton du menu à trois états (plats → chibis → détaillés).
+- Planche : `STYLE=chibi node tools/flatsheet.mjs out.png peoples|levels|civs|animals|riders|anims [zoom]`.
+
 ### Évolutions (`looks`)
 
 Chaque personnage a **8 niveaux**, chacun avec **son propre équipement** (tableau `LOOKS`) :

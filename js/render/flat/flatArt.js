@@ -853,3 +853,6 @@ export function bakeFlat(d, anim) {
   }
   return frames;
 }
+
+// tables partagées avec les sprites chibis (render/flat/chibiArt.js)
+export { LEVELS, PEOPLE, DRESSED, civSpec, HAIRS, HAIR_SETS, HORSES, GREY, BAN, SOUL, JADE, LAPIS, CHITIN, GREEN, ELFGREEN };

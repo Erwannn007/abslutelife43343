@@ -4,7 +4,8 @@ import { dirFacing } from '../iso.js';
 import { cropToContent } from '../pixel.js';
 import { SIZES } from '../../entities/personality.js';
 import { prefs } from '../../core/prefs.js';
-import { flatDescOf, flatTypeDesc, flatIconCanvas } from '../flat/FlatSprites.js';
+import { flatDescOf, flatTypeDesc, flatIconCanvas, FLAT_STYLE, CHIBI_STYLE } from '../flat/FlatSprites.js';
+const iconStyle = () => (prefs.flat && prefs.chibi ? CHIBI_STYLE : FLAT_STYLE);
 
 // Cadre de cuisson d'un humain (large pour les colosses de haut niveau ; rogné ensuite).
 export const SPRITE = { W: 112, H: 112, AX: 56, AY: 90 };
@@ -290,9 +291,9 @@ export class SpriteCache {
 
   // Portrait : soldat d'un niveau, ou villageois (level = 0).
   icon(type, level = 1) {
-    const flat = prefs.flat || type.flatOnly, key = `${type.id}|${level}${flat ? '|F' : ''}`;
+    const flat = prefs.flat || type.flatOnly, key = `${type.id}|${level}${flat ? '|' + iconStyle().tag : ''}`;
     let url = this.icons.get(key);
-    if (!url && flat) { url = flatIconCanvas(flatTypeDesc(type, level)).toDataURL(); this.icons.set(key, url); }
+    if (!url && flat) { url = flatIconCanvas(flatTypeDesc(type, level), 3, iconStyle()).toDataURL(); this.icons.set(key, url); }
     if (!url) {
       const gfx = level ? soldierGfx(type, level) : civGfx(type, { sex: 'male', age: 'adult', job: 'farmer', seed: 0 });
       url = cropToContent(spriteCanvas(this.get(gfx, 'idle', 2, 0))).toDataURL();
@@ -303,10 +304,10 @@ export class SpriteCache {
 
   iconOf(u) {
     if (prefs.flat || (u.type && u.type.flatOnly)) {
-      const d = flatDescOf(u), key = `f|${d.key}`;
+      const d = flatDescOf(u), key = `${iconStyle().tag}|${d.key}`;
       let url = this.icons.get(key);
       if (!url) {
-        url = flatIconCanvas(d).toDataURL();
+        url = flatIconCanvas(d, 3, iconStyle()).toDataURL();
         if (this.icons.size > 300) this.icons.clear();
         this.icons.set(key, url);
       }

@@ -11,7 +11,7 @@ import { skyAt } from '../systems/Time.js';
 import { SeasonMix } from './seasonMix.js';
 import { Overview } from './Overview.js';
 import { WarMarks } from './WarMarks.js';
-import { FlatSprites } from './flat/FlatSprites.js';
+import { FlatSprites, CHIBI_STYLE } from './flat/FlatSprites.js';
 import { prefs } from '../core/prefs.js';
 
 // au-delà de ce nombre de pixels de jeu à l'écran, on passe à la vue de carte
@@ -43,6 +43,7 @@ export class Renderer {
     this.mix = new SeasonMix();                   // passage d'une saison à l'autre, case par case
     this.overview = new Overview();               // très dézoomé : carte du monde entier
     this.flat = new FlatSprites();                // sprites plats (réglage « Sprites : plats »)
+    this.chibi = new FlatSprites(CHIBI_STYLE);    // sprites chibis (réglage « Sprites : chibis »)
     this.war = new WarMarks();                    // flèches d'armées, mêlées, sièges (lisibles de loin)
   }
 
@@ -459,6 +460,7 @@ export class Renderer {
       // sprites plats : êtres minuscules, ombre réduite
       const fk = (prefs.flat || (u.type && u.type.flatOnly)) && !u.passengers ? 0.55 : 1;
       if (u.animal) { const k = u.shadow * fk; b.drawImage(this.shadow, Math.round(u.sx - 8 * k), Math.round(u.sy - 3 * k), Math.round(16 * k), Math.round(7 * k)); }
+      else if (fk < 1 && prefs.chibi && !u.boat) b.drawImage(this.shadow, Math.round(u.sx) - 6, Math.round(u.sy) - 2, 12, 5); // chibis : un peu plus larges
       else if (fk < 1) b.drawImage(this.shadow, Math.round(u.sx) - 5, Math.round(u.sy) - 2, 10, 4);
       else b.drawImage(this.shadow, Math.round(u.sx) - 8, Math.round(u.sy) - 3);
     }
@@ -497,7 +499,7 @@ export class Renderer {
 
   drawUnit(b, game, u) {
     const flat = prefs.flat || (u.type && u.type.flatOnly);
-    const spr = (flat && this.flat.forUnit(u)) || game.sprites.forUnit(u);
+    const spr = (flat && (prefs.flat && prefs.chibi ? this.chibi : this.flat).forUnit(u)) || game.sprites.forUnit(u);
     // modèle détaillé : le cheval d'abord, le cavalier posé sur la selle
     let lift = 0;
     if (u.mount && u.alive && !flat) {

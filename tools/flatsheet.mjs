@@ -1,10 +1,14 @@
 // Planche des sprites plats (js/render/flat/flatArt.js) en PNG, sans navigateur.
-// usage : node tools/flatsheet.mjs <sortie.png> [peoples|civs|animals|anims] [zoom]
+// usage : [STYLE=chibi] node tools/flatsheet.mjs <sortie.png> [peoples|civs|animals|anims] [zoom]
 //  peoples : chaque peuple aux 8 niveaux + roi (TYPES=roman,orc : ces peuples seulement) ; levels : TYPE aux 8 niveaux, 4 poses ; civs : villageois ; animals : bêtes ;
 //  anims : chaque animation image par image (TYPE=knight, LV=6, ANIMS=walk,attack…)
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
-import { bakeFlat, FLAT_ANIMS, FW, FH } from '../js/render/flat/flatArt.js';
+import { bakeFlat as bakeFlat0, FLAT_ANIMS, FW as FW0, FH as FH0 } from '../js/render/flat/flatArt.js';
+import { bakeChibi, CW as CW0, CH as CH0 } from '../js/render/flat/chibiArt.js';
+// STYLE=chibi : la même planche en sprites chibis (petite grille, agrandie ×CS en jeu)
+const CHIBI = process.env.STYLE === 'chibi';
+const bakeFlat = CHIBI ? bakeChibi : bakeFlat0, FW = CHIBI ? CW0 : FW0, FH = CHIBI ? CH0 : FH0;
 import { C } from '../js/render/models/common.js';
 import { ramp } from '../js/render/raster.js';
 import { UNIT_TYPES } from '../js/entities/unitTypes.js';

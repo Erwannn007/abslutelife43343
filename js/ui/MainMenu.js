@@ -3,7 +3,7 @@ import { CONFIG } from '../config.js';
 import { TEX } from './theme.js';
 import { listSaves } from '../core/Storage.js';
 import { WORLD_KINDS } from '../world/generator.js';
-import { prefs, setPref } from '../core/prefs.js';
+import { prefs, setPref, spriteStyle, setSpriteStyle } from '../core/prefs.js';
 
 // Écran titre : panneau de bois, parchemin des tailles de monde, bouton de mousse.
 export class MainMenu {
@@ -43,7 +43,15 @@ export class MainMenu {
       return b;
     };
     this.prefRow = el('div', { class: 'menu-row' }, [toggle('seasons', 'Saisons'), toggle('dayNight', 'Jour et nuit')]);
-    this.spriteRow = el('div', { class: 'menu-row one' }, [toggle('flat', 'Sprites', 'plats', 'détaillés')]);
+    // style des sprites, trois au choix : plats → chibis → détaillés
+    const STYLES = [['flat', 'plats'], ['chibi', 'chibis'], ['detailed', 'détaillés']];
+    const styleBtn = el('button', { class: 'wbtn', onclick: () => {
+      const i = STYLES.findIndex(([k]) => k === spriteStyle());
+      setSpriteStyle(STYLES[(i + 1) % STYLES.length][0]); paintStyle();
+    } });
+    const paintStyle = () => { const st = spriteStyle(); styleBtn.textContent = `Sprites : ${STYLES.find(([k]) => k === st)[1]}`; styleBtn.classList.toggle('on', st === 'detailed'); };
+    paintStyle();
+    this.spriteRow = el('div', { class: 'menu-row one' }, [styleBtn]);
 
     this.root = el('div', { class: 'menu-screen' }, [
       el('div', { class: 'wood menu' }, [

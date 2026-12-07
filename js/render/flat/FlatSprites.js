@@ -1,4 +1,5 @@
 import { bakeFlat, flatAnim, FLAT_ANIMS, FW, FH, AX, AY } from './flatArt.js';
+import { bakeChibi, CW, CH, CAX, CAY, CS } from './chibiArt.js';
 import { animMeta } from '../sprites/SpriteCache.js';
 import { hex } from '../raster.js';
 import { FACTIONS } from '../../entities/factions.js';
@@ -8,7 +9,10 @@ import { MODELS } from '../models/index.js';
 // l'être va vers la gauche. Une bande par apparence × animation (images vers la droite puis
 // vers la gauche) ; renvoie des sprites au format de drawSprite.
 // Cache borné (LRU) : la mémoire des bandes oubliées est rendue (width = height = 0).
-const S = 1;            // un pixel de dessin = un pixel de jeu (êtres minuscules devant les cases)
+// Deux styles passent par ici : plats (flatArt.js, un pixel de dessin = un pixel de jeu, êtres
+// minuscules devant les cases) et chibis (chibiArt.js, petite grille agrandie ×CS).
+export const FLAT_STYLE = { bake: bakeFlat, W: FW, H: FH, AX, AY, S: 1, tag: 'F' };
+export const CHIBI_STYLE = { bake: bakeChibi, W: CW, H: CH, AX: CAX, AY: CAY, S: CS, tag: 'C' };
 const MAX = 420;        // bandes gardées au plus
 const banners = new Map();
 const rgbBanner = (b) => { let r = banners.get(b); if (!r) banners.set(b, (r = b.map(hex))); return r; };
@@ -43,8 +47,9 @@ export function flatTypeDesc(type, level) {
 }
 
 // Portrait agrandi (×Z, sans lissage) d'une image plate au repos, rogné à son contenu.
-export function flatIconCanvas(d, Z = 3) {
-  const fr = bakeFlat(d, 'idle')[0];
+export function flatIconCanvas(d, Z = 3, st = FLAT_STYLE) {
+  if (st.S > 1) Z = Math.max(1, Math.round((Z * 2) / 3)); // chibis : grille plus grossière
+  const fr = st.bake(d, 'idle')[0], FW = st.W, FH = st.H;
   let x0 = FW, y0 = FH, x1 = -1, y1 = -1;
   for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) if (fr.data[(y * FW + x) * 4 + 3]) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   if (x1 < 0) { x0 = y0 = 0; x1 = y1 = 0; }
@@ -60,7 +65,8 @@ export function flatIconCanvas(d, Z = 3) {
 }
 
 export class FlatSprites {
-  constructor() {
+  constructor(style = FLAT_STYLE) {
+    this.style = style;
     this.strips = new Map(); // clé apparence|anim → { canvas, spr: [droite…, gauche…] }
   }
 
@@ -70,7 +76,8 @@ export class FlatSprites {
     const key = `${d.key}|${anim}`;
     let st = this.strips.get(key);
     if (st) { this.strips.delete(key); this.strips.set(key, st); return st; }
-    const frames = bakeFlat(d, anim), F = frames.length, w = FW * S, h = FH * S;
+    const { W: FW, H: FH, AX, AY, S } = this.style;
+    const frames = this.style.bake(d, anim), F = frames.length, w = FW * S, h = FH * S;
     const c = document.createElement('canvas');
     c.width = w * F * 2; c.height = h;
     const ctx = c.getContext('2d'), img = ctx.createImageData(c.width, h), o = img.data;
