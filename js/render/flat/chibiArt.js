@@ -1,16 +1,17 @@
-// Sprites « chibis » (troisième style, réglage « Sprites : chibis ») : pixel art 2D plat en
-// basse résolution, minuscules personnages à grosse tête, vue de dessus de trois quarts,
-// palette compacte (2 tons par matière + un éclat), gros amas de pixels, ombrage minimal,
-// bords nets. Dessinés dans une petite grille (CW × CH) puis agrandis ×CS sans lissage :
-// un pixel de dessin = un carré de CS × CS pixels de jeu (les amas restent bien lisibles).
-// Mêmes descriptions d'apparence que les sprites plats (flatDescOf) et mêmes tenues par
-// niveau (LEVELS de flatArt.js), mêmes animations (FLAT_ANIMS) : seul le dessin change.
-// JS pur (aucun canvas ici) : utilisable par tools/chibisheet.mjs sans navigateur.
-import { makeBuffer, outlineBuffer, hash, ramp } from '../raster.js';
+// Sprites « chibis » (troisième style, réglage « Sprites : chibis ») : petits êtres plats vus de
+// face, façon simulateur de dieu en basse résolution. Petite tête (3 px), buste large, un bras
+// tendu vers l'avant (arme), l'autre plié (bouclier), deux pieds sombres, ombre en bloc posée
+// sous les pieds. Pas de contour : aplats clairs à deux tons (base + ombre à droite) et
+// quelques pixels de détail (ceinture, emblème, rivets, plumet). Même taille que les sprites
+// plats (adulte ~10 px), un pixel de dessin = un pixel de jeu.
+// Mêmes descriptions (flatDescOf), mêmes tenues par niveau (LEVELS, civSpec) et mêmes
+// animations (FLAT_ANIMS) que les sprites plats : seul le dessin change.
+// JS pur (aucun canvas ici) : utilisable par tools/flatsheet.mjs (STYLE=chibi) sans navigateur.
+import { makeBuffer, hash, ramp } from '../raster.js';
 import { C } from '../models/common.js';
 import { FLAT_ANIMS, LEVELS, PEOPLE, DRESSED, civSpec, HAIRS, HAIR_SETS, HORSES, GREY, BAN, SOUL, JADE, LAPIS, CHITIN, GREEN } from './flatArt.js';
 
-export const CW = 18, CH = 19, CAX = 9, CAY = 17, CS = 2; // cadre de dessin, pieds en (CAX, CAY), agrandi ×CS
+export const CW = 22, CH = 25, CAX = 10, CAY = 20, CS = 1; // cadre de dessin, pieds en (CAX, CAY), agrandi ×CS
 export { FLAT_ANIMS as CHIBI_ANIMS };
 
 // ---------------------------------------------------------------- outils de dessin
@@ -24,62 +25,62 @@ function P(b) {
   const clear = (x, y) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < b.w && y < b.h) b.data[(y * b.w + x) * 4 + 3] = 0; };
   return { px, rect, line, clear };
 }
-// aplat à deux tons : base, colonne droite dans l'ombre, un éclat en haut à gauche
-function flat2(px, rect, x, y, w, h, R, glint = true) {
-  rect(x, y, w, h, R[2]);
-  if (w > 2) for (let j = 0; j < h; j++) px(x + w - 1, y + j, R[1]);
-  if (glint && w > 1) px(x, y, R[3]);
+// aplat clair à deux tons : base (ton clair de la rampe), colonne droite dans l'ombre
+function flat2(px, rect, x, y, w, h, R) {
+  rect(x, y, w, h, R[3]);
+  if (w > 1) for (let j = 0; j < h; j++) px(x + w - 1, y + j, R[2]);
 }
 
-// ---------------------------------------------------------------- gabarits chibis
-// hw × hh : tête (énorme), tw × th : buste, leg : jambes (rangées sous le buste, pieds compris)
+// ---------------------------------------------------------------- gabarits (vue de face)
+// tw : largeur du buste (impaire, centrée), th : hauteur du buste, hw : largeur de la tête,
+// leg : rangées sous le buste avant les pieds (bassin puis jambes), low : tête rentrée
 const MORPH = {
-  human: { hw: 6, hh: 5, tw: 4, th: 2, leg: 1 },
-  child: { hw: 5, hh: 4, tw: 3, th: 1, leg: 1 },
-  goblin: { hw: 5, hh: 4, tw: 3, th: 2, leg: 1 },
-  orc: { hw: 6, hh: 5, tw: 6, th: 3, leg: 1, low: 1 },
-  bear: { hw: 6, hh: 5, tw: 6, th: 3, leg: 1, low: 1 },
-  dwarf: { hw: 6, hh: 5, tw: 5, th: 2, leg: 1 },
-  elf: { hw: 6, hh: 5, tw: 4, th: 2, leg: 2 },
-  lizard: { hw: 6, hh: 4, tw: 4, th: 2, leg: 1 },
-  skeleton: { hw: 6, hh: 5, tw: 3, th: 2, leg: 1 },
-  insect: { hw: 5, hh: 4, tw: 4, th: 2, leg: 2 },
+  human: { tw: 5, th: 3, hw: 3, leg: 2 },
+  child: { tw: 3, th: 2, hw: 3, leg: 1 },
+  goblin: { tw: 3, th: 2, hw: 3, leg: 1 },
+  orc: { tw: 7, th: 4, hw: 3, leg: 2 },
+  bear: { tw: 7, th: 4, hw: 5, leg: 2 },
+  dwarf: { tw: 5, th: 3, hw: 3, leg: 1 },
+  elf: { tw: 5, th: 3, hw: 3, leg: 3 },
+  lizard: { tw: 5, th: 3, hw: 3, leg: 2 },
+  skeleton: { tw: 3, th: 3, hw: 3, leg: 2 },
+  insect: { tw: 5, th: 3, hw: 3, leg: 2 },
 };
 
-// pose d'une image : pas (pied levé -1 / 1), sautillement, accroupi, mains (décalage depuis
-// l'épaule), angle de l'arme (0 = vers l'avant, -90 = levée), charge au-dessus de la tête
+// pose : jambe levée (-1 gauche, 1 droite), sautillement, accroupi, main avant et main
+// arrière (décalage depuis l'épaule), angle de l'arme (0 = vers l'avant, -90 = levée)
 function poseOf(anim, f, thrust) {
-  const p = { lift: 0, hop: 0, bob: 0, hand: [0, 1], back: [0, 1], ang: -75, up2: false, crouch: 0, tilt: 0 };
+  const p = { lift: 0, hop: 0, crouch: 0, hand: [2, 1], back: [-1, 2], ang: -90, up2: false };
   switch (anim) {
-    case 'idle': p.bob = f; break;
+    case 'idle': p.hand = [2, 1 - f]; p.ang = -90 + f * 10; break;
     case 'walk': case 'carry':
-      p.lift = [-1, 0, 1, 0][f]; p.hop = f & 1 ? 0 : 1; p.hand = [[1, 0], [0, 1], [-1, 1], [0, 1]][f]; p.back = [[-1, 1], [0, 1], [1, 0], [0, 1]][f]; p.ang = -65;
+      p.lift = [-1, 0, 1, 0][f]; p.hop = f & 1; p.hand = [[2, 0], [2, 1], [2, 2], [2, 1]][f]; p.back = [[-1, 3], [-1, 2], [-1, 1], [-1, 2]][f]; p.ang = -75;
       if (anim === 'carry') p.up2 = true;
       break;
     case 'attack':
-      if (thrust) { p.hand = [[-1, 0], [2, 0], [1, 1]][f]; p.ang = [0, 0, 10][f]; }
-      else { p.hand = [[0, -2], [1, -1], [1, 1]][f]; p.ang = [-140, -30, 35][f]; }
-      p.lift = [0, 1, 0][f]; p.tilt = [0, 1, 1][f];
+      if (thrust) { p.hand = [[1, 1], [4, 1], [3, 1]][f]; p.ang = [0, 0, 8][f]; }
+      else { p.hand = [[0, -2], [3, 0], [3, 2]][f]; p.ang = [-150, -20, 40][f]; }
+      p.lift = [0, 1, 0][f];
       break;
-    case 'cheer': p.hand = [0, -2]; p.back = [0, -2]; p.ang = -90; p.hop = f ? 0 : 1; break;
-    case 'hurt': p.hand = [-1, 0]; p.ang = -120; p.crouch = 1; p.tilt = -1; break;
-    case 'chop': p.hand = [[0, -2], [1, -1], [1, 1]][f]; p.ang = [-135, -60, 30][f]; break;
-    case 'mine': p.hand = [[0, -2], [1, -1], [1, 1]][f]; p.ang = [-120, -40, 50][f]; break;
-    case 'hammer': p.hand = [[1, -1], [1, 1]][f]; p.ang = [-90, 10][f]; p.crouch = 1; break;
-    case 'hoe': p.hand = [[1, 0], [1, 1]][f]; p.ang = [-50, 50][f]; break;
-    case 'gather': p.crouch = 1; p.hand = [[1, 1], [1, 0]][f]; p.back = [0, 1]; p.ang = 70; break;
-    case 'fish': p.hand = [1, 0]; p.ang = -40; break;
-    case 'play': p.hop = f ? 2 : 0; p.hand = [0, f ? -2 : 1]; p.back = [0, f ? -2 : 1]; break;
+    case 'cheer': p.hand = [1, -2 - f]; p.back = [-1, -2 - f]; p.ang = -90; p.hop = f ? 0 : 1; break;
+    case 'hurt': p.hand = [1, 2]; p.back = [-1, 0]; p.ang = -130; p.crouch = 1; break;
+    case 'chop': p.hand = [[0, -2], [2, 0], [3, 2]][f]; p.ang = [-140, -60, 30][f]; break;
+    case 'mine': p.hand = [[0, -2], [2, 0], [3, 2]][f]; p.ang = [-120, -40, 50][f]; break;
+    case 'hammer': p.hand = [[2, -1], [3, 1]][f]; p.ang = [-90, 10][f]; p.crouch = 1; break;
+    case 'hoe': p.hand = [[2, 0], [2, 2]][f]; p.ang = [-50, 50][f]; break;
+    case 'gather': p.crouch = 1; p.hand = [[2, 3], [2, 2]][f]; p.back = [-1, 3]; p.ang = 70; break;
+    case 'fish': p.hand = [2, 1]; p.ang = -40; break;
+    case 'play': p.hop = f ? 2 : 0; p.hand = [1, f ? -2 : 1]; p.back = [-1, f ? -2 : 1]; break;
   }
   return p;
 }
 
-// Dessine un petit être (vue de dessus de trois quarts, tourné vers la droite).
+// Dessine un petit être vu de face (son arme part vers la droite).
 function figure(b, d, anim, f) {
   const { px, rect, line, clear } = P(b);
   const pe = PEOPLE[d.type] || PEOPLE.knight, child = d.age === 'child', elder = d.age === 'elder';
   const human = !!DRESSED[pe.morph], morph = pe.morph, base = MORPH[morph] || MORPH.human;
-  const M = !child ? base : morph === 'human' || morph === 'elf' ? MORPH.child : { ...base, hw: base.hw - 1, hh: base.hh - 1, tw: Math.max(3, base.tw - 2), th: Math.max(1, base.th - 1), low: 0 };
+  const M = !child ? base : morph === 'human' || morph === 'elf' || morph === 'dwarf' ? MORPH.child : { ...base, tw: Math.max(3, base.tw - 2), th: Math.max(2, base.th - 1), leg: 1, low: 0, hw: 3 };
   const soldier = d.role === 'soldier', fem = d.fem && human;
   const ban = d.banner;
   const sp = soldier ? LEVELS[d.type][Math.max(0, Math.min(7, d.level - 1))] : civSpec(d, pe);
@@ -91,231 +92,215 @@ function figure(b, d, anim, f) {
   const ps = poseOf(anim, f, sp.w === 'spear' || sp.w === 'bow' || sp.w === 'crossbow');
   if (d.load && (anim === 'walk' || anim === 'idle')) ps.up2 = true;
 
-  // repères (du bas vers le haut)
+  // repères (du bas vers le haut) : pieds, jambes, buste, tête
+  const cx = CAX - 1;
   const yF = CAY - ps.hop;
-  const yT1 = yF - M.leg + Math.min(M.leg, ps.crouch), yT0 = yT1 - M.th + 1;
-  const yH1 = yT0 - 1 + (M.low || 0) + ps.bob + (elder ? 1 : 0) + (ps.crouch && M.leg < 2 ? 0 : 0), yH0 = yH1 - M.hh + 1;
-  const tx0 = CAX - (M.tw >> 1), tx1 = tx0 + M.tw - 1;
-  const hx0 = CAX - (M.hw >> 1) + (ps.tilt > 0 ? 1 : ps.tilt < 0 ? -1 : 0) + (morph === 'lizard' ? -1 : 0), hx1 = hx0 + M.hw - 1;
+  const legH = Math.max(0, M.leg - ps.crouch);
+  const yT1 = yF - 1 - legH, yT0 = yT1 - M.th + 1;
+  const tx0 = cx - (M.tw >> 1), tx1 = cx + (M.tw >> 1);
+  const yH1 = yT0 - 1 + (M.low || 0) + (elder ? 1 : 0), yH0 = yH1 - 2;
+  const hx0 = cx - (M.hw >> 1), hx1 = cx + (M.hw >> 1);
   const capeC = sp.cape ? col(sp.cape) : null;
+  const ink = C.BLACK[1];
 
-  // derrière : ailes, queue, abdomen, carquois, cape, étendard
-  if (sp.wings) { const wy = yT0 - 1 + (f & 1); rect(tx0 - 3, wy - 1, 3, 2, [190, 225, 240]); px(tx0 - 3, wy - 1, [235, 248, 255]); px(tx0 - 1, wy + 1, [160, 195, 215]); }
-  if (morph === 'lizard') { line(tx0 - 1, yT1, tx0 - 3, yF, skin[1]); px(tx0 - 2, yF, skin[2]); }
-  if (sp.tail) { line(tx0 - 1, yT1, tx0 - 3, yF, skin[2]); line(tx0 - 3, yF, tx0 - 4, yF - 2, skin[1]); px(tx0 - 4, yF - 3, skin[3]); }
-  if (morph === 'insect' && !sp.tail) { rect(tx0 - 2, yT1 - 1, 2, 2, skin[1]); px(tx0 - 2, yT1 - 1, skin[2]); if (sp.sting) px(tx0 - 3, yT1, C.BONE[3]); }
-  if (sp.quiver) { line(tx0 - 1, yT0 - 2, tx0 - 1, yT1, C.LEATHER[1]); px(tx0 - 1, yT0 - 3, C.CREAM[3]); }
+  // derrière : ailes, queues, abdomen, cape, carquois, étendard
+  if (sp.wings) { const wy = yT0 + (f & 1); rect(tx0 - 3, wy - 1, 2, 3, [200, 228, 236]); rect(tx1 + 2, wy - 1, 2, 3, [200, 228, 236]); px(tx0 - 3, wy - 1, [236, 248, 252]); px(tx1 + 3, wy - 1, [236, 248, 252]); }
+  if (morph === 'lizard') { line(tx0, yT1 + 1, tx0 - 3, yF, skin[2]); px(tx0 - 3, yF - 1, skin[3]); }
+  if (sp.tail) { line(tx0, yT1 + 1, tx0 - 3, yF, skin[2]); line(tx0 - 3, yF, tx0 - 4, yF - 3, skin[3]); px(tx0 - 4, yF - 4, C.BONE[3]); }
+  if (morph === 'insect' && !sp.tail) { rect(cx - 1, yT1, 3, 2, skin[2]); px(cx - 1, yT1 + 1, ban[2]); }
   if (capeC) {
     const yb = sp.longCape ? yF : yT1 + 1;
-    rect(tx0 - 1, yT0, 1, yb - yT0 + 1, capeC[2]);
-    if (sp.longCape) rect(tx0 - 2, yT0 + 1, 1, yb - yT0, capeC[1]);
-    else px(tx0 - 2, yb, capeC[1]);
+    rect(tx0 - 1, yT0, 1, yb - yT0 + 1, capeC[3]); rect(tx1 + 1, yT0, 1, yb - yT0 + 1, capeC[2]);
+    if (sp.longCape) { px(tx0 - 2, yb, capeC[2]); px(tx1 + 2, yb, capeC[1]); }
   }
-  if (sp.flag) { line(tx0, yT1, tx0, yH0 - 3, C.WOOD[1]); rect(tx0 - 2, yH0 - 3, 2, 2, ban[2]); px(tx0 - 2, yH0 - 3, ban[3]); }
+  if (sp.quiver) { line(tx1, yT0 - 1, tx1 + 1, yT0 - 3, C.LEATHER[2]); px(tx1 + 1, yT0 - 4, C.CREAM[3]); px(tx1 + 2, yT0 - 3, C.RED[3]); }
+  if (sp.flag) { line(tx0, yT1, tx0, yH0 - 3, C.WOOD[2]); rect(tx0 - 2, yH0 - 3, 2, 2, ban[3]); px(tx0 - 2, yH0 - 2, ban[2]); }
 
-  // bras arrière
-  const shL = [tx0 - 1, yT0], shR = [tx1 + 1, yT0];
-  const sleeve = sp.body === 'bare' || sp.body === 'vest' ? skin : sp.body === 'tabard' || sp.body === 'cuirass' || sp.body === 'plates' ? col(sp.legs && sp.legs !== BAN ? sp.legs : null, bodyCol) : bodyCol;
-  let bh = [shL[0] + ps.back[0], shL[1] + ps.back[1]];
-  if (ps.up2) bh = [tx0, yH0 - 1];
-  line(shL[0], shL[1], bh[0], bh[1], sleeve[1]);
-  px(bh[0], bh[1], skin[1]);
-
-  // jambes trapues (deux colonnes) et chaussures ; jambes nues pour les jupes
+  // jambes et pieds sombres (une jambe levée en marchant) ; robe longue : jupe jusqu'aux pieds
   const legCol = sp.legs === null ? skin : legs;
-  const legX = M.tw >= 5 ? [tx0 + 1, tx1 - 1] : [CAX - 1, CAX];
-  legX.forEach((x, i) => {
-    const up = (ps.lift === -1 && i === 0) || (ps.lift === 1 && i === 1) ? 1 : 0;
-    for (let y = yT1 + 1; y <= yF - up; y++) px(x, y, y === yF - up ? C.SHOE[i ? 1 : 2] : legCol[i ? 1 : 2]);
-  });
+  const lx = M.tw >= 7 ? [cx - 2, cx + 2] : [cx - 1, cx + 1];
+  for (let y = yT1 + 1; y < yF; y++) {
+    if (y === yT1 + 1 && legH >= 2) { rect(lx[0], y, lx[1] - lx[0] + 1, 1, legCol[3]); px(lx[1], y, legCol[2]); continue; } // bassin
+    lx.forEach((x, i) => { if (!((ps.lift === -1 && i === 0) || (ps.lift === 1 && i === 1)) || y < yF - 1) px(x, y, legCol[i ? 2 : 3]); });
+  }
+  lx.forEach((x, i) => { const up = (ps.lift === -1 && i === 0) || (ps.lift === 1 && i === 1) ? 1 : 0; px(x, yF - up, C.SHOE[1]); });
+  if (sp.legs === null && legH >= 1) lx.forEach((x) => px(x, yF - 1, C.LEATHER[2])); // sandales
 
-  // buste : aplats à deux tons
+  // buste
   const th = yT1 - yT0 + 1, tw = M.tw;
   switch (sp.body) {
     case 'tunic': flat2(px, rect, tx0, yT0, tw, th, bodyCol); break;
-    case 'robe': flat2(px, rect, tx0, yT0, tw, th, bodyCol); for (let y = yT1 + 1; y < yF; y++) { rect(tx0 - (y === yF - 1 ? 1 : 0), y, tw + (y === yF - 1 ? 2 : 0), 1, bodyCol[2]); px(tx1 + (y === yF - 1 ? 1 : 0), y, bodyCol[1]); } if (sp.trim) line(tx0 + 1, yT0, tx0 + 1, yF - 1, trim[3]); break;
-    case 'mail': for (let y = yT0; y <= yT1; y++) for (let x = tx0; x <= tx1; x++) px(x, y, bodyCol[(x + y) & 1 ? 2 : 1]); px(tx0, yT0, bodyCol[3]); break;
-    case 'tabard': flat2(px, rect, tx0, yT0, tw, th, bodyCol); rect(tx0 + 1, yT0, Math.max(1, tw - 2), th, ban[2]); px(tx0 + 1, yT0, ban[3]); break;
-    case 'plates': for (let y = yT0; y <= yT1; y++) { rect(tx0, y, tw, 1, bodyCol[(y - yT0) & 1 ? 1 : 2]); } px(tx0, yT0, bodyCol[3]); px(tx0 + 1, yT0, bodyCol[3]); break;
-    case 'cuirass': flat2(px, rect, tx0, yT0, tw, th, bodyCol); px(tx0 + 1, yT0, bodyCol[3]); break;
-    case 'lacq': for (let y = yT0; y <= yT1; y++) rect(tx0, y, tw, 1, bodyCol[(y - yT0) & 1 ? 1 : 2]); line(tx0, yT0, tx1, yT0, trim[2]); break;
+    case 'robe':
+      flat2(px, rect, tx0, yT0, tw, th, bodyCol);
+      for (let y = yT1 + 1; y < yF; y++) { rect(tx0, y, tw, 1, bodyCol[3]); px(tx1, y, bodyCol[2]); }
+      if (sp.trim) { line(cx, yT0, cx, yF - 1, trim[3]); px(cx, yT1, trim[2]); }
+      break;
+    case 'mail': for (let y = yT0; y <= yT1; y++) for (let x = tx0; x <= tx1; x++) px(x, y, bodyCol[(x + y) & 1 ? 3 : 2]); break;
+    case 'tabard': flat2(px, rect, tx0, yT0, tw, th, bodyCol); rect(cx - 1, yT0, 3, th + 1, ban[3]); px(cx + 1, yT0, ban[2]); px(cx + 1, yT0 + 1, ban[2]); px(cx, yT0 + 1, C.GOLD[3]); break;
+    case 'plates': for (let y = yT0; y <= yT1; y++) { rect(tx0, y, tw, 1, bodyCol[(y - yT0) & 1 ? 2 : 3]); } px(tx1, yT0, bodyCol[2]); break;
+    case 'cuirass': flat2(px, rect, tx0, yT0, tw, th, bodyCol); px(cx, yT0 + 1, bodyCol[2]); px(cx - 1, yT0, bodyCol[3]); break;
+    case 'lacq': for (let y = yT0; y <= yT1; y++) { rect(tx0, y, tw, 1, bodyCol[(y - yT0) & 1 ? 2 : 3]); } line(tx0, yT0, tx1, yT0, trim[3]); px(tx0, yT0 + 1, trim[3]); px(tx1, yT0 + 1, trim[2]); break;
     case 'bare':
-      if (morph === 'skeleton') { for (let y = yT0; y <= yT1; y++) line(tx0, y, tx1, y, skin[(y - yT0) & 1 ? 1 : 3]); px(CAX - 1, yT1, skin[2]); }
+      if (morph === 'skeleton') { for (let y = yT0; y <= yT1; y++) line(tx0, y, tx1, y, (y - yT0) & 1 ? null : skin[3]); line(cx, yT0, cx, yT1, skin[2]); }
       else flat2(px, rect, tx0, yT0, tw, th, skin);
-      if (morph === 'insect') line(tx0, yT1, tx1, yT1, skin[1]);
-      if (morph === 'lizard') line(tx0 + 1, yT0, tx0 + 1, yT1, C.CREAM[2]);
+      if (morph === 'insect') { line(tx0, yT0 + 1, tx1, yT0 + 1, skin[2]); }
+      if (morph === 'lizard') line(cx, yT0, cx, yT1, C.CREAM[3]);
+      if (morph === 'orc' || morph === 'bear') { px(cx - 1, yT0 + 1, skin[2]); px(cx + 1, yT0 + 1, skin[2]); } // pectoraux
       break;
-    case 'fur': flat2(px, rect, tx0, yT0, tw, th, bodyCol); line(tx0 - 1, yT0, tx1 + 1, yT0, C.FUR[2]); px(tx0, yT0, C.FUR[3]); break;
-    case 'vest': flat2(px, rect, tx0, yT0, tw, th, skin); line(tx0, yT0, tx0, yT1, bodyCol[2]); line(tx1, yT0, tx1, yT1, bodyCol[1]); break;
+    case 'fur': flat2(px, rect, tx0, yT0, tw, th, bodyCol); line(tx0 - 1, yT0, tx1 + 1, yT0, C.FUR[3]); px(tx1 + 1, yT0, C.FUR[2]); px(cx, yT0, C.FUR[2]); break;
+    case 'vest': flat2(px, rect, tx0, yT0, tw, th, skin); line(tx0, yT0, tx0, yT1, bodyCol[3]); line(tx1, yT0, tx1, yT1, bodyCol[2]); if (tw > 3) { line(tx0 + 1, yT0, tx0 + 1, yT1, bodyCol[3]); } break;
   }
-  // ceinture, pagne, jupe, tablier, bande, baudrier, collier
-  if (sp.body !== 'robe' && th >= 2) line(tx0, yT1, tx1, yT1, (sp.trim ? trim : C.LEATHER)[sp.trim ? 2 : 1]);
-  if (sp.body === 'bare' || (!human && sp.body !== 'robe')) line(tx0, yT1, tx1, yT1, ban[2]);
-  if (sp.skirt) { const sk = col(sp.skirt); for (let x = tx0; x <= tx1; x++) px(x, yT1 + 1 > yF - 1 ? yT1 : yT1 + 1, sk[x & 1 ? 1 : 2]); }
-  if (sp.apron) line(tx1 - 1, yT0 + 1, tx1 - 1, yT1, sp.apron[2]);
-  if (sp.stripe) px(tx1 - 1, yT0, ban[2]);
+  // ceinture, pagne, jupe, tablier, bandes, colliers, épaulières
+  if (sp.body !== 'robe' && th >= 3) { line(tx0, yT1, tx1, yT1, (sp.trim ? trim : C.LEATHER)[sp.trim ? 3 : 1]); px(cx, yT1, C.GOLD[3]); }
+  if (sp.body === 'bare' || (!human && sp.body !== 'robe')) { line(tx0, yT1, tx1, yT1, ban[3]); px(tx1, yT1, ban[2]); }
+  if (sp.skirt) { const sk = col(sp.skirt); for (let x = tx0; x <= tx1; x++) px(x, yT1 + 1, sk[x & 1 ? 2 : 3]); }
+  if (sp.apron) rect(cx - 1, yT0 + 1, 3, th, sp.apron[3]);
+  if (sp.stripe) line(tx0, yT0, tx1, yT1, ban[3]);
   if (sp.strap) line(tx0, yT0, tx1, yT1, sp.strap[1]);
-  if (sp.collar) { const cc = col(sp.collar); line(tx0, yT0, tx1, yT0, cc[2]); px(tx0 + 1, yT0, C.GOLD[3]); }
-  if (sp.necklace) for (let x = tx0; x <= tx1; x += 2) px(x, yT0, C.BONE[3]);
-  if (sp.tattoo) { const tc = col(sp.tattoo); px(tx0 + 1, yT0, tc[2]); px(tx1, yT1, tc[1]); }
-  if (sp.medals) px(tx0 + 1, yT0, C.SILVER[3]);
-  if (sp.pad) { const pc = col(sp.pad); px(tx0 - 1, yT0, pc[3]); px(tx1 + 1, yT0, pc[2]); }
-  if (sp.sode) { px(tx0 - 1, yT0, bodyCol[2]); px(tx1 + 1, yT0, bodyCol[1]); }
-  if (sp.body === 'tunic' && soldier && human) px(tx0 + 1, yT0, ban[3]);
+  if (sp.collar) { const cc = col(sp.collar); line(tx0, yT0, tx1, yT0, cc[3]); px(cx, yT0, C.GOLD[3]); }
+  if (sp.necklace) for (let x = tx0 + 1; x < tx1; x += 2) px(x, yT0, C.BONE[3]);
+  if (sp.tattoo) { const tc = col(sp.tattoo); px(tx0 + 1, yT0 + 1, tc[3]); px(tx1 - 1, yT0 + 1, tc[3]); }
+  if (sp.paint) { const pc = col(sp.paint); px(tx0, yT0 + 1, pc[3]); px(tx1, yT0 + 1, pc[2]); }
+  if (sp.medals) { px(cx - 1, yT0 + 1, C.SILVER[3]); px(cx, yT0 + 1, C.GOLD[3]); }
+  if (sp.pad) { const pc = col(sp.pad); px(tx0 - 1, yT0, pc[3]); px(tx1 + 1, yT0, pc[2]); px(tx0, yT0, pc[3]); px(tx1, yT0, pc[2]); }
+  if (sp.sode) { rect(tx0 - 1, yT0, 1, 2, bodyCol[3]); rect(tx1 + 1, yT0, 1, 2, bodyCol[2]); }
+  if (sp.body === 'tunic' && soldier && human) px(cx, yT0 + 1, ban[2]);
+  if (sp.trim && sp.body === 'cuirass') line(tx0, yT1, tx1, yT1, trim[3]);
+  if (sp.arms4) { px(tx0 - 1, yT0 + 2, skin[3]); px(tx1 + 1, yT0 + 2, skin[2]); px(tx1 + 2, yT0 + 2 + (f & 1), C.BONE[3]); }
 
-  // ---- tête (énorme) : coins arrondis, ombre à droite
-  rect(hx0, yH0, M.hw, M.hh, skin[2]);
-  for (let y = yH0 + 1; y <= yH1; y++) px(hx1, y, skin[1]);
-  clear(hx0, yH0); clear(hx1, yH0); clear(hx0, yH1); clear(hx1, yH1);
-  // vue de dessus : le visage occupe le bas de la tête, yeux regardant vers la droite
-  const eyeY = yH1 - 1, eL = hx0 + 2, eR = hx0 + 4 > hx1 ? hx1 : hx0 + 4;
-  const eyeC = sp.glowEyes ? sp.glowEyes[2] : pe.eye ? pe.eye[1] : C.EYE[0];
-  const eyes = (c = eyeC) => { px(eL, eyeY, c); if (M.hw >= 5) px(eR, eyeY, c); };
+  // ---- tête (3 px), cheveux ou coiffe
+  rect(hx0, yH0, M.hw, 3, skin[3]);
+  for (let y = yH0; y <= yH1; y++) px(hx1, y, skin[2]);
+  const glow = sp.glowEyes ? sp.glowEyes[3] : null;
+  const eyes = (c) => { if (c) { px(hx0, yH0 + 1, c); px(hx1, yH0 + 1, c); } };
   switch (morph) {
-    case 'bear':
-      px(hx0 + 1, yH0 - 1, skin[1]); px(hx1 - 1, yH0 - 1, skin[1]); px(hx0 + 1, yH0, skin[3]);   // oreilles rondes
-      rect(hx0 + 3, yH1 - 1, 3, 2, C.MUZZLE[2]); px(hx1, yH1 - 1, C.BLACK[1]); px(hx0 + 2, eyeY - 1, eyeC); clear(hx1, yH1);
-      break;
-    case 'goblin':
-      eyes(sp.glowEyes ? eyeC : [250, 220, 60]);
-      px(hx0 - 1, yH0 + 1, skin[2]); px(hx0 - 2, yH0, skin[3]); px(hx1 + 1, yH0 + 1, skin[2]); px(hx1 + 2, yH0, skin[3]); // grandes oreilles
-      px(hx1 + 1, eyeY + 1, skin[2]);
-      break;
-    case 'orc': eyes(sp.glowEyes ? eyeC : [230, 60, 30]); px(eL, yH1, C.BONE[3]); px(eR, yH1, C.BONE[3]); line(hx0 + 1, yH0 + 1, hx1 - 1, yH0 + 1, skin[1]); break;
-    case 'elf': eyes(); px(hx0 - 1, yH0 + 2, skin[2]); px(hx0 - 2, yH0 + 1, skin[3]); break;
-    case 'lizard': rect(hx1 + 1, yH1 - 1, 2, 2, skin[2]); px(hx1 + 2, yH1, skin[1]); px(eR, yH0 + 1, sp.glowEyes ? eyeC : [240, 210, 40]); px(hx0 + 1, yH0, skin[3]); px(hx0, yH0 + 1, skin[1]); break;
-    case 'skeleton': px(eL, eyeY, sp.glowEyes ? eyeC : C.BLACK[0]); px(eR, eyeY, sp.glowEyes ? eyeC : C.BLACK[0]); px(eL + 1, yH1, C.BLACK[1]); px(eR - 1 + 1, yH1, skin[1]); break;
-    case 'insect':
-      px(eL, eyeY, sp.glowEyes ? eyeC : [170, 30, 40]); px(eR, eyeY, sp.glowEyes ? eyeC : [170, 30, 40]); px(eL, eyeY - 1, [110, 20, 30]); px(eR, eyeY - 1, [110, 20, 30]);
-      if (sp.helm !== 'meruem') { px(hx0 + 1, yH0 - 1, skin[1]); px(hx0, yH0 - 2, skin[2]); px(hx1 - 1, yH0 - 1, skin[1]); px(hx1, yH0 - 2, skin[2]); }
-      break;
+    case 'goblin': px(hx0 - 1, yH0 + 1, skin[3]); px(hx0 - 2, yH0, skin[3]); px(hx1 + 1, yH0 + 1, skin[2]); px(hx1 + 2, yH0, skin[2]); eyes(glow || [250, 230, 90]); px(cx, yH1, skin[2]); break;
+    case 'orc': eyes(glow || [220, 60, 40]); px(hx0, yH1, C.BONE[3]); px(hx1, yH1, C.BONE[3]); break;
+    case 'bear': px(hx0, yH0 - 1, skin[2]); px(hx1, yH0 - 1, skin[2]); rect(cx - 1, yH1 - 1, 3, 2, C.MUZZLE[3]); px(cx, yH1 - 1, ink); px(hx0 + 1, yH0, glow || ink); px(hx1 - 1, yH0, glow || ink); break;
+    case 'elf': px(hx0 - 1, yH0 + 1, skin[3]); px(hx0 - 2, yH0, skin[3]); px(hx1 + 1, yH0 + 1, skin[2]); px(hx1 + 2, yH0, skin[2]); eyes(glow); break;
+    case 'lizard': rect(hx0, yH1, M.hw, 1, skin[2]); px(cx, yH1 + 0, C.CREAM[3]); eyes(glow || [240, 210, 50]); px(cx, yH0 - 1, skin[3]); break;
+    case 'skeleton': eyes(glow || ink); px(cx, yH1, skin[2]); break;
+    case 'insect': eyes(glow || [190, 40, 50]); if (sp.helm !== 'meruem') { px(hx0, yH0 - 1, skin[2]); px(hx0 - 1, yH0 - 2, skin[3]); px(hx1, yH0 - 1, skin[2]); px(hx1 + 1, yH0 - 2, skin[3]); } break;
     default:
-      eyes();
-      if (!child && !fem && morph === 'human' && (elder || d.seed % 3 === 0)) line(eL, yH1, eR, yH1, elder ? GREY[3] : hair[1]); // barbe
-      if (morph === 'dwarf' && !child && !fem) { const bc = sp.beardCol || (elder ? GREY : hair); rect(hx0 + 1, yH1, M.hw - 2, 1, bc[2]); rect(tx0 + 1, yT0, Math.max(2, M.tw - 2), 2, bc[2]); px(tx0 + 1, yT0, bc[3]); px(tx1 - 1, yT0 + 1, bc[1]); }
+      eyes(glow);
+      if (morph === 'dwarf' && !child && !fem) { const bc = sp.beardCol || (elder ? GREY : hair); rect(hx0, yH1, 3, 1, bc[3]); rect(cx - 1, yT0, 3, 2, bc[3]); px(cx + 1, yT0 + 1, bc[2]); px(cx, yT0 + 2, bc[2]); }
+      else if (morph === 'human' && !child && !fem && (elder || d.seed % 3 === 0)) { line(hx0, yH1, hx1, yH1, elder ? GREY[3] : hair[2]); px(cx, yH1, skin[2]); }
   }
-  if (sp.sixEyes) { px(eL, eyeY - 1, eyeC); px(eR, eyeY - 1, eyeC); }
-  if (sp.fakeBeard) px(eL + 1, yH1 + 1, LAPIS[2]);
-  if (sp.paint) { const pc = col(sp.paint); px(eL, eyeY + 1, pc[2]); }
-  if (fem && human && sp.helm === 'none') px(eR, eyeY + 1, [230, 120, 120]); // joues roses
+  if (sp.sixEyes) { px(hx0, yH0 + 2, glow); px(hx1, yH0 + 2, glow); }
+  if (sp.fakeBeard) px(cx, yH1 + 1, LAPIS[3]);
 
-  // cheveux : le dessus de la tête (vue de dessus), une mèche sur le côté arrière
+  // cheveux : le dessus de la tête, mèches ; filles : cheveux longs de chaque côté
   const hairs = () => {
     if (!human || morph === 'skeleton') return;
-    rect(hx0 + 1, yH0 - 1, M.hw - 2, 1, hair[2]);
-    rect(hx0, yH0, M.hw, 2, hair[2]); clear(hx0, yH0 - 1);
-    px(hx1, yH0, hair[1]); px(hx1, yH0 + 1, hair[1]);
-    px(hx0, yH0 + 2, hair[1]); px(hx0 + 1, yH0 - 1, hair[3]); px(hx0 + 2, yH0, hair[3]);
-    if (fem) { rect(hx0 - 1, yH0 + 1, 2, M.hh, hair[1]); px(hx0, yH0 + 1, hair[2]); }
+    line(hx0, yH0, hx1, yH0, hair[3]); px(hx1, yH0, hair[2]); px(hx0, yH0 + 1, hair[2]);
+    if (fem) { line(hx0 - 1, yH0, hx0 - 1, yH1 + 1, hair[3]); line(hx1 + 1, yH0, hx1 + 1, yH1 + 1, hair[2]); px(cx, yH0 - 1, hair[3]); }
   };
   const helmC = col(sp.helmCol, C.IRON);
-  // casque en dôme : dessus, côtés jusqu'aux joues
-  const dome = (rows = 2) => {
-    rect(hx0 + 1, yH0 - 1, M.hw - 2, 1, helmC[2]);
-    rect(hx0, yH0, M.hw, rows, helmC[2]);
-    for (let y = yH0; y < yH0 + rows; y++) px(hx1, y, helmC[1]);
-    px(hx0, yH0 + rows, helmC[1]);
-    px(hx0 + 1, yH0 - 1, helmC[3]); px(hx0 + 1, yH0, helmC[3]);
-  };
-  const hw = M.hw;
+  // casque : dessus, côtés ; le visage reste au milieu
+  const dome = () => { line(hx0, yH0 - 1, hx1, yH0 - 1, helmC[3]); line(hx0, yH0, hx1, yH0, helmC[3]); px(hx1, yH0 - 1, helmC[2]); px(hx1, yH0, helmC[2]); px(hx0, yH0 + 1, helmC[3]); px(hx1, yH0 + 1, helmC[2]); clear(hx0, yH0 - 1); clear(hx1, yH0 - 1); px(cx, yH0 - 1, helmC[3]); };
   switch (sp.helm) {
     case 'none': hairs(); break;
-    case 'topknot': hairs(); px(hx0 + 2, yH0 - 2, hair[1]); px(hx0 + 3, yH0 - 2, hair[2]); break;
-    case 'cap': hairs(); rect(hx0 + 1, yH0 - 1, hw - 2, 1, helmC[2]); line(hx0, yH0, hx1, yH0, helmC[2]); px(hx1 + 1, yH0 + 1, helmC[1]); px(hx0 + 1, yH0 - 1, helmC[3]); break;
-    case 'helm': dome(2); break;
-    case 'great': dome(hw > 5 ? 3 : 2); rect(hx0, yH0 + 2, hw, M.hh - 2, helmC[2]); line(hx0 + 2, eyeY, hx1, eyeY, C.BLACK[1]); px(hx1, yH1, helmC[1]); clear(hx0, yH1); clear(hx1, yH1); for (let y = yH0; y <= yH1; y++) px(hx1, y, helmC[1]); line(hx0 + 2, eyeY, hx1, eyeY, C.BLACK[1]); break;
-    case 'galea': dome(2); px(hx1, eyeY, helmC[1]); px(hx0, yH0 + 3, helmC[1]); break;
-    case 'jingasa': hairs(); line(hx0 - 1, yH0, hx1 + 1, yH0, helmC[2]); rect(hx0 + 1, yH0 - 1, hw - 2, 1, helmC[2]); px(hx0 + 2, yH0 - 2, helmC[3]); px(hx0 + 3, yH0 - 2, helmC[2]); px(hx0 + 1, yH0 - 1, helmC[3]); px(hx1 + 1, yH0, helmC[1]); break;
-    case 'kabuto': dome(2); px(hx0 - 1, yH0 + 1, helmC[1]); px(hx0 - 1, yH0 + 2, helmC[1]); px(hx1 + 1, yH0 + 1, helmC[1]); break;
-    case 'band': hairs(); line(hx0, yH0 + 1, hx1, yH0 + 1, ban[2]); px(hx0 - 1, yH0 + 2, ban[1]); px(hx0 + 1, yH0 + 1, ban[3]); px(hx0 + 3, yH0 - 2, hair[1]); break;
-    case 'fez': hairs(); rect(hx0 + 2, yH0 - 2, 2, 2, helmC[2]); px(hx0 + 2, yH0 - 2, helmC[3]); px(hx0 + 1, yH0 - 1, C.BLACK[2]); break;
-    case 'scarf': rect(hx0 + 1, yH0 - 1, hw - 2, 1, helmC[2]); rect(hx0 - 1, yH0, hw, 2, helmC[2]); rect(hx0 - 1, yH0 + 2, 2, M.hh - 1, helmC[1]); px(hx0 + 1, yH0 - 1, helmC[3]); break;
-    case 'turban': rect(hx0, yH0 - 1, hw, 3, helmC[2]); line(hx0, yH0, hx1, yH0, helmC[1]); px(hx0 + 1, yH0 - 1, helmC[3]); px(hx1, yH0 - 1, helmC[1]); break;
-    case 'bigturban': rect(hx0 - 1, yH0 - 2, hw + 2, 4, helmC[2]); line(hx0 - 1, yH0, hx1 + 1, yH0, helmC[1]); clear(hx0 - 1, yH0 - 2); clear(hx1 + 1, yH0 - 2); px(hx0, yH0 - 2, helmC[3]); px(hx0 + 2, yH0 - 1, sp.jewel ? C.RED[3] : C.GOLD[3]); break;
-    case 'bork': rect(hx0, yH0, hw, 2, helmC[2]); rect(hx0 + 1, yH0 - 3, 3, 3, helmC[3]); px(hx0 + 3, yH0 - 3, helmC[2]); line(hx0 - 1, yH0 - 2, hx0 - 1, yH0 + 2, helmC[1]); px(hx0 + 2, yH0 - 1, C.GOLD[2]); break;
-    case 'spike': dome(2); px(hx0 + 2, yH0 - 2, helmC[3]); px(hx0 + 2, yH0 - 3, helmC[3]); break;
-    case 'pot': dome(1); line(hx0 - 1, yH0 + 1, hx1 + 1, yH0 + 1, helmC[1]); break;
-    case 'horned': dome(2); px(hx0 - 1, yH0, C.BONE[2]); px(hx0 - 1, yH0 - 1, C.BONE[3]); px(hx0 - 2, yH0 - 2, C.BONE[3]); px(hx1 + 1, yH0, C.BONE[2]); px(hx1 + 1, yH0 - 1, C.BONE[3]); px(hx1 + 2, yH0 - 2, C.BONE[3]); break;
-    case 'skull': rect(hx0, yH0 - 1, hw, 3, helmC[3]); clear(hx0, yH0 - 1); clear(hx1, yH0 - 1); px(hx1, yH0, helmC[2]); px(eL, yH0 + 1, sp.glowEyes ? sp.glowEyes[2] : C.BLACK[1]); px(eR, yH0 + 1, sp.glowEyes ? sp.glowEyes[2] : C.BLACK[1]); break;
-    case 'hood': rect(hx0, yH0 - 1, hw, 3, helmC[2]); clear(hx0, yH0 - 1); rect(hx0 - 1, yH0, 2, M.hh + 1, helmC[1]); px(hx0 + 1, yH0 - 1, helmC[3]); px(hx1, yH0 - 1, helmC[1]); px(hx1, yH0 + 1, helmC[1]); break;
-    case 'nasal': dome(2); px(eL + 1, eyeY, helmC[2]); px(eL + 1, eyeY - 1, helmC[2]); break;
-    case 'pelt': rect(hx0 - 1, yH0 - 1, hw + 1, 3, helmC[2]); px(hx0, yH0 - 2, helmC[3]); px(hx1 - 1, yH0 - 2, helmC[2]); px(hx1, yH0, helmC[1]); px(hx1 + 1, yH0 + 1, helmC[3]); rect(hx0 - 1, yH0 + 2, 1, M.hh, helmC[1]); break;
-    case 'circlet': hairs(); line(hx0, yH0 + 1, hx1, yH0 + 1, helmC[2]); px(hx0 + 2, yH0 + 1, C.BLUE ? C.BLUE[3] : helmC[3]); if (fem || morph === 'elf') rect(hx0 - 1, yH0 + 1, 1, M.hh, hair[2]); break;
-    case 'leafcrown': hairs(); rect(hx0 - 1, yH0 + 1, 1, M.hh, hair[2]); px(hx0, yH0 - 1, GREEN[3]); px(hx0 + 2, yH0 - 2, GREEN[2]); px(hx1 - 1, yH0 - 2, GREEN[3]); px(hx1, yH0 - 1, GREEN[2]); break;
-    case 'elfhelm': dome(2); px(hx0, yH0 - 2, helmC[3]); px(hx0 - 1, yH0 - 3, helmC[3]); px(hx0 - 1, yH0 - 1, helmC[2]); rect(hx0 - 1, yH0 + 2, 1, M.hh - 1, hair[2]); break;
+    case 'topknot': hairs(); px(cx, yH0 - 1, hair[2]); px(cx + 1, yH0 - 2, hair[3]); break;
+    case 'cap': hairs(); line(hx0, yH0, hx1, yH0, helmC[3]); px(hx1, yH0, helmC[2]); px(cx, yH0 - 1, helmC[3]); break;
+    case 'helm': dome(); break;
+    case 'great': dome(); rect(hx0, yH0 + 1, M.hw, 2, helmC[3]); for (let y = yH0; y <= yH1; y++) px(hx1, y, helmC[2]); line(hx0, yH0 + 1, hx1, yH0 + 1, ink); px(cx, yH1, helmC[2]); break;
+    case 'galea': dome(); px(hx0, yH1, helmC[3]); px(hx1, yH1, helmC[2]); break;
+    case 'jingasa': hairs(); line(hx0 - 1, yH0, hx1 + 1, yH0, helmC[3]); px(hx1 + 1, yH0, helmC[2]); line(hx0, yH0 - 1, hx1, yH0 - 1, helmC[3]); px(cx, yH0 - 2, helmC[3]); break;
+    case 'kabuto': dome(); px(hx0 - 1, yH0 + 1, helmC[3]); px(hx1 + 1, yH0 + 1, helmC[2]); px(hx0 - 1, yH0, helmC[2]); px(hx1 + 1, yH0, helmC[2]); break;
+    case 'band': hairs(); line(hx0, yH0, hx1, yH0, ban[3]); px(hx0 - 1, yH0 + 1, ban[3]); px(cx, yH0 - 1, hair[2]); break;
+    case 'fez': hairs(); rect(cx - 1, yH0 - 2, 2, 2, helmC[3]); px(cx, yH0 - 2, helmC[2]); px(cx + 1, yH0 - 2, ink); break;
+    case 'scarf': line(hx0, yH0 - 1, hx1, yH0 - 1, helmC[3]); line(hx0 - 1, yH0, hx1 + 1, yH0, helmC[3]); line(hx0 - 1, yH0 + 1, hx0 - 1, yT0 + 1, helmC[3]); line(hx1 + 1, yH0 + 1, hx1 + 1, yT0 + 1, helmC[2]); break;
+    case 'turban': rect(hx0, yH0 - 2, M.hw, 3, helmC[3]); px(hx1, yH0 - 1, helmC[2]); px(hx1, yH0, helmC[2]); clear(hx0, yH0 - 2); clear(hx1, yH0 - 2); line(hx0, yH0 - 1, hx1, yH0 - 1, helmC[2]); break;
+    case 'bigturban': rect(hx0 - 1, yH0 - 3, M.hw + 2, 4, helmC[3]); clear(hx0 - 1, yH0 - 3); clear(hx1 + 1, yH0 - 3); line(hx1 + 1, yH0 - 2, hx1 + 1, yH0, helmC[2]); line(hx0 - 1, yH0 - 1, hx1 + 1, yH0 - 1, helmC[2]); px(cx, yH0 - 2, sp.jewel ? C.RED[3] : C.GOLD[3]); break;
+    case 'bork': rect(hx0, yH0 - 3, M.hw, 4, helmC[3]); line(hx1, yH0 - 3, hx1, yH0, helmC[2]); line(hx0, yH0, hx1, yH0, C.GOLD[3]); px(hx0 - 1, yH0 - 2, helmC[2]); line(hx0 - 1, yH0 - 1, hx0 - 1, yT0, helmC[2]); break;
+    case 'spike': dome(); px(cx, yH0 - 2, helmC[3]); px(cx, yH0 - 3, helmC[3]); break;
+    case 'pot': dome(); line(hx0 - 1, yH0, hx1 + 1, yH0, helmC[2]); break;
+    case 'horned': dome(); px(hx0 - 1, yH0 - 1, C.BONE[3]); px(hx0 - 2, yH0 - 2, C.BONE[3]); px(hx1 + 1, yH0 - 1, C.BONE[2]); px(hx1 + 2, yH0 - 2, C.BONE[3]); break;
+    case 'skull': rect(hx0, yH0 - 1, M.hw, 3, helmC[3]); clear(hx0, yH0 - 1); clear(hx1, yH0 - 1); px(hx1, yH0, helmC[2]); px(hx0, yH0 + 1, glow || ink); px(hx1, yH0 + 1, glow || ink); px(cx, yH0 + 1, helmC[2]); break;
+    case 'hood': rect(hx0 - 1, yH0 - 1, M.hw + 2, 2, helmC[3]); clear(hx0 - 1, yH0 - 1); clear(hx1 + 1, yH0 - 1); px(cx, yH0 - 2, helmC[3]); line(hx0 - 1, yH0 + 1, hx0 - 1, yT0, helmC[3]); line(hx1 + 1, yH0, hx1 + 1, yT0, helmC[2]); break;
+    case 'nasal': dome(); px(cx, yH0 + 1, helmC[3]); break;
+    case 'pelt': rect(hx0 - 1, yH0 - 1, M.hw + 2, 2, helmC[3]); px(hx0 - 1, yH0 - 2, helmC[2]); px(hx1 + 1, yH0 - 2, helmC[2]); px(cx, yH0 - 1, ink); line(hx0 - 1, yH0 + 1, hx0 - 1, yT0 + 1, helmC[2]); line(hx1 + 1, yH0 + 1, hx1 + 1, yT0 + 1, helmC[1]); break;
+    case 'circlet': hairs(); line(hx0, yH0, hx1, yH0, helmC[3]); px(cx, yH0, C.BLUE[3]); if (morph === 'elf' && !fem) { px(hx0 - 1, yH0 + 1, hair[3]); px(hx1 + 1, yH0 + 1, hair[2]); } break;
+    case 'leafcrown': hairs(); px(hx0 - 1, yH0, GREEN[3]); px(hx0, yH0 - 1, GREEN[3]); px(cx, yH0 - 1, GREEN[2]); px(hx1, yH0 - 1, GREEN[3]); px(hx1 + 1, yH0, GREEN[2]); break;
+    case 'elfhelm': dome(); px(hx0 - 1, yH0 - 1, helmC[3]); px(hx0 - 2, yH0 - 2, helmC[3]); px(hx1 + 1, yH0 - 1, helmC[2]); px(hx1 + 2, yH0 - 2, helmC[3]); break;
     case 'nemes': {
       const sc = col(sp.stripeCol, helmC);
-      for (let x = hx0 - 1; x <= hx1; x++) { px(x, yH0 - 1, (x & 1 ? sc : helmC)[3]); px(x, yH0, (x & 1 ? sc : helmC)[2]); px(x, yH0 + 1, (x & 1 ? sc : helmC)[2]); }
-      clear(hx0 - 1, yH0 - 1);
-      for (let y = yH0 + 2; y <= yH1 + 2; y++) { px(hx0 - 1, y, (y & 1 ? sc : helmC)[1]); px(hx0, y, (y & 1 ? helmC : sc)[2]); }
-      if (sp.uraeus) px(hx0 + 3, yH0 - 2, C.GOLD[3]);
+      line(hx0, yH0 - 1, hx1, yH0 - 1, helmC[3]); line(hx0 - 1, yH0, hx1 + 1, yH0, sc[3]);
+      for (let y = yH0 + 1; y <= yT0 + 1; y++) { px(hx0 - 1, y, (y & 1 ? sc : helmC)[3]); px(hx1 + 1, y, (y & 1 ? sc : helmC)[2]); }
+      if (sp.uraeus) px(cx, yH0 - 2, C.GOLD[3]);
       break;
     }
-    case 'jackal': rect(hx0, yH0 - 1, hw, M.hh + 1, C.BLACK[2]); clear(hx0, yH0 - 1); rect(hx1 + 1, yH1 - 1, 2, 1, C.BLACK[2]); px(hx0 + 1, yH0 - 2, C.BLACK[3]); px(hx0 + 1, yH0 - 3, C.BLACK[3]); px(hx0 + 3, yH0 - 2, C.BLACK[3]); px(eR, eyeY - 1, C.GOLD[3]); line(hx0 - 1, yH0 + 1, hx0 - 1, yH1 + 1, C.GOLD[2]); break;
-    case 'furhat': rect(hx0, yH0 - 2, hw, 2, helmC[2]); clear(hx0, yH0 - 2); clear(hx1, yH0 - 2); px(hx0 + 1, yH0 - 2, helmC[3]); line(hx0 - 1, yH0, hx1 + 1, yH0, C.FUR[2]); line(hx0 - 1, yH0 + 1, hx1, yH0 + 1, C.FUR[1]); px(hx0, yH0, C.FUR[3]); break;
-    case 'mongol': dome(2); px(hx0 + 2, yH0 - 2, helmC[3]); px(hx0 + 2, yH0 - 3, helmC[2]); line(hx0 - 1, yH0 + 2, hx1, yH0 + 2, C.FUR[2]); rect(hx0 - 1, yH0 + 3, 1, 2, C.LEATHER[1]); break;
-    case 'longhair': hairs(); rect(hx0 - 1, yH0 + 1, 2, M.hh + 2, hair[1]); px(hx0 - 2, yH0 + 3, hair[2]); break;
-    case 'fedora': hairs(); line(hx0 - 1, yH0, hx1 + 1, yH0, helmC[2]); rect(hx0 + 1, yH0 - 2, hw - 2, 2, helmC[2]); line(hx0 + 1, yH0 - 1, hx1 - 1, yH0 - 1, C.BLACK[1]); px(hx0 + 1, yH0 - 2, helmC[3]); break;
-    case 'meruem': rect(hx0 - 1, yH0 - 1, hw, 2, skin[3]); px(hx0 - 2, yH0 - 2, skin[2]); px(hx0 - 3, yH0 - 3, skin[2]); px(hx1 - 1, yH0 - 1, skin[2]); px(hx0, yH0 + 1, skin[1]); break;
-    case 'laurel': hairs(); px(hx0, yH0 + 1, C.GOLD[3]); px(hx0 + 1, yH0, C.GOLD[2]); px(hx1 - 1, yH0, C.GOLD[3]); px(hx1, yH0 + 1, C.GOLD[2]); break;
+    case 'jackal': rect(hx0, yH0 - 1, M.hw, 4, C.BLACK[3]); px(hx0, yH0 - 2, C.BLACK[3]); px(hx0, yH0 - 3, C.BLACK[3]); px(hx1, yH0 - 2, C.BLACK[2]); px(hx1, yH0 - 3, C.BLACK[3]); px(cx, yH1, C.BLACK[2]); px(hx0, yH0 + 1, C.GOLD[3]); px(hx1, yH0 + 1, C.GOLD[3]); line(hx0 - 1, yH0 + 1, hx0 - 1, yT0, C.GOLD[3]); line(hx1 + 1, yH0 + 1, hx1 + 1, yT0, C.GOLD[2]); break;
+    case 'furhat': line(hx0 - 1, yH0, hx1 + 1, yH0, C.FUR[3]); px(hx1 + 1, yH0, C.FUR[2]); rect(hx0, yH0 - 2, M.hw, 2, helmC[3]); px(hx1, yH0 - 2, helmC[2]); px(hx1, yH0 - 1, helmC[2]); px(cx, yH0 - 3, helmC[3]); break;
+    case 'mongol': dome(); px(cx, yH0 - 2, helmC[3]); px(cx, yH0 - 3, C.RED[3]); line(hx0 - 1, yH0, hx1 + 1, yH0, C.FUR[3]); px(hx0 - 1, yH0 + 1, C.LEATHER[2]); px(hx1 + 1, yH0 + 1, C.LEATHER[2]); break;
+    case 'longhair': hairs(); line(hx0 - 1, yH0, hx0 - 1, yT1, hair[3]); line(hx1 + 1, yH0, hx1 + 1, yT1, hair[2]); px(cx, yH0 - 1, hair[3]); break;
+    case 'fedora': hairs(); line(hx0 - 1, yH0, hx1 + 1, yH0, helmC[3]); px(hx1 + 1, yH0, helmC[2]); rect(hx0, yH0 - 2, M.hw, 2, helmC[3]); line(hx0, yH0 - 1, hx1, yH0 - 1, ink); px(hx1, yH0 - 2, helmC[2]); break;
+    case 'meruem': line(hx0, yH0 - 1, hx1, yH0 - 1, skin[3]); px(hx0 - 1, yH0 - 1, skin[3]); px(hx0 - 2, yH0 - 2, skin[3]); px(hx1 + 1, yH0 - 1, skin[2]); px(hx1 + 2, yH0 - 2, skin[3]); px(cx, yH0, skin[2]); break;
+    case 'laurel': hairs(); px(hx0 - 1, yH0 + 1, C.GOLD[3]); px(hx0 - 1, yH0, C.GOLD[3]); px(hx1 + 1, yH0, C.GOLD[2]); px(hx1 + 1, yH0 + 1, C.GOLD[3]); break;
     default: hairs();
   }
-  if (sp.mask) { const mc = col(sp.mask); line(eL - 1, yH1, hx1 - 1, yH1, mc[2]); if (sp.oni) { px(eR, eyeY, C.EMBER[2]); px(eL, yH1, C.BONE[3]); } }
+  if (sp.mask) { const mc = col(sp.mask); line(hx0, yH1, hx1, yH1, mc[3]); if (sp.oni) { px(hx0, yH0 + 1, C.EMBER[3]); px(hx1, yH0 + 1, C.EMBER[3]); } }
 
   // cimier au-dessus de ce qui coiffe la tête
   const topY = () => { for (let y = 0; y < CH; y++) for (let x = hx0; x <= hx1; x++) if (b.get(x, y)) return y; return yH0; };
   if (sp.crest) {
-    const cc = col(sp.crestCol), t = topY(), cx = hx0 + 2;
+    const cc = col(sp.crestCol), t = topY();
     switch (sp.crest) {
-      case 'plume': px(cx, t - 1, cc[2]); px(cx - 1, t - 2, cc[3]); px(cx - 2, t - 2, cc[2]); px(cx - 3, t - 1, cc[1]); break;
-      case 'trans': line(hx0, t - 1, hx1, t - 1, cc[2]); px(hx0 + 1, t - 1, cc[3]); line(hx0 + 1, t - 2, hx1 - 1, t - 2, cc[2]); break;
-      case 'horns': px(hx0 + 1, t - 1, cc[2]); px(hx1 - 1, t - 1, cc[2]); px(hx0, t - 2, cc[3]); px(hx1, t - 2, cc[3]); px(cx + 1, t - 1, cc[3]); break;
-      case 'oni': px(hx0 + 1, t - 1, C.BONE[3]); px(hx1 - 1, t - 1, C.BONE[3]); px(hx0, t - 2, C.BONE[2]); px(hx1, t - 2, C.BONE[2]); px(cx + 1, t - 1, cc[3]); break;
-      case 'feather': px(cx, t - 1, cc[2]); px(cx, t - 2, cc[3]); px(cx - 1, t - 3, cc[3]); break;
-      case 'wings': px(hx0 - 1, t + 1, cc[2]); px(hx0 - 2, t, cc[3]); px(hx1 + 1, t + 1, cc[2]); px(hx1 + 2, t, cc[3]); break;
-      case 'headdress': for (let i = -3; i <= 3; i++) px(cx + 1 + i, t - 1 - (3 - Math.abs(i)) * 0.7, (i & 1 ? cc : JADE)[3]); line(hx0 - 1, t, hx1 + 1, t, C.GOLD[2]); break;
-      case 'spikes': for (let x = hx0; x <= hx1; x += 2) { px(x, t - 1, cc[2]); px(x, t - 2, cc[3]); } break;
+      case 'plume': px(cx, t - 1, cc[3]); px(cx - 1, t - 2, cc[3]); px(cx - 1, t - 1, cc[2]); break;
+      case 'trans': line(hx0 - 1, t - 1, hx1 + 1, t - 1, cc[3]); px(hx1 + 1, t - 1, cc[2]); break;
+      case 'horns': px(hx0, t - 1, cc[3]); px(hx1, t - 1, cc[2]); px(hx0 - 1, t - 2, cc[3]); px(hx1 + 1, t - 2, cc[3]); px(cx, t - 1, cc[3]); break;
+      case 'oni': px(hx0, t - 1, C.BONE[3]); px(hx1, t - 1, C.BONE[3]); px(hx0 - 1, t - 2, C.BONE[3]); px(hx1 + 1, t - 2, C.BONE[3]); px(cx, t - 1, cc[3]); break;
+      case 'feather': px(cx, t - 1, cc[3]); px(cx + 1, t - 2, cc[3]); px(cx + 1, t - 3, cc[2]); break;
+      case 'wings': px(hx0 - 1, t + 1, cc[3]); px(hx0 - 2, t, cc[3]); px(hx1 + 1, t + 1, cc[2]); px(hx1 + 2, t, cc[3]); break;
+      case 'headdress': for (let i = -2; i <= 2; i++) { px(cx + i, t - 1, (i & 1 ? cc : JADE)[3]); if (Math.abs(i) < 2) px(cx + i, t - 2, (i & 1 ? JADE : cc)[3]); } px(cx, t - 3, cc[3]); break;
+      case 'spikes': for (let x = hx0; x <= hx1; x += 2) { px(x, t - 1, cc[3]); px(x, t - 2, cc[3]); } px(cx, t - 1, cc[2]); break;
     }
   }
 
-  // bouclier sur le flanc arrière (gros amas, couleur du royaume)
+  // bras arrière (plié, côté gauche) puis bouclier carré par-dessus
+  const sleeve = sp.body === 'bare' || sp.body === 'vest' ? skin : sp.body === 'tabard' || sp.body === 'cuirass' || sp.body === 'plates' ? col(sp.legs && sp.legs !== BAN ? sp.legs : null, bodyCol) : bodyCol;
+  const shL = [tx0 - 1, yT0], shR = [tx1 + 1, yT0];
+  let bh = [shL[0] + ps.back[0], shL[1] + ps.back[1]];
+  if (ps.up2) bh = [tx0 - 1, yH0 - 1];
+  px(shL[0], shL[1], sleeve[3]);
+  line(shL[0], shL[1], bh[0], bh[1], sleeve[3]);
+  px(bh[0], bh[1], skin[3]);
   if (sp.shield && anim !== 'cheer') {
-    const sx = tx0 - 2, sy = yT0;
+    const sx = tx0 - 3, sy = yT0;
     switch (sp.shield) {
-      case 'scutum': rect(sx, sy - 1, 2, 4, ban[2]); line(sx, sy - 1, sx, sy + 2, ban[3]); px(sx + 1, sy, C.GOLD[3]); break;
-      case 'round': rect(sx, sy, 2, 2, C.WOOD[2]); px(sx, sy, C.WOOD[3]); px(sx + 1, sy + 1, C.WOOD[1]); px(sx - 1, sy, C.IRON[2]); break;
-      case 'kite': rect(sx, sy - 1, 2, 3, ban[2]); px(sx, sy - 1, C.STEEL[3]); px(sx + 1, sy + 2, ban[1]); break;
-      case 'viking': rect(sx - 1, sy - 1, 3, 3, ban[2]); px(sx, sy, C.IRON[3]); px(sx - 1, sy - 1, ban[3]); px(sx + 1, sy + 1, ban[1]); break;
-      case 'egypt': rect(sx, sy - 1, 2, 3, C.CREAM[2]); px(sx, sy - 1, C.CREAM[3]); px(sx + 1, sy + 1, C.LEATHER[1]); break;
-      case 'buckler': rect(sx + 1, sy, 1, 2, C.WOOD[2]); px(sx, sy, C.WOOD[3]); break;
+      case 'scutum': rect(sx, sy - 1, 3, 5, ban[3]); line(sx + 2, sy - 1, sx + 2, sy + 3, ban[2]); px(sx + 1, sy + 1, C.GOLD[3]); line(sx, sy - 1, sx + 2, sy - 1, C.GOLD[3]); break;
+      case 'round': rect(sx, sy, 3, 3, C.WOOD[3]); px(sx + 2, sy + 1, C.WOOD[2]); px(sx + 2, sy + 2, C.WOOD[2]); px(sx + 1, sy + 1, C.IRON[3]); px(sx, sy, C.WOOD[2]); px(sx + 2, sy, C.WOOD[2]); px(sx, sy + 2, C.WOOD[2]); break;
+      case 'kite': rect(sx, sy, 3, 3, ban[3]); px(sx + 1, sy + 3, ban[3]); line(sx + 2, sy, sx + 2, sy + 2, ban[2]); px(sx + 1, sy + 1, C.GOLD[3]); line(sx, sy, sx + 2, sy, C.STEEL[3]); break;
+      case 'viking': rect(sx - 1, sy, 4, 4, ban[3]); line(sx - 1, sy + 1, sx + 2, sy + 2, C.CREAM[3]); px(sx, sy + 1, C.IRON[3]); clear(sx - 1, sy); clear(sx + 2, sy); clear(sx - 1, sy + 3); clear(sx + 2, sy + 3); px(sx + 2, sy + 2, ban[2]); break;
+      case 'egypt': rect(sx, sy - 1, 3, 4, C.CREAM[3]); clear(sx, sy - 1); clear(sx + 2, sy - 1); px(sx + 1, sy, C.LEATHER[2]); px(sx + 1, sy + 2, C.LEATHER[2]); line(sx + 2, sy, sx + 2, sy + 2, C.CREAM[2]); break;
+      case 'buckler': rect(sx + 1, sy + 1, 2, 2, C.WOOD[3]); px(sx + 2, sy + 2, C.WOOD[2]); px(sx + 1, sy + 1, C.IRON[3]); break;
     }
   }
 
-  // bras avant, main, arme ou outil
+  // bras avant (tendu, côté droit), main, arme ou outil
   let hx = shR[0] + ps.hand[0], hy = shR[1] + ps.hand[1];
-  if (ps.up2) { hx = tx1; hy = yH0 - 1; }
-  line(shR[0], shR[1], hx, hy, (sp.body === 'bare' || sp.body === 'vest' ? skin : sleeve)[2]);
-  px(hx, hy, skin[3]);
-  if (sp.arms4) { px(tx1 + 1, yT1, skin[1]); px(tx1 + 2, yT1 + (f & 1 ? 0 : -1), C.BONE[3]); }
+  if (ps.up2) { hx = tx1 + 1; hy = yH0 - 1; }
+  px(shR[0], shR[1], sleeve[2]);
+  line(shR[0], shR[1], hx, hy, (i, n) => (i === n ? skin[3] : sleeve[2]));
   if (sp.chains) { px(hx, hy + 1, C.STEEL[3]); px(bh[0], bh[1] + 1, C.STEEL[3]); }
   if (ps.up2 && d.load) {
     const LC = { wood: C.WOOD, stone: GREY, iron: C.IRON, gold: C.GOLD, food: ramp('#5a2a10', '#9a4a1a', '#d08a2a', '#f0c050'), wool: C.CREAM };
     const lc = LC[d.load] || C.WOOD;
-    rect(tx0 - 1, yH0 - 3, M.tw + 2, 2, lc[2]); px(tx0 - 1, yH0 - 3, lc[3]); line(tx1 + 1, yH0 - 3, tx1 + 1, yH0 - 2, lc[1]);
+    rect(tx0 - 1, yH0 - 3, M.tw + 2, 2, lc[3]); line(tx0 - 1, yH0 - 2, tx1 + 1, yH0 - 2, lc[2]); px(tx1 + 1, yH0 - 3, lc[2]);
   } else if (sp.w) weaponAt(px, line, sp, hx, hy, ps.ang, f, yF);
 
   // couronne (souverain), posée sur ce qui coiffe la tête
   if (d.crown) {
     const t = topY() - 1;
-    line(hx0 + 1, t, hx1 - 1, t, C.GOLD[2]); px(hx0 + 2, t, C.RED[3]);
-    px(hx0 + 1, t - 1, C.GOLD[3]); px(hx0 + 3, t - 1, C.GOLD[3]); px(hx1 - 1, t - 1, C.GOLD[3]);
+    line(hx0, t, hx1, t, C.GOLD[3]); px(cx, t, C.RED[3]);
+    px(hx0, t - 1, C.GOLD[3]); px(hx1, t - 1, C.GOLD[3]); px(cx, t - 1, C.GOLD[2]);
   }
 }
 
 const NOGLOW = { claw: 1, bomb: 1, staff: 1, bow: 1, crossbow: 1, fan: 1, whip: 1, cane: 1 };
 // arme / outil en (hx, hy), angle en degrés ; longueurs ramenées à la petite grille
 function weaponAt(px, line, g, hx, hy, angDeg, f, yF) {
-  const a = (angDeg * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a), L = Math.max(2, Math.round((g.len || 3) * 0.6));
+  const a = (angDeg * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a), L = Math.max(2, Math.round((g.len || 3) * 0.8));
   const glow = g.glow ? (g.glow === 3 ? SOUL : g.glow === 2 ? C.BLOODGLOW : C.GLOW) : null;
   const blade = glow || g.wCol || C.STEEL;
   const end = (k) => [hx + dx * k, hy + dy * k];
@@ -443,15 +428,15 @@ function rider(b, d, anim, f) {
   quad(b, { kind: 'animal', species: 'horse', coat, tame: true }, ha, ha === 'run' ? f % 4 : f % 2);
   const t = makeBuffer(CW, CH);
   figure(t, { ...d, mounted: true }, anim, f);
-  const bob = ha === 'run' ? (f & 1) : 0, dy = -3 + bob;
+  const bob = ha === 'run' ? (f & 1) : 0, dy = -2 + bob;
   // le cavalier sans ses jambes, posé sur la selle ; une jambe pend le long du flanc
   for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
     const o = (y * CW + x) * 4;
-    if (!t.data[o + 3] || y > CAY - 1) continue;
+    if (!t.data[o + 3] || y > CAY - 3) continue;
     b.set(x - 1, y + dy, [t.data[o], t.data[o + 1], t.data[o + 2]]);
   }
   const pe = PEOPLE[d.type] || PEOPLE.knight, legs = sp && sp.legs && sp.legs !== BAN ? sp.legs : C.LEATHER;
-  b.set(CAX, CAY - 3 + bob + 1, (sp && sp.legs === null ? pe.skin : legs)[1]);
+  b.set(CAX - 3, CAY - 4 + bob, (sp && sp.legs === null ? pe.skin : legs)[3]); b.set(CAX - 3, CAY - 3 + bob, C.SHOE[1]);
 }
 
 // ---------------------------------------------------------------- la Reine des fourmis
@@ -500,36 +485,54 @@ function laid(src, blood) {
   return out;
 }
 
+// ---------------------------------------------------------------- finition
+// contour : sel-out (couleur voisine assombrie) ou, avec `dark`, presque noir et net ;
+// `vivid` : couleurs plus saturées, ramenées à une palette resserrée
+
+// ---------------------------------------------------------------- ombre en bloc
+// ombre sombre translucide juste sous les pieds, en croix arrondie sur trois rangées :
+// largeur du corps, un pixel de plus de chaque côté, largeur du corps
+const SHADOW = [0, 0, 0], SHADOW_A = 110;
+function shadow(b, x0, x1) {
+  const put = (x, y) => { if (x >= 0 && y >= 0 && x < b.w && y < b.h && !b.data[(y * b.w + x) * 4 + 3]) b.set(x, y, SHADOW, SHADOW_A); };
+  for (let x = x0 + 1; x <= x1 - 1; x++) { put(x, CAY + 1); put(x, CAY + 3); }
+  for (let x = x0; x <= x1; x++) put(x, CAY + 2);
+}
+// largeur de l'ombre : d'après les pixels des trois rangées du bas (bêtes, corps à terre)
+function footprint(b) {
+  let x0 = b.w, x1 = -1;
+  for (let y = CAY - 2; y <= CAY; y++) for (let x = 0; x < b.w; x++) if (b.data[(y * b.w + x) * 4 + 3] === 255) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
+  return x1 < 0 ? [CAX - 4, CAX + 2] : [x0, x1];
+}
+
 // ---------------------------------------------------------------- cuisson
-// Même description que bakeFlat ; renvoie les images (buffers CW × CH, petite grille).
+// Même description que bakeFlat ; renvoie les images (buffers CW × CH).
 export function bakeChibi(d, anim) {
   const A = FLAT_ANIMS[anim], frames = [];
   const beast = (b, dd, a, f) => (dd.species === 'chicken' ? hen : quad)(b, dd, a, f);
+  const pe = PEOPLE[d.type];
+  const tw = d.age === 'child' ? 3 : ((pe && MORPH[pe.morph]) || MORPH.human).tw, wide = (tw >> 1) + 1;
+  const person = (b) => shadow(b, CAX - 1 - wide, CAX - 1 + wide);
   const draw = (b, a, f) => {
-    if (d.queen) queen(b, d, a, f);
-    else if (d.kind === 'animal') beast(b, d, a, f);
-    else if (d.role === 'soldier' && (d.mount || (d.mount === undefined && PEOPLE[d.type] && PEOPLE[d.type].mounted))) rider(b, d, a, f);
-    else figure(b, d, a, f);
-    outlineBuffer(b, 0.32);
+    if (d.queen) { queen(b, d, a, f); shadow(b, ...footprint(b)); }
+    else if (d.kind === 'animal') { beast(b, d, a, f); shadow(b, ...footprint(b)); }
+    else if (d.role === 'soldier' && (d.mount || (d.mount === undefined && PEOPLE[d.type] && PEOPLE[d.type].mounted))) { rider(b, d, a, f); shadow(b, ...footprint(b)); }
+    else { figure(b, d, a, f); person(b); }
   };
   for (let f = 0; f < A.frames; f++) {
-    const b = makeBuffer(CW, CH);
+    let b = makeBuffer(CW, CH);
     if ((anim === 'die' || anim === 'ko') && d.queen) {
       if (f) for (let i = -4; i <= 5; i++) b.set(CAX + i, CAY, C.BLOOD[hash(i, 5, 7) < 0.5 ? 2 : 1]);
-      queen(b, d, 'hurt', 0, f > 0); outlineBuffer(b, 0.32);
+      queen(b, d, 'hurt', 0, f > 0); shadow(b, ...footprint(b));
     } else if (anim === 'die' || anim === 'ko') {
-      if (f === 0) {
-        if (d.kind === 'animal') draw(b, 'hurt', 0);
-        else { figure(b, d, 'hurt', 0); outlineBuffer(b, 0.32); }
-      } else if (d.kind === 'animal') {
+      if (f === 0) draw(b, 'hurt', 0);
+      else if (d.kind === 'animal') {
         if (anim === 'die') for (let i = -3; i <= 3; i++) b.set(CAX + i, CAY, C.BLOOD[hash(i, 5, 7) < 0.5 ? 2 : 1]);
-        beast(b, { ...d }, 'sleep', 0);
-        outlineBuffer(b, 0.3);
+        beast(b, { ...d }, 'sleep', 0); shadow(b, ...footprint(b));
       } else {
         const s = makeBuffer(CW, CH);
-        figure(s, d, 'idle', 0); outlineBuffer(s, 0.32);
-        frames.push(laid(s, anim === 'die'));
-        continue;
+        figure(s, d, 'idle', 0);
+        b = laid(s, anim === 'die'); shadow(b, ...footprint(b));
       }
     } else draw(b, anim, f);
     frames.push(b);

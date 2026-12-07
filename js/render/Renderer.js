@@ -459,8 +459,8 @@ export class Renderer {
       if (u.boat) continue;
       // sprites plats : êtres minuscules, ombre réduite
       const fk = (prefs.flat || (u.type && u.type.flatOnly)) && !u.passengers ? 0.55 : 1;
+      if (fk < 1 && prefs.flat && prefs.chibi) continue; // chibis : l'ombre en bloc est dans le sprite
       if (u.animal) { const k = u.shadow * fk; b.drawImage(this.shadow, Math.round(u.sx - 8 * k), Math.round(u.sy - 3 * k), Math.round(16 * k), Math.round(7 * k)); }
-      else if (fk < 1 && prefs.chibi && !u.boat) b.drawImage(this.shadow, Math.round(u.sx) - 6, Math.round(u.sy) - 2, 12, 5); // chibis : un peu plus larges
       else if (fk < 1) b.drawImage(this.shadow, Math.round(u.sx) - 5, Math.round(u.sy) - 2, 10, 4);
       else b.drawImage(this.shadow, Math.round(u.sx) - 8, Math.round(u.sy) - 3);
     }

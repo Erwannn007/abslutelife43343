@@ -88,7 +88,7 @@ export class FlatSprites {
         for (const [base, xx] of [[i * w, x], [(F + i) * w, FW - 1 - x]]) {
           for (let j = 0; j < S; j++) for (let k = 0; k < S; k++) {
             const p = ((y * S + j) * c.width + base + xx * S + k) * 4;
-            o[p] = fr.data[s]; o[p + 1] = fr.data[s + 1]; o[p + 2] = fr.data[s + 2]; o[p + 3] = 255;
+            o[p] = fr.data[s]; o[p + 1] = fr.data[s + 1]; o[p + 2] = fr.data[s + 2]; o[p + 3] = fr.data[s + 3]; // chibis : ombre translucide
           }
         }
       }
