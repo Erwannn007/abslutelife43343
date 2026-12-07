@@ -1,11 +1,11 @@
 import { makeBuffer, outlineBuffer } from './raster.js';
 
 // Marques de guerre, dessinées à l'écran (taille fixe, lisibles de très loin).
-// Hors « vue guerre » (game.warView faux) : presque rien, une petite flamme sur les villages
-// assiégés ou mis à sac. En vue guerre (bouton épées, fenêtre des guerres) : la carte
-// s'assombrit un peu et l'on voit :
-// - UNE flèche par campagne (royaume → village visé, toutes ses armées réunies), couleur du
-//   royaume, épaisseur selon le nombre de guerriers, ce nombre écrit à la queue de la flèche ;
+// Toujours visibles (en « vue guerre », bouton épées / fenêtre des guerres, la carte
+// s'assombrit en plus pour les faire ressortir) :
+// - UNE flèche par campagne, du village de l'attaquant jusqu'au village du défenseur (toutes
+//   ses armées réunies), couleur du royaume, épaisseur selon le nombre de guerriers, ce nombre
+//   écrit à la queue de la flèche ;
 // - village assiégé : flammes et anneau rouge qui bat ;
 // - les vraies batailles seulement (BIG_BATTLE combattants ou plus) : épées croisées ;
 // - vue de carte : fil pointillé rouge entre les capitales en guerre ;
@@ -94,7 +94,7 @@ export class WarMarks {
   // Royaumes actuellement en guerre (pour l'icône sur les fanions).
   warring(game) {
     const out = new Set(), D = game.diplomacy;
-    if (!D || !game.warView) return out;
+    if (!D) return out;
     for (const r of D.rels.values()) if (r.state === 'war' && !r.a.fallen && !r.b.fallen) { out.add(r.a); out.add(r.b); }
     return out;
   }
@@ -166,22 +166,12 @@ export class WarMarks {
     }
     const flame = () => this.icon(Math.floor(performance.now() / 160) % 2 ? 'flame1' : 'flame0');
 
-    // ---- hors vue guerre : seulement une petite flamme sur les villages assiégés
-    if (!game.warView) {
-      if (!overview) for (const [c, h] of hit) {
-        if (!h.on) continue;
-        const [cx, cy] = P(c);
-        if (cx < -40 || cy < -40 || cx > W + 40 || cy > H + 40) continue;
-        this.stamp(ctx, flame(), cx, cy - Math.max(8 * u, c.radius * 8 * z) - 2 * u, u, W, H);
-      }
-      ctx.restore();
-      return;
+    // ---- vue guerre : la carte s'assombrit un peu, les guerres ressortent
+    if (game.warView) {
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(8, 8, 12, 0.32)';
+      ctx.fillRect(0, 0, W, H);
     }
-
-    // ---- vue guerre : la carte s'assombrit, les guerres ressortent
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = 'rgba(8, 8, 12, 0.32)';
-    ctx.fillRect(0, 0, W, H);
     if (!overview) this.drawEdges(ctx, world, left, top, z, dpr, u, W, H, pulse, inFocus);
     if (fade <= 0.02) { ctx.restore(); return; }
     ctx.globalAlpha = fade;
@@ -196,23 +186,30 @@ export class WarMarks {
       }
     }
 
-    // une flèche par campagne : toutes les armées d'un royaume vers un même village
+    // une flèche par campagne : du village de l'attaquant (le plus proche de la cible, ou celui
+    // d'où partent les pillards) jusqu'au village du défenseur ; le nombre de guerriers à la queue
     const fronts = new Map();
     for (const e of camps) {
       const k = kOf(e.r);
       if (!inFocus(k)) continue;
       const key = `${k ? k.id : 'x'}|${e.r.target.id}`;
       let f = fronts.get(key);
-      if (!f) fronts.set(key, (f = { k, target: e.r.target, x: 0, y: 0, n: 0 }));
-      f.x += e.x * e.n; f.y += e.y * e.n; f.n += e.n;
+      if (!f) fronts.set(key, (f = { k, r: e.r, target: e.r.target, n: 0 }));
+      f.n += e.n;
     }
     for (const f of fronts.values()) {
-      const col = (f.k && f.k.color) || '#c42838';
-      const [ax, ay] = S(f.x / f.n, f.y / f.n), [tx, ty] = P(f.target);
-      const d = Math.hypot(tx - ax, ty - ay), gap = 14 * u;
+      const col = (f.k && f.k.color) || '#c42838', c = f.target;
+      let from = f.r.from && !f.r.from.dead ? f.r.from : null;
+      if (!from && f.k) {
+        let best = Infinity;
+        for (const s2 of f.k.settlements) { const d2 = (s2.tx - c.tx) ** 2 + (s2.ty - c.ty) ** 2; if (!s2.dead && d2 < best) { best = d2; from = s2; } }
+      }
+      if (!from) continue;
+      const [ax, ay] = P(from), [tx, ty] = P(c);
+      const d = Math.hypot(tx - ax, ty - ay), gap = 12 * u;
       const th = f.n < 6 ? 2 : f.n < 15 ? 3 : 4; // épaisseur selon l'armée
       if (d > gap * 2) {
-        const f0 = (6 * u) / d, f1 = 1 - gap / d;
+        const f0 = (8 * u) / d, f1 = 1 - gap / d;
         const x0 = ax + (tx - ax) * f0, y0 = ay + (ty - ay) * f0, x1 = ax + (tx - ax) * f1, y1 = ay + (ty - ay) * f1;
         this.line(ctx, x0, y0, x1, y1, u, th, col, '#141416', performance.now() / 1000 * 8, 1, W, H, 5, 2);
         this.head(ctx, x1, y1, (tx - ax) / d, (ty - ay) / d, u, 0.8 + th * 0.2, col);

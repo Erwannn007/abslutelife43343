@@ -217,14 +217,15 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   la toucher ouvre le panneau des royaumes sur lui. Le royaume est éclairci et ses ennemis en guerre
   clignotent lentement en rouge (`Overview.drawFocus`, masques `paintMask` refaits quand le choix ou
   la carte change, rendus par `dropFocus` hors vue de carte).
-- **Marques de guerre** (`render/WarMarks.js`, à l'écran, taille fixe) : **hors vue guerre**, rien
-  qu'une petite flamme sur les villages assiégés. **Vue guerre** (`game.warView`, bouton épées du
-  HUD → fenêtre Guerres, pastille rouge « Vue guerre » pour en sortir ; `game.warFocus` = une seule
-  guerre) : voile sombre, **une flèche par front** (armées regroupées par royaume × cible, épaisseur
-  selon l'effectif, plaque du nombre `count`), anneau et flammes des sièges, épées des mêlées d'au
-  moins `BIG_BATTLE` combattants, fil rouge entre capitales en vue de carte, épées à côté du fanion
-  (`warring`). **Flèches de bord** (`drawEdges`, vue guerre seulement) : sièges et grandes mêlées,
-  `EDGE_MAX` au plus ; toucher une flèche (`edgeAt`, mode `edge` de `Input`) = `camera.glideTo`.
+- **Marques de guerre** (`render/WarMarks.js`, à l'écran, taille fixe, toujours visibles ; s'effacent
+  quand on zoome près) : **une flèche par front**, du village de l'attaquant (`raid.from`, sinon son
+  village le plus proche de la cible) jusqu'au village du défenseur, couleur du royaume, épaisseur
+  selon l'effectif, nombre de guerriers à la queue (`count`) ; anneau et flammes des sièges, épées des
+  mêlées d'au moins `BIG_BATTLE` combattants, fil rouge entre capitales en vue de carte, épées à côté
+  du fanion (`warring`). **Vue guerre** (`game.warView`, bouton épées du HUD → fenêtre Guerres,
+  pastille rouge « Vue guerre » pour en sortir ; `game.warFocus` = une seule guerre) : la carte
+  s'assombrit en plus. **Flèches de bord** (`drawEdges`) : sièges et grandes mêlées, `EDGE_MAX` au
+  plus ; toucher une flèche (`edgeAt`, mode `edge` de `Input`) = `camera.glideTo`.
 - **Fenêtre Guerres** (`ui/WarPanel.js`) : guerres en cours (drapeaux, forces, morts `r.dead`,
   villages pris `r.taken`, avantage) et terminées (`diplomacy.past`, 12 au plus, remplie par
   `Diplomacy.endWar` : vainqueur ou match nul) ; toucher une guerre = vue guerre sur elle + caméra.
