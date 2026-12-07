@@ -1,4 +1,5 @@
-// Thème de l'interface : bois, parchemin, or et tissu, en pixel art généré par code
+// Thème de l'interface façon WorldBox : fenêtres d'ardoise bleu nuit, boutons de pouvoir,
+// onglets, rubans de titre, bannières de tissu, en pixel art généré par code
 // (mêmes rampes de 4 tons et même grain que le monde). Les textures sont posées en
 // variables CSS (--tex-*) et utilisées en border-image / background dans style.css.
 import { makeBuffer, outlineBuffer, hash, ramp, hex } from '../render/raster.js';
@@ -15,7 +16,12 @@ export const PAL = {
   MOSS: ramp('#1f3d1c', '#2f6b2c', '#468a37', '#6fb34a'),
   BLUE: ramp('#14213c', '#2a4474', '#3d62a0', '#5d88c8'),
   RED: ramp('#3a0a10', '#8a1626', '#c42838', '#ec5a5e'),
-  INK: hex('#1e120a'),
+  SLATE: ramp('#161d28', '#1f2937', '#283445', '#3a4a60'),
+  NIGHT: ramp('#0c1018', '#121822', '#1a2230', '#232e40'),
+  STEEL: ramp('#2c3646', '#465468', '#6c7d96', '#a6b6cc'),
+  BTN: ramp('#1a2c4c', '#2a4474', '#3d62a0', '#6a92d0'),
+  GREEN: ramp('#173a1a', '#2a6a2a', '#3c8c34', '#6fc04e'),
+  INK: hex('#07090d'),
 };
 
 function toURL(buf, s = P) {
@@ -36,88 +42,78 @@ function toURL(buf, s = P) {
 function edge(x, y, n, m = n) {
   return Math.min(x, y, n - 1 - x, m - 1 - y);
 }
-function cut(x, y, n, m = n) {
+function cut(x, y, n, m = n, r = 1) {
   const cx = Math.min(x, n - 1 - x), cy = Math.min(y, m - 1 - y);
-  return cx + cy < 1;
+  return cx + cy < r;
 }
 
-// Cadre de bois clouté (24x24, découpe 8).
-function woodFrame(R = PAL.WOOD, trim = null) {
+// ---------------------------------------------------------------- matières façon WorldBox
+// Fenêtres en ardoise bleu nuit, liseré clair en haut à gauche, contour d'encre ;
+// boutons de pouvoir creusés (cadre doré quand choisi) ; boutons bombés bleus, verts, rouges.
+
+// Cadre de fenêtre (24x24, découpe 8).
+function panelFrame(R = PAL.SLATE, rim = PAL.STEEL) {
   const N = 24, b = makeBuffer(N, N);
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
-      if (cut(x, y, N)) continue;
-      const e = edge(x, y, N), tl = x + y < N - 1;
+      if (cut(x, y, N, N, 2)) continue;
+      const e = edge(x, y, N), tl = x + y < N - 1, h = hash(x, y, 71);
       let c;
-      if (e === 0) c = PAL.INK;
-      else if (e === 1) c = trim ? trim[tl ? 3 : 1] : R[tl ? 3 : 1];
-      else if (e <= 6) {
-        let s = 2;
-        const h = hash(x >> 1, y, 7);
-        if (h < 0.2) s = 1; else if (h > 0.93) s = 3;
-        if ((x * 3 + y * 7) % 11 === 0) s = 1; // veines
-        if (e === 6) s = tl ? 1 : 2;
-        c = R[s];
-      } else if (e === 7) c = PAL.DARKWOOD[1];
-      else c = R[1];
+      if (e === 0 || (e === 1 && cut(x, y, N, N, 3))) c = PAL.INK;
+      else if (e === 1) c = rim[tl ? 3 : 1];
+      else if (e === 2) c = rim[tl ? 2 : 0];
+      else if (e === 3) c = PAL.INK;
+      else c = R[h < 0.12 ? 1 : 2];
       b.set(x, y, c);
     }
-  }
-  for (const [nx, ny] of [[3, 3], [N - 5, 3], [3, N - 5], [N - 5, N - 5]]) {
-    b.set(nx, ny, PAL.IRON[3]); b.set(nx + 1, ny, PAL.IRON[2]);
-    b.set(nx, ny + 1, PAL.IRON[2]); b.set(nx + 1, ny + 1, PAL.IRON[0]);
   }
   return b;
 }
 
-// Parchemin (24x24, découpe 6) : bords assombris, fibres.
-function parchFrame() {
-  const N = 24, b = makeBuffer(N, N), R = PAL.PARCH;
+// Encart creusé (fond des listes et des sections) : 16x16, découpe 5.
+function insetFrame(R = PAL.SLATE) {
+  const N = 16, b = makeBuffer(N, N);
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
       if (cut(x, y, N)) continue;
-      const e = edge(x, y, N), h = hash(x, y, 13);
+      const e = edge(x, y, N), tl = x + y < N - 1, h = hash(x, y, 73);
       let c;
-      if (e === 0) c = hex('#4a3018');
-      else if (e === 1) c = R[0];
-      else if (e === 2) c = R[h < 0.5 ? 0 : 1];
-      else c = R[h < 0.08 ? 1 : h > 0.97 ? 3 : 2];
+      if (e === 0) c = tl ? PAL.INK : R[3];
+      else if (e === 1) c = tl ? R[0] : R[1];
+      else c = R[h < 0.1 ? 0 : 1];
       b.set(x, y, c);
     }
   }
   return b;
 }
 
-// Grain de remplissage répétable (32x32).
-function tile(R, seed, fibers = false) {
+// Grain de remplissage répétable (32x32), très discret.
+function tile(R, seed, s0 = 2) {
   const N = 32, b = makeBuffer(N, N);
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
       const h = hash(x, y, seed);
-      let s = 2;
-      if (h < 0.1) s = 1; else if (h > 0.96) s = 3;
-      if (fibers && (y * 5 + (x >> 2)) % 13 === 0 && h < 0.5) s = 1;
-      if (!fibers && (y % 8 === 0 || ((x * 3 + y * 7) % 17 === 0 && h < 0.6))) s = 1; // planches et veines
+      let s = s0;
+      if (h < 0.08) s = s0 - 1; else if (h > 0.97) s = Math.min(3, s0 + 1);
       b.set(x, y, R[s]);
     }
   }
   return b;
 }
 
-// Emplacement creusé (20x20, découpe 6). on = cadre doré du choix actif.
-function slot(on) {
-  const N = 20, b = makeBuffer(N, N), W = PAL.DARKWOOD;
+// Bouton de pouvoir (20x20, découpe 6). on = cadre doré du pouvoir choisi.
+function powerSlot(on) {
+  const N = 20, b = makeBuffer(N, N), R = PAL.SLATE, G = PAL.GOLD;
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
-      if (cut(x, y, N)) continue;
+      if (cut(x, y, N, N, 2)) continue;
       const e = edge(x, y, N), tl = x + y < N - 1, h = hash(x, y, 21);
       let c;
-      if (e === 0) c = PAL.INK;
-      else if (on && e === 1) c = PAL.GOLD[3];
-      else if (on && e === 2) c = PAL.GOLD[1];
-      else if (e === 1) c = tl ? W[0] : PAL.WOOD[2];
-      else if (e === 2) c = tl ? W[1] : W[3];
-      else c = on ? W[h < 0.15 ? 2 : 3] : W[h < 0.15 ? 1 : 2];
+      if (e === 0 || (e === 1 && cut(x, y, N, N, 3))) c = PAL.INK;
+      else if (e === 1) c = on ? G[tl ? 3 : 2] : PAL.STEEL[tl ? 3 : 1];
+      else if (e === 2) c = on ? G[tl ? 2 : 1] : PAL.STEEL[tl ? 1 : 0];
+      else if (e === 3) c = PAL.INK;
+      else c = on ? PAL.NIGHT[h < 0.15 ? 2 : 3] : PAL.NIGHT[h < 0.15 ? 0 : 1];
       b.set(x, y, c);
     }
   }
@@ -129,12 +125,48 @@ function button(R, down) {
   const N = 16, b = makeBuffer(N, N);
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
-      if (cut(x, y, N)) continue;
-      const e = edge(x, y, N), tl = x + y < N - 1, h = hash(x, y, 33);
+      if (cut(x, y, N, N, 2)) continue;
+      const e = edge(x, y, N), h = hash(x, y, 33);
       let c;
-      if (e === 0) c = PAL.INK;
-      else if (e === 1) c = R[(tl !== down) ? 3 : 0];
-      else c = R[h < 0.15 ? 1 : 2];
+      if (e === 0 || (e === 1 && cut(x, y, N, N, 3))) c = PAL.INK;
+      else if (!down && y <= 2) c = R[3];
+      else if (!down && N - 1 - y <= 3) c = R[0];
+      else if (down && y <= 2) c = R[0];
+      else c = R[h < 0.12 ? 1 : 2];
+      b.set(x, y, c);
+    }
+  }
+  return b;
+}
+
+// Onglet au-dessus de la barre de pouvoirs (16x16, découpe 5, sans bord bas).
+function tabFrame(on) {
+  const N = 16, b = makeBuffer(N, N), R = on ? PAL.SLATE : PAL.NIGHT;
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      if (y < 4 && cut(x, y, N, N, 2)) continue;
+      const ex = Math.min(x, N - 1 - x), e = Math.min(ex, y), h = hash(x, y, 37);
+      let c;
+      if (e === 0 || (e === 1 && y < 4 && cut(x, y, N, N, 3))) c = PAL.INK;
+      else if (e === 1) c = on ? PAL.GOLD[y === 1 ? 3 : 2] : PAL.STEEL[x < N / 2 ? 2 : 1];
+      else c = R[h < 0.12 ? 1 : 2];
+      b.set(x, y, c);
+    }
+  }
+  return b;
+}
+
+// Ruban de titre des fenêtres (16x12, découpe 5).
+function ribbon() {
+  const W = 16, H = 12, b = makeBuffer(W, H), R = PAL.NIGHT, G = PAL.GOLD;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (cut(x, y, W, H, 2)) continue;
+      const e = edge(x, y, W, H), h = hash(x, y, 39);
+      let c;
+      if (e === 0 || (e === 1 && cut(x, y, W, H, 3))) c = PAL.INK;
+      else if (e === 1) c = G[y < H / 2 ? 3 : 1];
+      else c = R[h < 0.12 ? 2 : 3];
       b.set(x, y, c);
     }
   }
@@ -239,10 +271,13 @@ const ICONS = {
   flat: ['.......', '.......', '#######', '#######', '+++++++', '+++++++', '.......'],
   smooth: ['.......', '.......', '..###..', '.#####.', '#######', '+++++++', '.......'],
   axe: ['.###...', '#####..', '######.', '.####..', '..#.+..', '.....+.', '......+'],
+  people: ['.##...##.', '####.####', '.##...##.', '.........', '###...###', '####.####', '####.####'],
+  close: ['#.....#', '##...##', '.##.##.', '..###..', '.##.##.', '##...##', '#.....#'],
+  save: ['######.', '#+++#.#', '#+++#.#', '#######', '#.....#', '#.###.#', '#######'],
 };
 const ICON_COLORS = {
   pause: '#f8efd4', play: '#f8efd4', fast: '#f8efd4', menu: '#f8efd4', pan: '#f8efd4',
-  erase: '#ec5a5e', star: '#ffe07a', skull: '#f8efd4', sword: '#dfe5ee', up: '#ffe07a', sun: '#ffd34a', moon: '#cfe0ff', home: '#ffb347', baby: '#ffb0c8', crown: '#ffd34a', chain: '#9aa1ae', heart: '#ec5a7a', paw: '#d0a050', scroll: '#bfe3ff', coin: '#ffd34a', cart: '#c89a62', road: '#c8ae8a', tree: '#73b84d', bolt: '#bfe3ff', cross: '#9dffa8', fist: '#ff6a50', axe: '#dfe5ee', mount: '#9ea3ac', boat: '#cc9e68', dig: '#9aa3b4', brush: '#e0b23a', undo: '#f8efd4', flat: '#73b84d', smooth: '#86c75a',
+  erase: '#ec5a5e', star: '#ffe07a', skull: '#f8efd4', sword: '#dfe5ee', up: '#ffe07a', sun: '#ffd34a', moon: '#cfe0ff', home: '#ffb347', baby: '#ffb0c8', crown: '#ffd34a', chain: '#9aa1ae', heart: '#ec5a7a', paw: '#d0a050', scroll: '#bfe3ff', coin: '#ffd34a', cart: '#c89a62', road: '#c8ae8a', tree: '#73b84d', bolt: '#bfe3ff', cross: '#9dffa8', fist: '#ff6a50', axe: '#dfe5ee', mount: '#9ea3ac', boat: '#cc9e68', dig: '#9aa3b4', brush: '#e0b23a', undo: '#f8efd4', flat: '#73b84d', smooth: '#86c75a', people: '#ffd9a8', close: '#f8efd4', save: '#8ab4ff',
 };
 
 function icon(name) {
@@ -268,21 +303,26 @@ export const TEX = {};
 export function installTheme() {
   const root = document.documentElement.style;
   const set = (name, buf, s) => { TEX[name] = toURL(buf, s); root.setProperty(`--tex-${name}`, `url("${TEX[name]}")`); };
-  set('wood', woodFrame());
-  set('wood-gold', woodFrame(PAL.WOOD, PAL.GOLD));
-  set('parch', parchFrame());
-  set('wood-tile', tile(PAL.WOOD, 3));
-  set('dark-tile', tile(PAL.DARKWOOD, 9));
-  set('moss-tile', tile(PAL.MOSS, 11, true));
-  set('parch-tile', tile(PAL.PARCH, 5, true));
-  set('slot', slot(false));
-  set('slot-on', slot(true));
-  set('btn', button(PAL.WOOD, false));
-  set('btn-down', button(PAL.WOOD, true));
-  set('btn-moss', button(PAL.MOSS, false));
-  set('btn-moss-down', button(PAL.MOSS, true));
+  set('panel', panelFrame());
+  set('panel-gold', panelFrame(PAL.SLATE, PAL.GOLD));
+  set('inset', insetFrame());
+  set('panel-tile', tile(PAL.SLATE, 3, 2));
+  set('inset-tile', tile(PAL.SLATE, 5, 1));
+  set('night-tile', tile(PAL.NIGHT, 9, 1));
+  set('pslot', powerSlot(false));
+  set('pslot-on', powerSlot(true));
+  set('btn', button(PAL.BTN, false));
+  set('btn-down', button(PAL.BTN, true));
+  set('btn-green', button(PAL.GREEN, false));
+  set('btn-green-down', button(PAL.GREEN, true));
+  set('btn-red', button(PAL.RED, false));
+  set('btn-red-down', button(PAL.RED, true));
+  set('tab', tabFrame(false));
+  set('tab-on', tabFrame(true));
+  set('ribbon', ribbon());
 
   for (let k = 0; k < 3; k++) TEX[`map${k}`] = toURL(isoMap(k));
   for (const k of ['continent', 'islands', 'flat', 'ocean', 'europe']) TEX[`kind-${k}`] = toURL(kindMap(k));
   for (const name of Object.keys(ICONS)) ICON_URL[name] = toURL(icon(name), 3);
+  root.setProperty('--icon-close', `url("${ICON_URL.close}")`);
 }

@@ -539,15 +539,25 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
 - Mesurer avant d'optimiser : grande bataille en x3 dans Chromium (Playwright), temps par
   système et profil CPU.
 
-## 4. L'interface
+## 4. L'interface (façon WorldBox)
 
-Thème **bois, parchemin, or et tissu**, en pixel art généré par `js/ui/theme.js`
-(1 pixel d'interface = 2 px CSS) : cadres de bois cloutés, parchemin pour les infos,
-emplacements creusés, boutons en relief, bannières de faction en tissu, icônes pixel.
-Toute nouvelle interface réutilise ces matières (`.wood`, `.parch`, `.slot`, `.wbtn`).
+L'interface **copie WorldBox** (on ne réinvente pas la roue), en pixel art généré par
+`js/ui/theme.js` (1 pixel d'interface = 2 px CSS), styles dans `css/style.css`. Matières :
+`.panel` (fenêtre d'ardoise bleu nuit, liseré clair, `.gold` pour les annonces), `.inset`
+(encart creusé : lignes de liste, sections), `.pslot` (bouton de pouvoir carré, cadre doré
+`.on`), `.btn` (bouton bombé bleu, `.green` pour l'action principale), `.card-close` (bouton
+rouge de fermeture), `.win-title` (ruban de titre doré qui dépasse en haut d'une fenêtre ; le
+`<b>` d'un `.realm-head` en fait un aussi). Texte blanc à contour d'encre, titres en or, détails
+en bleu-gris ; sur ardoise, les couleurs de faction/royaume en clair (`FACTIONS[f].color`,
+`k.banner[3]`). Toute nouvelle interface réutilise ces matières.
 
-**Barre d'outils** (`ui/Toolbar.js`, registre `js/tools/tools.js`) façon WorldBox : onglets
-de catégories (`.tool-tab`) au-dessus de la planche (`.hotbar`, page `.tool-page` qui défile).
+**Haut de l'écran** (`ui/HUD.js`) : à gauche la date (soleil / lune, année, saison, population ;
+la toucher déplie les peuples présents), pause et vitesse ; à droite royaumes et menu.
+Les fenêtres (fiche, royaumes, sauvegardes) se centrent sous le haut de l'écran.
+
+**Barre de pouvoirs** (`ui/Toolbar.js`, registre `js/tools/tools.js`) façon WorldBox : onglets
+de catégories (`.tool-tab`) posés sur la barre (`.hotbar`, page `.tool-page` qui défile) ; le nom
+du pouvoir choisi apparaît un instant au-dessus (`.tool-tag`).
 `buildCategories()` renvoie `{ id, label, icon, level?, brush?, tools }` : `terrain` (peindre
 les 7 sols, relever / creuser, taille du pinceau `game.brushSize` → `BRUSH_SIZES`, outils
 `terrainTool({ cell })`), `peoples` (+ sélecteur de niveau), `animals`, `nature` (planter : `world.setObj`, défricher), `powers` (foudre

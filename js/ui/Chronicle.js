@@ -278,13 +278,13 @@ export class Chronicle {
 
   who(u, plain = false) {
     const s = el('span', { text: plain ? u.name : u.displayName });
-    s.style.color = FACTIONS[u.faction].ink;
+    s.style.color = FACTIONS[u.faction].color;
     return s;
   }
 
   realm(k) {
     const s = el('span', { text: k.name });
-    s.style.color = k.banner[1];
+    s.style.color = k.banner[3];
     return s;
   }
 
@@ -295,7 +295,7 @@ export class Chronicle {
     if (typeof o === 'number') o = { lvl: o };
     const lvl = o.lvl || 0, at = o.at !== undefined ? o.at : this.evAt;
     if (o.herald) this.announce(o.herald, o.tone, parts, at);
-    const line = el('div', { class: `parch chron lv${lvl}` }, [el('img', { src: ICON_URL[icon], alt: '' }), ...parts]);
+    const line = el('div', { class: `chron lv${lvl}` }, [el('img', { src: ICON_URL[icon], alt: '' }), ...parts]);
     line._life = LIFE[lvl];
     line._lvl = lvl;
     this.goes(line, at);
@@ -370,7 +370,7 @@ export class Chronicle {
     b.at.x = v.sx; b.at.y = v.sy;
     const k = v.home && v.home.kingdom;
     const key = k || v.faction;
-    const side = b.sides.get(key) || { n: 0, name: k ? k.name : FACTIONS[v.faction].name, color: k ? k.banner[1] : FACTIONS[v.faction].ink };
+    const side = b.sides.get(key) || { n: 0, name: k ? k.name : FACTIONS[v.faction].name, color: k ? k.banner[3] : FACTIONS[v.faction].color };
     side.n++;
     b.sides.set(key, side);
     if (!b.line || !b.line.isConnected) {
@@ -409,9 +409,9 @@ export class Chronicle {
     this.herald = h || null;
     const E = this.heraldEl;
     if (!h) { E.classList.add('hidden'); return; }
-    const fresh = el('div', { class: `herald wood ${h.tone === 'gold' ? 'gold' : ''} tone-${h.tone}` }, [
+    const fresh = el('div', { class: `herald panel ${h.tone === 'gold' ? 'gold' : ''} tone-${h.tone}` }, [
       el('div', { class: 'herald-title', text: h.title.toUpperCase() }),
-      el('div', { class: 'parch herald-sub' }, h.parts),
+      el('div', { class: 'inset herald-sub' }, h.parts),
     ]);
     h.t = HERALD_TIME;
     this.goes(fresh, h.at);

@@ -12,7 +12,7 @@ export class MainMenu {
     this.size = CONFIG.DEFAULT_SIZE;
 
     this.sizeBtns = Object.entries(CONFIG.WORLD_SIZES).map(([key, s], i) => {
-      const b = el('button', { class: 'slot size-btn', onclick: () => this.select(key) }, [
+      const b = el('button', { class: 'pslot size-btn', onclick: () => this.select(key) }, [
         el('img', { src: TEX[`map${Math.min(i, 2)}`], alt: '' }),
         s.label,
         el('small', { text: `${s.w}×${s.h}` }),
@@ -24,20 +24,20 @@ export class MainMenu {
     // type de monde : généré, ou vierge pour le modeler soi-même (onglet Terrain)
     this.kind = 'continent';
     this.kindBtns = Object.entries(WORLD_KINDS).map(([key, k]) => {
-      const b = el('button', { class: 'slot size-btn kind-btn', onclick: () => this.pick(key) }, [el('img', { src: TEX[`kind-${key}`], alt: '' }), k.label]);
+      const b = el('button', { class: 'pslot size-btn kind-btn', onclick: () => this.pick(key) }, [el('img', { src: TEX[`kind-${key}`], alt: '' }), k.label]);
       b.dataset.kind = key;
       return b;
     });
 
-    this.resumeBtn = el('button', { class: 'wbtn', text: 'Reprendre', onclick: () => this.hide() });
+    this.resumeBtn = el('button', { class: 'btn', text: 'Reprendre', onclick: () => this.hide() });
     // la dernière partie (sauvegarde auto), comme dans WorldBox
-    this.continueBtn = el('button', { class: 'wbtn moss hidden', onclick: () => game.saves.load('auto') });
-    this.saveBtn = el('button', { class: 'wbtn', text: 'Sauvegarder', onclick: () => game.saves.open('save') });
-    this.loadBtn = el('button', { class: 'wbtn', text: 'Mondes sauvegardés', onclick: () => game.saves.open('load') });
+    this.continueBtn = el('button', { class: 'btn green hidden', onclick: () => game.saves.load('auto') });
+    this.saveBtn = el('button', { class: 'btn', text: 'Sauvegarder', onclick: () => game.saves.open('save') });
+    this.loadBtn = el('button', { class: 'btn', text: 'Mondes sauvegardés', onclick: () => game.saves.open('load') });
 
     // réglages : saisons, cycle jour / nuit (gardés sur l'appareil)
     const toggle = (key, label, yes = 'oui', no = 'non') => {
-      const b = el('button', { class: 'wbtn', onclick: () => { setPref(key, !prefs[key]); paint(); } });
+      const b = el('button', { class: 'btn', onclick: () => { setPref(key, !prefs[key]); paint(); } });
       const paint = () => { const on = prefs[key]; b.textContent = `${label} : ${on ? yes : no}`; b.classList.toggle('on', !on); };
       paint();
       return b;
@@ -45,7 +45,7 @@ export class MainMenu {
     this.prefRow = el('div', { class: 'menu-row' }, [toggle('seasons', 'Saisons'), toggle('dayNight', 'Jour et nuit')]);
     // style des sprites, trois au choix : plats → chibis → détaillés
     const STYLES = [['flat', 'plats'], ['chibi', 'chibis'], ['detailed', 'détaillés']];
-    const styleBtn = el('button', { class: 'wbtn', onclick: () => {
+    const styleBtn = el('button', { class: 'btn', onclick: () => {
       const i = STYLES.findIndex(([k]) => k === spriteStyle());
       setSpriteStyle(STYLES[(i + 1) % STYLES.length][0]); paintStyle();
     } });
@@ -54,10 +54,10 @@ export class MainMenu {
     this.spriteRow = el('div', { class: 'menu-row one' }, [styleBtn]);
 
     this.root = el('div', { class: 'menu-screen' }, [
-      el('div', { class: 'wood menu' }, [
+      el('div', { class: 'panel menu' }, [
         el('div', { class: 'logo', html: 'ABSOLUTE<br>LIFE' }),
         el('p', { class: 'sub', text: 'Crée ton monde et regarde-le vivre' }),
-        el('div', { class: 'parch' }, [
+        el('div', { class: 'inset' }, [
           el('div', { class: 'label', text: 'Taille du monde' }),
           el('div', { class: 'sizes four' }, this.sizeBtns),
           el('div', { class: 'label kinds-label', text: 'Type de monde' }),
@@ -65,7 +65,7 @@ export class MainMenu {
         ]),
         el('div', { class: 'menu-actions' }, [
           this.continueBtn,
-          el('button', { class: 'wbtn moss', text: 'Créer le monde', onclick: () => game.newWorld(this.size, this.kind) }),
+          el('button', { class: 'btn green', text: 'Créer le monde', onclick: () => game.newWorld(this.size, this.kind) }),
           this.resumeBtn,
           el('div', { class: 'menu-row' }, [this.saveBtn, this.loadBtn]),
           this.prefRow,

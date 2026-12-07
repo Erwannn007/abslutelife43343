@@ -52,7 +52,7 @@ const MEMORY = {
   adopted: (n) => `A recueilli ${n}, orphelin`,
 };
 
-// Fiche de l'individu sélectionné, sur parchemin : portrait, nom et surnom, grade,
+// Fiche de l'individu sélectionné, fenêtre façon WorldBox : portrait, nom et surnom, grade,
 // renommée, personnalité, cicatrices, vie, expérience, ennemi juré, souvenirs, coups.
 export class UnitCard {
   constructor(game) {
@@ -77,10 +77,12 @@ export class UnitCard {
     this.dream = el('div', { class: 'card-dream' });
     this.memory = el('div', { class: 'card-memory' });
     this.moves = el('div', { class: 'card-moves' });
-    this.root = el('div', { class: 'parch unit-card hidden' }, [
+    this.ribbon = el('div', { class: 'win-title' });
+    this.root = el('div', { class: 'panel unit-card hidden' }, [
+      this.ribbon,
       el('button', { class: 'card-close', text: '×', onclick: () => game.select(null) }),
       el('div', { class: 'card-head' }, [
-        el('div', { class: 'slot' }, [this.img]),
+        el('div', { class: 'pslot' }, [this.img]),
         el('div', {}, [el('div', { class: 'card-name' }, [this.faction, this.name]), this.epithet, this.title]),
       ]),
       this.chips,
@@ -111,6 +113,7 @@ export class UnitCard {
     const k = u.home && u.home.kingdom;
     this.faction.style.background = (k && k.color) || this.game.factionColor(u.faction);
     this.name.textContent = u.clan ? `${u.name} ${u.clan}` : u.name;
+    this.ribbon.textContent = (u.type && u.type.name) || 'Fiche';
     this.epithet.textContent = u.epithet ? `« ${u.epithet} »` : '';
     const rank = u.ruler ? `${u.ruler.kingTitle} · ` : k && k.captains.includes(u) ? 'Capitaine · ' : u.home && u.home.chief === u ? 'Chef du village · ' : '';
     this.title.textContent = rank + (u.isCivilian ? `${u.title} · ${u.age} ans` : `${u.title} · Niv ${u.level} · ${u.age} ans`);

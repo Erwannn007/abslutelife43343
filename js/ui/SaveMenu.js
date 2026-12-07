@@ -18,11 +18,11 @@ export class SaveMenu {
     this.msg = el('div', { class: 'save-msg' });
     this.list = el('div', { class: 'save-list' });
     this.root = el('div', { class: 'menu-screen save-screen hidden' }, [
-      el('div', { class: 'wood save-panel' }, [
+      el('div', { class: 'panel save-panel' }, [
         el('div', { class: 'realm-head' }, [this.title, el('button', { class: 'card-close', text: '×', onclick: () => this.close() })]),
         this.list,
         this.msg,
-        el('button', { class: 'wbtn save-back', text: '‹ Retour', onclick: () => this.close() }),
+        el('button', { class: 'btn save-back', text: '‹ Retour', onclick: () => this.close() }),
       ]),
     ]);
     game.ui.append(this.root);
@@ -58,7 +58,7 @@ export class SaveMenu {
   row(slot, s) {
     const label = slot === 'auto' ? 'Sauvegarde auto' : `Emplacement ${slot}`;
     if (!s) {
-      return el('div', { class: `parch save-row empty${this.mode === 'save' ? '' : ' off'}`, onclick: () => this.mode === 'save' && this.save(slot) }, [
+      return el('div', { class: `inset save-row empty${this.mode === 'save' ? '' : ' off'}`, onclick: () => this.mode === 'save' && this.save(slot) }, [
         el('div', { class: 'save-thumb' }),
         el('div', { class: 'save-body' }, [el('div', { class: 'save-slot', text: label }), el('div', { class: 'save-name', text: this.mode === 'save' ? 'Libre : toucher pour sauvegarder' : 'Libre' })]),
       ]);
@@ -70,7 +70,7 @@ export class SaveMenu {
     const line = `An ${s.year} · ${s.pop} hab. · ${s.kingdoms} royaume${s.kingdoms > 1 ? 's' : ''}`;
     const sub = `${SIZE_LABEL(s.w)} · ${ko(s.size)} · ${when(s.date)}`;
     const what = armed && this.armed.what === 'save' ? 'Toucher encore pour écraser' : null;
-    return el('div', { class: `parch save-row${armed ? ' armed' : ''}${old ? ' off' : ''}`, onclick: () => (this.mode === 'save' ? this.save(slot) : this.load(slot)) }, [
+    return el('div', { class: `inset save-row${armed ? ' armed' : ''}${old ? ' off' : ''}`, onclick: () => (this.mode === 'save' ? this.save(slot) : this.load(slot)) }, [
       thumb,
       el('div', { class: 'save-body' }, [
         el('div', { class: 'save-slot', text: label }),

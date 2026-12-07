@@ -1,38 +1,45 @@
 import { el } from './dom.js';
 import { UNIT_TYPES } from '../entities/unitTypes.js';
 import { CONFIG } from '../config.js';
-import { ICON_URL, bannerURL } from './theme.js';
+import { ICON_URL } from './theme.js';
 import { FACTIONS } from '../entities/factions.js';
 
-// Barre du haut : bannières de faction (soldats vivants), pause, vitesse, menu.
+// Haut de l'écran, comme WorldBox. À gauche : la date du monde (soleil ou lune), la
+// population, la pause et la vitesse. À droite : royaumes et menu. Toucher la date déplie
+// la liste des peuples présents avec leur nombre.
 export class HUD {
   constructor(game) {
     this.game = game;
     this.counters = {};
     this.last = {};
 
-    const banners = el('div', { class: 'banners' }, Object.values(UNIT_TYPES).map((t) => {
-      const num = el('span', { text: '0' });
-      const b = el('div', { class: 'banner hidden', title: t.plural }, [el('img', { src: game.sprites.icon(t), alt: t.name }), num]);
-      b.style.backgroundImage = `url("${bannerURL(FACTIONS[t.faction].banner)}")`;
-      this.counters[t.id] = { num, b };
-      return b;
+    this.peoples = el('div', { class: 'panel peoples-pop hidden' }, Object.values(UNIT_TYPES).map((t) => {
+      const num = el('b', { text: '0' });
+      const name = el('span', { text: t.plural });
+      name.style.color = FACTIONS[t.faction].color;
+      const row = el('div', { class: 'people-row hidden' }, [el('img', { src: game.sprites.icon(t), alt: '' }), name, num]);
+      this.counters[t.id] = { num, row };
+      return row;
     }));
 
-    this.pauseImg = el('img', { src: ICON_URL.pause, alt: 'Pause' });
-    this.pauseBtn = el('button', { class: 'wbtn', onclick: () => this.togglePause() }, [this.pauseImg]);
-    this.speedTxt = el('b', { text: 'x1' });
-    this.speedBtn = el('button', { class: 'wbtn', onclick: () => this.cycleSpeed() }, [el('img', { src: ICON_URL.fast, alt: 'Vitesse' }), this.speedTxt]);
-    const menuBtn = el('button', { class: 'wbtn', onclick: () => game.openMenu() }, [el('img', { src: ICON_URL.menu, alt: 'Menu' })]);
-    this.realmBtn = el('button', { class: 'wbtn', onclick: () => game.realms.toggle() }, [el('img', { src: ICON_URL.crown, alt: 'Royaumes' })]);
-
-    // horloge : soleil ou lune, année et jour
     this.clockImg = el('img', { src: ICON_URL.sun, alt: '' });
-    this.clockTxt = el('span');
-    this.clockTag = el('div', { class: 'parch clock' }, [this.clockImg, this.clockTxt]);
+    this.clockTxt = el('b');
+    this.popTxt = el('span', { text: '0' });
+    this.dateTag = el('button', { class: 'panel world-date', onclick: () => this.peoples.classList.toggle('hidden') }, [
+      this.clockImg,
+      el('div', {}, [this.clockTxt, el('div', { class: 'world-pop' }, [el('img', { src: ICON_URL.people, alt: '' }), this.popTxt])]),
+    ]);
+
+    this.pauseImg = el('img', { src: ICON_URL.pause, alt: 'Pause' });
+    this.pauseBtn = el('button', { class: 'btn', onclick: () => this.togglePause() }, [this.pauseImg]);
+    this.speedTxt = el('b', { text: 'x1' });
+    this.speedBtn = el('button', { class: 'btn', onclick: () => this.cycleSpeed() }, [el('img', { src: ICON_URL.fast, alt: 'Vitesse' }), this.speedTxt]);
+    const menuBtn = el('button', { class: 'btn', onclick: () => game.openMenu() }, [el('img', { src: ICON_URL.menu, alt: 'Menu' })]);
+    this.realmBtn = el('button', { class: 'btn', onclick: () => game.realms.toggle() }, [el('img', { src: ICON_URL.crown, alt: 'Royaumes' })]);
+
     this.root = el('div', { class: 'hud-top hidden' }, [
-      banners,
-      el('div', { class: 'hud-right' }, [el('div', { class: 'hud-btns' }, [this.realmBtn, this.pauseBtn, this.speedBtn, menuBtn]), this.clockTag]),
+      el('div', { class: 'hud-left' }, [el('div', { class: 'hud-btns' }, [this.dateTag, this.pauseBtn, this.speedBtn]), this.peoples]),
+      el('div', { class: 'hud-btns' }, [this.realmBtn, menuBtn]),
     ]);
     game.ui.append(this.root);
     setInterval(() => this.refresh(), 250);
@@ -62,25 +69,23 @@ export class HUD {
 
   refresh() {
     if (this.root.classList.contains('hidden')) return;
-    const clk = this.game.clock;
-    this.clockTxt.textContent = clk.label();
+    const clk = this.game.clock, label = clk.label();
+    if (this.clockTxt.textContent !== label) this.clockTxt.textContent = label;
     const night = clk.isNight;
     if (night !== this.night) { this.night = night; this.clockImg.src = night ? ICON_URL.moon : ICON_URL.sun; }
     const n = {};
-    for (const u of this.game.units) if (u.alive) n[u.type.id] = (n[u.type.id] || 0) + 1;
+    let all = 0;
+    for (const u of this.game.units) if (u.alive) { n[u.type.id] = (n[u.type.id] || 0) + 1; all++; }
+    if (this.popTxt.textContent !== String(all)) this.popTxt.textContent = all;
     for (const [id, c] of Object.entries(this.counters)) {
       const v = n[id] || 0;
-      if (v !== this.last[id]) {
-        c.num.textContent = v;
-        c.b.classList.toggle('hidden', v === 0); // seulement les peuples présents
-        c.b.classList.remove('bump');
-        void c.b.offsetWidth; // relance l'animation
-        c.b.classList.add('bump');
-        this.last[id] = v;
-      }
+      if (v === this.last[id]) continue;
+      c.num.textContent = v;
+      c.row.classList.toggle('hidden', v === 0); // seulement les peuples présents
+      this.last[id] = v;
     }
   }
 
   show() { this.root.classList.remove('hidden'); }
-  hide() { this.root.classList.add('hidden'); }
+  hide() { this.root.classList.add('hidden'); this.peoples.classList.add('hidden'); }
 }
