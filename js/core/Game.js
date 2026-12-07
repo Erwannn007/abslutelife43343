@@ -45,6 +45,7 @@ import { Toolbar } from '../ui/Toolbar.js';
 import { UnitCard } from '../ui/UnitCard.js';
 import { Chronicle } from '../ui/Chronicle.js';
 import { RealmPanel } from '../ui/RealmPanel.js';
+import { RealmTip } from '../ui/RealmTip.js';
 import { WarPanel } from '../ui/WarPanel.js';
 import { SaveMenu } from '../ui/SaveMenu.js';
 import { serialize, deserialize } from '../systems/Save.js';
@@ -112,6 +113,7 @@ export class Game {
     this.card = new UnitCard(this);
     this.chronicle = new Chronicle(this);
     this.realms = new RealmPanel(this);
+    this.realmTip = new RealmTip(this); // fiche d'un royaume en vue de carte
     this.wars = new WarPanel(this);   // fenêtre des guerres et vue guerre
     this.saves = new SaveMenu(this);
     this.setupAutosave();
@@ -151,6 +153,7 @@ export class Game {
     this.projectiles.clear();
     this.nemesis.clear();
     this.peoples.reset();
+    if (this.realmTip) this.realmTip.clear();
     this.warView = false;   // vue guerre : la carte ne montre que les guerres (WarMarks)
     this.warFocus = null;   // relation { a, b } : une seule guerre
     this.renderer.setWorld(world);

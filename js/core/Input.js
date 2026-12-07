@@ -32,7 +32,11 @@ export class Input {
     canvas.addEventListener('pointermove', (e) => this.move(e));
     canvas.addEventListener('pointerup', (e) => this.up(e));
     canvas.addEventListener('pointercancel', (e) => this.up(e, true));
-    canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !this.ptrs.size) game.cursorOn = false; });
+    canvas.addEventListener('pointerleave', (e) => {
+      if (e.pointerType !== 'mouse' || this.ptrs.size) return;
+      game.cursorOn = false;
+      if (game.realmTip && !game.realmTip.pinned) game.realmTip.clear();
+    });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       game.camera.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
@@ -123,6 +127,9 @@ export class Input {
         this.game.cursorOn = true;
         this.game.useTool('hover', e.clientX, e.clientY);
       }
+      // vue de carte : survoler un royaume affiche sa fiche (ui/RealmTip.js)
+      const R = this.game.renderer;
+      if (e.pointerType === 'mouse' && !this.ptrs.size && R && R.mapView && this.game.realmTip && this.game.mode === 'play') this.game.realmTip.hover(e.clientX, e.clientY);
       return;
     }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
@@ -170,8 +177,11 @@ export class Input {
     } else if (this.mode === 'pending' && !cancelled) {
       // simple tap : une seule utilisation de l'outil
       this.clearTimers();
-      this.game.useTool('start', e.clientX, e.clientY);
-      this.game.useTool('end', e.clientX, e.clientY);
+      // vue de carte, outil « Regarder » : toucher un royaume = sa fiche (ui/RealmTip.js)
+      const R = this.game.renderer, tip = this.game.realmTip;
+      if (R && R.mapView && tip && this.game.tool === this.game.tools[0]) { tip.pick(e.clientX, e.clientY); }
+      else this.game.useTool('start', e.clientX, e.clientY);
+      if (!(R && R.mapView && tip && this.game.tool === this.game.tools[0])) this.game.useTool('end', e.clientX, e.clientY);
     } else if (this.mode === 'paint') {
       this.endPaint(e.clientX, e.clientY);
     } else if (this.mode === 'pan' && this.ptrs.size === 0) {

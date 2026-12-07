@@ -15,6 +15,7 @@ export class Overview {
     this.world = null;
     this.key = -1;
     this.built = 0;
+    this.focus = null; // { key, hl, foe } : masques du royaume survolé et de ses ennemis
   }
 
   // échelle de l'image (pixels d'image par pixel de jeu)
@@ -66,6 +67,8 @@ export class Overview {
     // royaume de chaque case, pour le voile et la frontière (façon WorldBox : liseré vif)
     const kid = new Array(w.w * w.h).fill(null);
     if (K) for (let i = 0; i < w.w * w.h; i++) if (w.owner[i]) { const k = K.kingdomAt(i % w.w, (i / w.w) | 0); if (k && !k.fallen && k.color) kid[i] = k; }
+    this.kid = kid;
+    if (this.focus) this.focus.key = '';
     const kAt = (x, y) => (x < 0 || y < 0 || x >= w.w || y >= w.h ? null : kid[y * w.w + x]);
     // diagonale par diagonale : les cases de devant recouvrent celles de derrière
     for (let dsum = 0; dsum <= w.w + w.h - 2; dsum++) {
@@ -123,7 +126,60 @@ export class Overview {
     }
   }
 
+  // Royaume choisi (k) éclairci, ses ennemis (foes) en rouge qui clignote lentement.
+  // Masques à la taille de l'image de carte, refaits quand le choix ou la carte change.
+  drawFocus(ctx, k, foes, left, top, z, now) {
+    if (!this.canvas || !this.kid) return;
+    const key = `${k.id}|${foes.map((o) => o.id).join('.')}`;
+    let F = this.focus;
+    if (!F) {
+      const mk = () => { const c = document.createElement('canvas'); c.width = this.canvas.width; c.height = this.canvas.height; return c; };
+      F = this.focus = { key: '', hl: mk(), foe: mk() };
+    }
+    if (F.key !== key || F.hl.width !== this.canvas.width || F.hl.height !== this.canvas.height) {
+      F.key = key;
+      F.hl.width = F.foe.width = this.canvas.width;
+      F.hl.height = F.foe.height = this.canvas.height;
+      this.paintMask(F.hl, (q) => q === k, [255, 255, 255]);
+      const fs = new Set(foes);
+      this.paintMask(F.foe, (q) => fs.has(q), [236, 40, 48]);
+    }
+    const s = this.s, kz = z / s;
+    const x = Math.round((-this.ox / s - left) * z), y = Math.round((-this.oy / s - top) * z), W = Math.round(this.canvas.width * kz), H = Math.round(this.canvas.height * kz);
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = 0.28;
+    ctx.drawImage(F.hl, x, y, W, H);
+    if (foes.length) {
+      ctx.globalAlpha = 0.12 + 0.5 * (0.5 - 0.5 * Math.cos((now / 1800) * Math.PI * 2)); // lent : une pulsation toutes les 1,8 s
+      ctx.drawImage(F.foe, x, y, W, H);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  paintMask(cv, test, col) {
+    const w = this.world, s = this.s, tw = 32 * s, th = 16 * s, lh = 8 * s, W = cv.width, H = cv.height;
+    const c2 = cv.getContext('2d'), img = c2.createImageData(W, H), d = img.data;
+    for (let ty = 0; ty < w.h; ty++) for (let tx = 0; tx < w.w; tx++) {
+      const i = ty * w.w + tx, q = this.kid[i];
+      if (!q || !test(q)) continue;
+      const cx = Math.round(this.ox + (tx - ty) * 16 * s), cy = Math.round(this.oy + (tx + ty) * 8 * s - w.levels[i] * lh);
+      for (let r = 0; r < th; r++) {
+        const rw = Math.max(2, Math.round(tw * (r < th / 2 ? (r + 1) / (th / 2) : (th - r) / (th / 2)))), x0 = cx - (rw >> 1), yy = cy + r;
+        if (yy < 0 || yy >= H) continue;
+        for (let x = Math.max(0, x0); x < Math.min(W, x0 + rw); x++) { const p = (yy * W + x) * 4; d[p] = col[0]; d[p + 1] = col[1]; d[p + 2] = col[2]; d[p + 3] = 255; }
+      }
+    }
+    c2.putImageData(img, 0, 0);
+  }
+
+  dropFocus() {
+    if (!this.focus) return;
+    this.focus.hl.width = this.focus.hl.height = this.focus.foe.width = this.focus.foe.height = 0;
+    this.focus = null;
+  }
+
   release() {
+    this.dropFocus();
     if (this.canvas) this.canvas.width = this.canvas.height = 0;
     this.canvas = null;
     this.world = null;

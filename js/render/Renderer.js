@@ -68,7 +68,11 @@ export class Renderer {
     const z = cam.zoom * this.dpr;
     const bw = Math.ceil(W / z) + 2, bh = Math.ceil(H / z) + 2;
     // vue de carte dès qu'une case fait moins de OVERVIEW_TILE pixels à l'écran (façon WorldBox)
-    if (this.world && (bw * bh > OVERVIEW_PIXELS || z * 32 < OVERVIEW_TILE * this.dpr)) { this.renderOverview(game, t, z); return; }
+    this.mapView = !!this.world && (bw * bh > OVERVIEW_PIXELS || z * 32 < OVERVIEW_TILE * this.dpr);
+    if (this.mapView) { this.renderOverview(game, t, z); return; }
+    // en quittant la vue de carte : la fiche de royaume et ses masques s'en vont
+    if (game.realmTip && game.realmTip.k) game.realmTip.clear();
+    this.overview.dropFocus();
     if (this.buf.width !== bw || this.buf.height !== bh) { this.buf.width = bw; this.buf.height = bh; }
     const b = this.b;
     b.imageSmoothingEnabled = false;
@@ -110,6 +114,10 @@ export class Renderer {
     ctx.fillRect(0, 0, W, H);
     this.overview.update(game, performance.now());
     this.overview.draw(ctx, game, left, top, z);
+    // royaume survolé ou touché : éclairci, ses ennemis clignotent en rouge
+    const tip = game.realmTip;
+    if (tip && tip.k && !tip.k.fallen) this.overview.drawFocus(ctx, tip.k, tip.foes(tip.k), left, top, z, performance.now());
+    else this.overview.dropFocus();
     // pas de nuit ni de météo sur la carte (lisible à toute heure, comme dans WorldBox)
     if (game.kingdoms && game.mode === 'play') { this.war.draw(ctx, game, this.world, left, top, z, this.dpr, true); this.drawRealmNames(ctx, game, left, top, z); }
     if (game.effects.flashT > 0) { ctx.globalAlpha = (game.effects.flashT / 0.14) * 0.35; ctx.fillStyle = '#e6f4ff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }

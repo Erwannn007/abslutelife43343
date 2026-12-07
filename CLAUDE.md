@@ -211,6 +211,12 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   maisons du royaume en sombre ; 1/4 ou 1/8 de pixel de jeu), refaite quand le terrain ou les
   frontières changent (1,5 s au plus). Êtres = points (gens : couleur du royaume, bêtes, navires),
   `drawRealmNames` : un fanion par royaume (nom, habitants ; sans chevauchement), ni nuit ni météo.
+  **Fiche de royaume** (`ui/RealmTip.js`, `game.realmTip`) : en vue de carte (`Renderer.mapView`), survoler
+  un territoire à la souris (`Input.move`) ou le toucher avec « Regarder » (`Input.up` → `pick`, fiche
+  épinglée) affiche une fiche près du pointeur (souverain, villages, habitants, soldats, guerres) ;
+  la toucher ouvre le panneau des royaumes sur lui. Le royaume est éclairci et ses ennemis en guerre
+  clignotent lentement en rouge (`Overview.drawFocus`, masques `paintMask` refaits quand le choix ou
+  la carte change, rendus par `dropFocus` hors vue de carte).
 - **Marques de guerre** (`render/WarMarks.js`, à l'écran, taille fixe) : **hors vue guerre**, rien
   qu'une petite flamme sur les villages assiégés. **Vue guerre** (`game.warView`, bouton épées du
   HUD → fenêtre Guerres, pastille rouge « Vue guerre » pour en sortir ; `game.warFocus` = une seule

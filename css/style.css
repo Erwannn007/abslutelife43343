@@ -705,3 +705,12 @@ img.save-thumb { background: none; }
 }
 .war-pill img { width: 14px; height: 14px; }
 .war-pill .x { width: 12px; height: 12px; }
+
+/* Fiche d'un royaume en vue de carte (survol / toucher, ui/RealmTip.js) */
+.realm-tip { position: fixed; z-index: 4; width: 220px; padding: 8px 10px; cursor: pointer; pointer-events: auto; display: flex; flex-direction: column; gap: 4px; }
+.realm-tip .tip-head { display: flex; gap: 8px; align-items: center; }
+.realm-tip .tip-name { font-size: 10px; display: block; }
+.realm-tip .tip-sub { font-size: 8px; color: #b4b4bc; }
+.realm-tip .tip-war { font-size: 8px; color: #ec5a5e; line-height: 1.5; }
+.realm-tip .tip-peace { font-size: 8px; color: #9cc54a; }
+.realm-tip .tip-more { font-size: 7px; color: #e0b23a; }
