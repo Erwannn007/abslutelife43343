@@ -7,7 +7,6 @@ import { makeBuffer, outlineBuffer } from './raster.js';
 //   écrit à la queue de la flèche ;
 // - village assiégé : flammes et anneau rouge qui bat ;
 // - les vraies batailles seulement (BIG_BATTLE combattants ou plus) : épées croisées ;
-// - vue de carte : fil pointillé rouge entre les capitales en guerre ;
 // - hors de l'écran : au plus EDGE_MAX flèches au bord (sièges, batailles) ; les toucher fait
 //   glisser la caméra (`edgeAt`).
 // Les chasses aux esclaves n'ont pas de flèche (elles restent dans la chronique).
@@ -144,7 +143,8 @@ export class WarMarks {
     const u = Math.max(2, Math.round(dpr * 1.5)); // un bloc de pixel art à l'écran
     const W = ctx.canvas.width, H = ctx.canvas.height;
     const S = (x, y) => [(x - left) * z, (y - top) * z];
-    const P = (c) => S((c.tx - c.ty) * 16, (c.tx + c.ty + 1) * 8 - world.level(c.tx, c.ty) * 8);
+    // vue de carte : image à plat (sans hauteur), les marques s'y posent à plat aussi
+    const P = (c) => S((c.tx - c.ty) * 16, (c.tx + c.ty + 1) * 8 - (overview ? 0 : world.level(c.tx, c.ty) * 8));
     const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180);
     // campagnes : à chaque image quand les marques se voient, sinon au rythme des relevés
     if (fade > 0.02 || fresh) this.camps = this.campaigns(game);
@@ -164,15 +164,6 @@ export class WarMarks {
     if (!overview) this.drawEdges(ctx, world, left, top, z, dpr, u, W, H, pulse);
     if (fade <= 0.02) { ctx.restore(); return; }
     ctx.globalAlpha = fade;
-
-    // fils rouges entre capitales en guerre (vue de carte)
-    if (overview) {
-      for (const r of game.diplomacy.rels.values()) {
-        if (r.state !== 'war' || r.a.fallen || r.b.fallen || !r.a.capital || !r.b.capital || r.a.capital.dead || r.b.capital.dead) continue;
-        const [x0, y0] = P(r.a.capital), [x1, y1] = P(r.b.capital);
-        this.line(ctx, x0, y0, x1, y1, u, 1, '#c42838', '#2a0a0e', 0, 0.55, W, H, 3, 3);
-      }
-    }
 
     // une flèche par campagne : du village de l'attaquant (le plus proche de la cible, ou celui
     // d'où partent les pillards) jusqu'au village du défenseur ; le nombre de guerriers à la queue

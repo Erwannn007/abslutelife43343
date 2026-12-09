@@ -23,8 +23,7 @@ export class RealmTip {
     const g = this.game, w = g.world;
     if (!w || !g.kingdoms) return null;
     const p = g.camera.screenToWorld(sx, sy);
-    let q = fromIso(p.x, p.y);
-    for (let i = 0; i < 3; i++) q = fromIso(p.x, p.y + w.groundZ(q.x, q.y));
+    const q = fromIso(p.x, p.y); // la vue de carte est à plat (sans hauteur)
     const tx = Math.floor(q.x), ty = Math.floor(q.y);
     if (tx < 0 || ty < 0 || tx >= w.w || ty >= w.h || !w.owner[ty * w.w + tx]) return null;
     const k = g.kingdoms.kingdomAt(tx, ty);

@@ -3,11 +3,16 @@ import { OBJECTS } from '../world/objects.js';
 import { hash, hex } from './raster.js';
 
 // Vue de carte (très dézoomé, jusqu'à voir tout le monde, l'Europe entière) : le monde est
-// dessiné une fois dans une image en losange iso, une case = un petit losange plein (relief en
-// marches, flancs plus sombres, forêts, territoires des royaumes), puis agrandie sans lissage.
-// Refaite quand le terrain ou les frontières changent (au plus toutes les 1,5 s) et de temps en
-// temps (arbres coupés, villages). Mémoire bornée : ~1/4 de pixel de jeu, 1/8 sur les immenses
-// mondes ; rendue (width = height = 0) quand le monde change.
+// dessiné une fois dans une petite image « à plat » (une case = SUB × SUB pixels, rangées = ty,
+// colonnes = tx), puis posée en iso par une transformation affine du canevas sans lissage : chaque
+// case devient un losange 2:1 exact, sans trou ni chevauchement, quel que soit le zoom (avant :
+// petits losanges dessinés à la main, de 4 ou 8 px, en hexagones crénelés qui scintillaient).
+// Relief par ombrage (bord éclairé en haut à gauche, ombre en bas à droite là où le sol descend),
+// forêts sombres, territoires voilés à liseré vif d'un demi-pixel de case. Refaite quand le terrain
+// ou les frontières changent (au plus toutes les 1,5 s) et de temps en temps (arbres, villages).
+// Mémoire : (w × SUB) × (h × SUB) pixels, rendue (width = height = 0) quand le monde change.
+
+const SUB = 2;
 
 export class Overview {
   constructor() {
@@ -15,11 +20,8 @@ export class Overview {
     this.world = null;
     this.key = -1;
     this.built = 0;
-    this.focus = null; // { key, hl, foe } : masques du royaume survolé et de ses ennemis
+    this.focus = null; // { key, hl, foe } : masques (une case = un pixel) du royaume survolé et de ses ennemis
   }
-
-  // échelle de l'image (pixels d'image par pixel de jeu)
-  scaleFor(world) { return (world.w + world.h) * 16 / 4 <= 2400 ? 1 / 4 : 1 / 8; }
 
   stamp(world) {
     let v = world.ownerVersion * 7919;
@@ -43,11 +45,7 @@ export class Overview {
   }
 
   build(game) {
-    const w = game.world, s = this.scaleFor(w), tw = 32 * s, th = 16 * s, lh = 8 * s;
-    const W = Math.ceil((w.w + w.h) * 16 * s) + 2, H = Math.ceil((w.w + w.h) * 8 * s + 4 * 8 * s) + 2;
-    this.s = s;
-    this.ox = w.h * 16 * s; // x image de la case (0, 0)
-    this.oy = 4 * 8 * s;    // marge pour le relief le plus haut
+    const w = game.world, W = w.w * SUB, H = w.h * SUB;
     if (!this.canvas) {
       this.canvas = document.createElement('canvas');
       this.canvas.width = W;
@@ -56,73 +54,78 @@ export class Overview {
     }
     const img = this.ctx.createImageData(W, H), d = img.data;
     const kcol = new Map(), K = game.kingdoms;
-    const put = (x, y, r, g, b) => {
-      if (x < 0 || y < 0 || x >= W || y >= H) return;
-      const p = (y * W + x) * 4;
-      d[p] = r; d[p + 1] = g; d[p + 2] = b; d[p + 3] = 255;
-    };
-    // largeur de chaque rangée du petit losange
-    const rows = [];
-    for (let k = 0; k < th; k++) rows.push(Math.max(2, Math.round(tw * (k < th / 2 ? (k + 1) / (th / 2) : (th - k) / (th / 2)))));
     // royaume de chaque case, pour le voile et la frontière (façon WorldBox : liseré vif)
     const kid = new Array(w.w * w.h).fill(null);
     if (K) for (let i = 0; i < w.w * w.h; i++) if (w.owner[i]) { const k = K.kingdomAt(i % w.w, (i / w.w) | 0); if (k && !k.fallen && k.color) kid[i] = k; }
     this.kid = kid;
     if (this.focus) this.focus.key = '';
     const kAt = (x, y) => (x < 0 || y < 0 || x >= w.w || y >= w.h ? null : kid[y * w.w + x]);
-    // diagonale par diagonale : les cases de devant recouvrent celles de derrière
-    for (let dsum = 0; dsum <= w.w + w.h - 2; dsum++) {
-      for (let tx = Math.max(0, dsum - w.h + 1); tx <= Math.min(w.w - 1, dsum); tx++) {
-        const ty = dsum - tx, i = ty * w.w + tx, t = TILES[w.tiles[i]], o = OBJECTS[w.objs[i]], lv = w.levels[i];
-        const g = hash(tx, ty, 17);
-        let c = t.top[g < 0.15 ? 1 : g > 0.93 ? 3 : 2];
-        if (o && (o.art === 'oak' || o.art === 'pine')) c = t.top[0];
+    const lvAt = (x, y, l) => (x < 0 || y < 0 || x >= w.w || y >= w.h ? l : w.levels[y * w.w + x]);
+    const wet = (x, y) => x >= 0 && y >= 0 && x < w.w && y < w.h && TILES[w.tiles[y * w.w + x]].liquid;
+    for (let ty = 0; ty < w.h; ty++) for (let tx = 0; tx < w.w; tx++) {
+      const i = ty * w.w + tx, t = TILES[w.tiles[i]], o = OBJECTS[w.objs[i]], lv = w.levels[i];
+      const tree = o && (o.art === 'oak' || o.art === 'pine'), k = kid[i];
+      let kc = null;
+      if (k) { kc = kcol.get(k.color); if (!kc) kcol.set(k.color, (kc = hex(k.color))); }
+      // voisins : la lumière vient d'en haut à gauche (tx - 1 et ty - 1 à l'écran)
+      const upX = lvAt(tx - 1, ty, lv) < lv, upY = lvAt(tx, ty - 1, lv) < lv;
+      const dnX = lvAt(tx + 1, ty, lv) < lv, dnY = lvAt(tx, ty + 1, lv) < lv;
+      const eX0 = kc && kAt(tx - 1, ty) !== k, eX1 = kc && kAt(tx + 1, ty) !== k;
+      const eY0 = kc && kAt(tx, ty - 1) !== k, eY1 = kc && kAt(tx, ty + 1) !== k;
+      const shore = !t.liquid && (wet(tx - 1, ty) || wet(tx + 1, ty) || wet(tx, ty - 1) || wet(tx, ty + 1));
+      for (let sy = 0; sy < SUB; sy++) for (let sx = 0; sx < SUB; sx++) {
+        const px = tx * SUB + sx, py = ty * SUB + sy;
+        const g = hash(tx, ty, 17), g2 = hash(px, py, 5); // ton par case, petit grain par pixel
+        let c = t.top[g < 0.14 || g2 < 0.06 ? 1 : g > 0.93 || g2 > 0.97 ? 3 : 2];
+        if (tree) c = t.top[g2 < 0.6 ? 0 : 1];
+        else if (t.liquid && !shore && g2 > 0.985) c = t.top[3];
         let r = c[0], gg = c[1], b = c[2];
-        const k = kid[i];
-        if (k) {
-          let kc = kcol.get(k.color);
-          if (!kc) kcol.set(k.color, (kc = hex(k.color)));
-          const edge = kAt(tx + 1, ty) !== k || kAt(tx - 1, ty) !== k || kAt(tx, ty + 1) !== k || kAt(tx, ty - 1) !== k;
-          if (edge) { r = kc[0] * 0.9 + 25; gg = kc[1] * 0.9 + 25; b = kc[2] * 0.9 + 25; }      // frontière vive
-          else if (o && o.building) { r = kc[0] * 0.55; gg = kc[1] * 0.55; b = kc[2] * 0.55; } // maisons : le royaume en sombre
-          else { const a2 = 0.38; r += (kc[0] - r) * a2; gg += (kc[1] - gg) * a2; b += (kc[2] - b) * a2; }
+        // relief : un peu plus clair en hauteur, bord haut éclairé, bord bas dans l'ombre
+        let L = 1 + lv * 0.045;
+        if ((sx === 0 && upX) || (sy === 0 && upY)) L += 0.16;
+        if ((sx === SUB - 1 && dnX) || (sy === SUB - 1 && dnY)) L -= 0.3;
+        r *= L; gg *= L; b *= L;
+        if (kc) {
+          const edge = (sx === 0 && eX0) || (sx === SUB - 1 && eX1) || (sy === 0 && eY0) || (sy === SUB - 1 && eY1);
+          if (edge) { r = kc[0] * 0.9 + 25; gg = kc[1] * 0.9 + 25; b = kc[2] * 0.9 + 25; }           // frontière vive
+          else if (o && o.building) { r = kc[0] * 0.5; gg = kc[1] * 0.5; b = kc[2] * 0.5; }          // maisons : le royaume en sombre
+          else { const a2 = 0.36; r += (kc[0] - r) * a2; gg += (kc[1] - gg) * a2; b += (kc[2] - b) * a2; }
         } else if (o && o.building) { r = 150; gg = 104; b = 64; }
-        const cx = Math.round(this.ox + (tx - ty) * 16 * s), cy = Math.round(this.oy + (tx + ty) * 8 * s - lv * lh);
-        // flanc (falaise) : le losange répété vers le bas en plus sombre, puis le dessus
-        const side = t.side ? t.side[1] : null, sh = Math.round(lv * lh);
-        if (side) for (let j = sh; j >= 1; j--) for (let k = th >> 1; k < th; k++) {
-          const rw = rows[k], x0 = cx - (rw >> 1);
-          for (let x = x0; x < x0 + rw; x++) { const dk = x < cx ? 0.62 : 0.85; put(x, cy + k + j, side[0] * dk, side[1] * dk, side[2] * dk); }
-        }
-        for (let k = 0; k < th; k++) {
-          const rw = rows[k], x0 = cx - (rw >> 1);
-          for (let x = x0; x < x0 + rw; x++) put(x, cy + k, r, gg, b);
-        }
+        const p = (py * W + px) * 4;
+        d[p] = r; d[p + 1] = gg; d[p + 2] = b; d[p + 3] = 255;
       }
     }
     this.ctx.putImageData(img, 0, 0);
   }
 
+  // pose une image « à plat » (n pixels par case) en iso dans le canevas de l'écran
+  place(ctx, cv, n, left, top, z) {
+    const a = (16 * z) / n, c = (8 * z) / n;
+    ctx.setTransform(a, c, -a, c, -left * z, -top * z);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(cv, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
   // Dessine la carte dans le canevas de l'écran (left, top : coin haut gauche en pixels de jeu).
   draw(ctx, game, left, top, z) {
-    const s = this.s, k = z / s;
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(this.canvas, Math.round((-this.ox / s - left) * z), Math.round((-this.oy / s - top) * z), Math.round(this.canvas.width * k), Math.round(this.canvas.height * k));
-    // les êtres = un point (une case à l'écran, 2 pixels au moins), comme dans WorldBox :
-    // couleur du royaume pour les gens, brun clair pour les bêtes, bois pour les navires
-    const W = ctx.canvas.width, H = ctx.canvas.height, R = Math.max(2, Math.min(7, Math.round(z * 16)));
-    const dot = (sx, sy, col, r = R) => {
+    this.place(ctx, this.canvas, SUB, left, top, z);
+    // les êtres = un point posé sur le sol de la carte (une case à l'écran, 2 pixels au moins),
+    // comme dans WorldBox : couleur du royaume pour les gens, brun clair pour les bêtes, bois pour les navires
+    const W = ctx.canvas.width, H = ctx.canvas.height, R = Math.max(2, Math.min(6, Math.round(z * 10)));
+    const dot = (x, y, col, r = R) => {
+      const sx = ((x - y) * 16 - left) * z, sy = ((x + y) * 8 - top) * z;
       if (sx < -r || sy < -r || sx > W + r || sy > H + r) return;
-      const x = Math.round(sx - r / 2), y = Math.round(sy - r);
-      ctx.fillStyle = '#1c140e'; ctx.fillRect(x - 1, y - 1, r + 2, r + 2);
-      ctx.fillStyle = col; ctx.fillRect(x, y, r, r);
+      const px = Math.round(sx - r / 2), py = Math.round(sy - r / 2);
+      ctx.fillStyle = '#1c140e'; ctx.fillRect(px - 1, py - 1, r + 2, r + 2);
+      ctx.fillStyle = col; ctx.fillRect(px, py, r, r);
     };
-    for (const a of game.animals) if (a.alive) dot((a.sx - left) * z, (a.sy - top) * z, '#d8b07a', Math.max(2, R - 1));
-    for (const bt of game.boats || []) if (bt.alive !== false) dot((bt.sx - left) * z, (bt.sy - top) * z, '#cc9e68', R + 2);
+    for (const a of game.animals) if (a.alive) dot(a.x, a.y, '#d8b07a', Math.max(2, R - 1));
+    for (const bt of game.boats || []) if (bt.alive !== false) dot(bt.x, bt.y, '#cc9e68', R + 2);
     for (const u of game.units) {
       if (!u.alive || u.aboard) continue;
       const kg = u.band ? u.band.hire || u.band : u.home && u.home.kingdom;
-      dot((u.sx - left) * z, (u.sy - top) * z, kg && kg.color ? kg.color : '#f4ecd8');
+      dot(u.x, u.y, kg && kg.color ? kg.color : '#f4ecd8');
     }
   }
 
@@ -133,41 +136,32 @@ export class Overview {
     const key = `${k.id}|${foes.map((o) => o.id).join('.')}`;
     let F = this.focus;
     if (!F) {
-      const mk = () => { const c = document.createElement('canvas'); c.width = this.canvas.width; c.height = this.canvas.height; return c; };
+      const mk = () => { const c = document.createElement('canvas'); c.width = this.world.w; c.height = this.world.h; return c; };
       F = this.focus = { key: '', hl: mk(), foe: mk() };
     }
-    if (F.key !== key || F.hl.width !== this.canvas.width || F.hl.height !== this.canvas.height) {
+    if (F.key !== key || F.hl.width !== this.world.w || F.hl.height !== this.world.h) {
       F.key = key;
-      F.hl.width = F.foe.width = this.canvas.width;
-      F.hl.height = F.foe.height = this.canvas.height;
+      F.hl.width = F.foe.width = this.world.w;
+      F.hl.height = F.foe.height = this.world.h;
       this.paintMask(F.hl, (q) => q === k, [255, 255, 255]);
       const fs = new Set(foes);
       this.paintMask(F.foe, (q) => fs.has(q), [236, 40, 48]);
     }
-    const s = this.s, kz = z / s;
-    const x = Math.round((-this.ox / s - left) * z), y = Math.round((-this.oy / s - top) * z), W = Math.round(this.canvas.width * kz), H = Math.round(this.canvas.height * kz);
-    ctx.imageSmoothingEnabled = false;
     ctx.globalAlpha = 0.28;
-    ctx.drawImage(F.hl, x, y, W, H);
+    this.place(ctx, F.hl, 1, left, top, z);
     if (foes.length) {
       ctx.globalAlpha = 0.12 + 0.5 * (0.5 - 0.5 * Math.cos((now / 1800) * Math.PI * 2)); // lent : une pulsation toutes les 1,8 s
-      ctx.drawImage(F.foe, x, y, W, H);
+      this.place(ctx, F.foe, 1, left, top, z);
     }
     ctx.globalAlpha = 1;
   }
 
   paintMask(cv, test, col) {
-    const w = this.world, s = this.s, tw = 32 * s, th = 16 * s, lh = 8 * s, W = cv.width, H = cv.height;
-    const c2 = cv.getContext('2d'), img = c2.createImageData(W, H), d = img.data;
-    for (let ty = 0; ty < w.h; ty++) for (let tx = 0; tx < w.w; tx++) {
-      const i = ty * w.w + tx, q = this.kid[i];
+    const w = this.world, c2 = cv.getContext('2d'), img = c2.createImageData(w.w, w.h), d = img.data;
+    for (let i = 0; i < w.w * w.h; i++) {
+      const q = this.kid[i];
       if (!q || !test(q)) continue;
-      const cx = Math.round(this.ox + (tx - ty) * 16 * s), cy = Math.round(this.oy + (tx + ty) * 8 * s - w.levels[i] * lh);
-      for (let r = 0; r < th; r++) {
-        const rw = Math.max(2, Math.round(tw * (r < th / 2 ? (r + 1) / (th / 2) : (th - r) / (th / 2)))), x0 = cx - (rw >> 1), yy = cy + r;
-        if (yy < 0 || yy >= H) continue;
-        for (let x = Math.max(0, x0); x < Math.min(W, x0 + rw); x++) { const p = (yy * W + x) * 4; d[p] = col[0]; d[p + 1] = col[1]; d[p + 2] = col[2]; d[p + 3] = 255; }
-      }
+      const p = i * 4; d[p] = col[0]; d[p + 1] = col[1]; d[p + 2] = col[2]; d[p + 3] = 255;
     }
     c2.putImageData(img, 0, 0);
   }

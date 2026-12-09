@@ -256,7 +256,7 @@ export class Renderer {
     for (const [k, n] of [...pop].sort((a, b) => b[1] - a[1])) {
       const c = k.capital;
       if (k.fallen || !c || c.dead) continue;
-      const sx = ((c.tx - c.ty) * 16 - left) * z, sy = ((c.tx + c.ty + 1) * 8 - this.world.level(c.tx, c.ty) * 8 - top) * z - 6 * dpr;
+      const sx = ((c.tx - c.ty) * 16 - left) * z, sy = ((c.tx + c.ty + 1) * 8 - top) * z - 6 * dpr;
       if (sx < -200 || sy < -60 || sx > W + 200 || sy > H + 80) continue;
       const img = small ? this.label(null, k.name, k, Math.round(7 * dpr), Math.round(7 * dpr)) : this.label(k.name, `${n} hab.`, k, Math.round(9 * dpr), Math.round(7 * dpr));
       const x = Math.round(sx - img.width / 2), y = Math.round(sy - img.height);
