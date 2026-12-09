@@ -1,5 +1,6 @@
 import { rand, pick } from '../core/rng.js';
 import { rollJob } from '../entities/jobs.js';
+import { laws } from '../core/laws.js';
 
 // L'esclavage (conception §6).
 //  - Capture : un vaincu K.O. peut être enchaîné au lieu d'être achevé ou épargné (surtout par
@@ -37,6 +38,7 @@ export class Slavery {
   // ---------------------------------------------------------------- capture
   // Le vainqueur a-t-il envie d'enchaîner son vaincu ?
   wantsCapture(a, t) {
+    if (!laws.slavery) return false;
     const c = a.home;
     if (!c || c.dead || !c.kingdom || t.ruler || t.queen || t.type.id === a.type.id && t.home && t.home.kingdom === c.kingdom) return false;
     let p = (SLAVER[a.type.id] ?? 0.1) + (TEMPER_CAPTURE[a.persona.temper] || 0);
@@ -202,7 +204,7 @@ export class Slavery {
   // ---------------------------------------------------------------- chasses aux esclaves
   maybeRaid(c, force = false) {
     const g = this.game;
-    if (c.dead || !c.kingdom || (!force && c.raidCd > g.time)) return;
+    if (c.dead || !c.kingdom || (!force && c.raidCd > g.time) || !laws.slavery) return;
     const taste = SLAVER[c.type.id] ?? 0.1;
     if (!force && Math.random() > taste * 0.6) return;
     const soldiers = [...c.members].filter((m) => m.alive && m.role === 'soldier' && !m.raid && !m.queen && m.hp > m.maxHp * 0.6);

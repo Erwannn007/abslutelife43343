@@ -1,5 +1,6 @@
 import { dir8 } from '../render/iso.js';
 import { rand } from '../core/rng.js';
+import { laws } from '../core/laws.js';
 
 // Résolution d'un impact au moment exact où la lame frappe.
 // Les dégâts rapportent de l'expérience ; tuer en rapporte beaucoup plus.
@@ -146,7 +147,7 @@ export class CombatSystem {
     const H = t.home;
     if (H && !H.dead && H.walls && H.walls.hp.size >= 4 && g.kingdoms.inside(t, H) && !g.kingdoms.inside(a, H)) dmg *= 0.6;
     else if (H && !H.dead && H.walls && H.walls.hp.size >= 4 && g.kingdoms.inside(t, H)) dmg *= 0.8;
-    dmg = Math.max(1, Math.round(dmg - (ts.armor || 0)));
+    dmg = Math.max(1, Math.round(dmg * laws.damage - (ts.armor || 0)));
 
     t.hp -= dmg;
     t.flash = 0.12;

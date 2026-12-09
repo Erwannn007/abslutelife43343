@@ -3,6 +3,7 @@ import { Unit } from '../entities/Unit.js';
 import { Animal } from '../entities/Animal.js';
 import { rand } from '../core/rng.js';
 import { rollJob } from '../entities/jobs.js';
+import { laws } from '../core/laws.js';
 
 // Dons propres à certains peuples :
 //  - morts-vivants : ne naissent pas (FERTILITY 0) ; ceux qu'ils tuent se relèvent parmi eux ;
@@ -63,7 +64,7 @@ export class Peoples {
       if (!r.u.remove && !r.u.alive && !r.by.dead) this.raise(r.u, r.by);
     }
     if ((this.mt += dt) >= MOUNT_EVERY) { this.mt = 0; this.mounts(); }
-    if ((this.pt += dt) >= 3) { this.pt = 0; this.pillages(); }
+    if ((this.pt += dt) >= 3) { this.pt = 0; if (laws.pillage) this.pillages(); }
     if ((this.t += dt) < STEP) return;
     const step = this.t;
     this.t = 0;

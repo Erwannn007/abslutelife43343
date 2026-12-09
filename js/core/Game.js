@@ -51,6 +51,7 @@ import { RealmTip } from '../ui/RealmTip.js';
 import { WarPanel } from '../ui/WarPanel.js';
 import { FaithPanel } from '../ui/Faith.js';
 import { SaveMenu } from '../ui/SaveMenu.js';
+import { WorldLaws } from '../ui/WorldLaws.js';
 import { serialize, deserialize } from '../systems/Save.js';
 import { writeSave, readSave, askPersistence } from './Storage.js';
 import { worldThumb } from '../render/minimap.js';
@@ -122,6 +123,7 @@ export class Game {
     this.wars = new WarPanel(this);   // fenêtre des guerres et vue guerre
     this.faithPanel = new FaithPanel(this); // tes fidèles : prières et religions
     this.saves = new SaveMenu(this);
+    this.laws = new WorldLaws(this);
     this.setupAutosave();
     const onResize = () => this.renderer.resize();
     window.addEventListener('resize', onResize);
@@ -201,6 +203,7 @@ export class Game {
     this.paused = false;
     this.menu.hide();
     this.saves.hide();
+    this.laws.hide();
     this.hud.show();
     this.hud.sync();
     this.toolbar.show();

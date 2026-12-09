@@ -12,6 +12,7 @@ import { TILES } from '../world/tiles.js';
 import { rand, pick } from '../core/rng.js';
 import { SPRING, AUTUMN } from './Time.js';
 import { CONFIG } from '../config.js';
+import { laws } from '../core/laws.js';
 
 const MAX_ANIMALS = 420;          // au plus, sauvages et domestiques (iPhone)
 const LAND_PER_ANIMAL = 65;       // densité de la faune sauvage à la création du monde
@@ -724,6 +725,7 @@ export class Fauna {
   // ---------------------------------------------------------------- saisons et années
   // Au printemps, les petits naissent (dans la limite de ce que le pays ou le village nourrit).
   spring() {
+    if (!laws.animals) return;
     const g = this.game, A = g.animals, groups = new Map(), wild = {}, born = [];
     for (const a of A) {
       if (!a.alive) continue;

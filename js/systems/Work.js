@@ -4,6 +4,7 @@ import { TILES } from '../world/tiles.js';
 import { JOBS } from '../entities/jobs.js';
 import { rand, pick } from '../core/rng.js';
 import { SEASONS, WINTER } from './Time.js';
+import { laws } from '../core/laws.js';
 
 // Le travail des villageois et le cycle de la nature.
 //  bûcheron → arbres (bois) ; mineur → rochers et filons (pierre, fer, or) ;
@@ -36,7 +37,7 @@ export class WorkSystem {
   grow(i, kind) {
     // le blé pousse plus vite chez un royaume qui connaît l'agriculture
     const [a, b] = GROW[kind], k = (SEASONS[this.game.clock.season].grow || 1) * (kind.startsWith('wheat') ? this.game.tech.bonusAt(i).grow : 1);
-    this.growing.set(i, this.game.time + rand(a, b) * k);
+    this.growing.set(i, this.game.time + rand(a, b) * k / laws.nature);
   }
 
   updateNature(dt) {
@@ -290,7 +291,7 @@ export class WorkSystem {
     else if (T.animal) u.face(T.animal.x - u.x, T.animal.y - u.y);
     // un dieu qui aime le travail (et un peuple qui se croit béni) : on travaille avec ardeur
     const K = u.home && u.home.kingdom;
-    T.work += dt * (K && K.faith && K.faith.workK && T.kind !== 'rite' ? K.faith.workK : 1);
+    T.work += dt * (K && K.faith && K.faith.workK && T.kind !== 'rite' ? K.faith.workK : 1) * (T.kind === 'rite' ? 1 : laws.work);
     // les chevaux du village tirent la charrue : le paysan va plus vite
     if (T.work < (T.time ?? WORK_TIME[T.anim] * (T.anim === 'mine' && u.type.mine ? u.type.mine : 1) * (T.anim === 'hoe' && u.home && u.home._horses ? 0.6 : 1) * (T.kind === 'build' && u.home ? (u.home.kingdom ? u.home.kingdom.bonus.build : 1) / driveOf(u.home.type).build : 1))) return;
 

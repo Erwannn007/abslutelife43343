@@ -1,4 +1,5 @@
 import { AGES, TECHS, TECH_KEYS, CULTURE } from '../entities/tech.js';
+import { laws } from '../core/laws.js';
 
 // Le savoir des royaumes : chaque royaume amasse du savoir au fil de l'année (habitants,
 // villages, commerce, or des coffres avec la banque), le verse dans la recherche en cours,
@@ -44,7 +45,7 @@ export class Tech {
       if (k.fallen) continue;
       init(k);
       if (!k.research) this.choose(k);
-      k.lore += this.rate(k) * (step / YEAR);
+      k.lore += this.rate(k) * (step / YEAR) * laws.lore;
       const T = k.research && TECHS[k.research];
       if (T && k.lore >= T.cost) { k.lore -= T.cost; this.learn(k, k.research); }
     }

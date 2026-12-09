@@ -521,6 +521,20 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   (`prayer answered ignored altar shrine offering sacrifice wrath omen ally smite_king chosen prophet
   prophet_dead creed doubt revival feast blamed cursed holywar`).
 
+## 3 ter ter ter. Lois du monde (réglages de la simulation)
+
+- **Registre** `core/laws.js` : `LAW_GROUPS` (Vie, Royaumes, Guerre, Foi), chaque loi `{ id, label, desc,
+  steps | bool, def }` ; objet `laws` lu directement par les systèmes, `setLaw`, `resetLaws`, `changedLaws`,
+  gardé sur l'appareil (`localStorage`, comme `prefs`), valable pour toutes les parties.
+- Lectures : `births` `lifespan` `army` (Population), `work` `nature` (Work), `animals` (`Fauna.spring`),
+  `expand` (`Kingdoms.update`), `lore` (Tech), `war` (`Diplomacy.declare` refuse toute guerre), `aggr`,
+  `damage` (CombatSystem), `slavery` (`wantsCapture`, `maybeRaid`), `bands` (`gather`, `arrive`),
+  `pillage` (raids vikings), `faith` `prayers` `patience` `rites` `doubt` `sacrifice` `holyWar` (Faith ;
+  « Religion : non » efface prières et rites et cache le bouton des prières du HUD).
+- **Fenêtre** `ui/WorldLaws.js` (`game.laws`), ouverte par le bouton « Lois du monde » du menu (nombre de lois
+  changées) : onglets par famille, curseurs − / + et interrupteurs oui / non, « Par défaut ».
+  Une loi nouvelle : une entrée dans `LAW_GROUPS` + sa lecture là où elle agit.
+
 ## 3 ter quater. Commerce, routes, âges et technologie
 
 - **Routes** (`world/World.js`) : `world.road` (usure 0–255) et `world.pave` ; seuils `TRAIL`,

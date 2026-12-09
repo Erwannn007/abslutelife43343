@@ -3,6 +3,7 @@ import { Kingdom } from '../entities/Kingdom.js';
 import { SLAVER } from './Slavery.js';
 import { rand, pick } from '../core/rng.js';
 import { renownTier } from './Nemesis.js';
+import { laws } from '../core/laws.js';
 
 // Guerres et politique (conception §5.5 et §7).
 //  - Relations entre royaumes : paix (méfiance entre peuples différents : on défend son
@@ -154,7 +155,7 @@ export class Diplomacy {
           + g.faith.warLean(att); // ce qu'ils croient que leur dieu aime : la guerre ou la paix
         for (const [x, y] of [[a, b], [b, a]]) if (x.king && x.king.ambition && x.king.ambition.kind === 'conquest' && x.king.ambition.target === y) r.opinion = Math.max(-100, r.opinion - 8);
         const strong = this.power(att) >= Math.max(1, this.power(def) * 0.8);
-        if (Y >= r.truce && r.opinion < -25 && strong && Math.random() < aggr) this.declare(att, def, r);
+        if (Y >= r.truce && r.opinion < -25 && strong && Math.random() < aggr * laws.aggr) this.declare(att, def, r);
         else if (r.opinion > 35 && Math.random() < 0.25 + (this.commonEnemy(a, b) ? 0.3 : 0)) { r.state = 'alliance'; r.since = Y; this.emit('alliance', { a, b }); }
       } else if (r.state === 'war') {
         const years = Y - r.since;
@@ -173,6 +174,7 @@ export class Diplomacy {
   }
 
   declare(att, def, r = this.rel(att, def)) {
+    if (!laws.war) return; // loi du monde : pas de guerres
     // une guerre (complot, querelle royale) : chacun sait désormais qui est l'autre
     this.game.contacts.learn(att, def, 'war', null, true); this.game.contacts.learn(def, att, 'war', null, true);
     r.state = 'war';

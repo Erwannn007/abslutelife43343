@@ -3,6 +3,7 @@ import { Unit } from '../entities/Unit.js';
 import { ADULT_AT, ELDER_AT, rollJob } from '../entities/jobs.js';
 import { pick, rand } from '../core/rng.js';
 import { driveOf } from '../entities/drives.js';
+import { laws } from '../core/laws.js';
 
 // La vie qui passe, façon WorldBox :
 //  - naissances tout au long de l'année : chaque couple du village peut avoir un enfant
@@ -116,7 +117,7 @@ export class Population {
     if (!weight) return;
     // l'hiver, sans laine pour vêtir les petits, on attend le printemps (moins de naissances)
     const cold = this.game.clock.isWinter && !(c.stock.wool > 0);
-    const p = Math.min(0.5, BIRTH_RATE * (FERTILITY[c.type.id] ?? 1) * weight * (c.kingdom ? c.kingdom.bonus.births * (c.kingdom.faith && c.kingdom.faith.birthK ? c.kingdom.faith.birthK : 1) : 1)) * (hungry ? 0.3 : 1) * (cold ? 0.5 : 1) * (this.crowdK ?? 1);
+    const p = Math.min(0.5, BIRTH_RATE * (FERTILITY[c.type.id] ?? 1) * weight * (c.kingdom ? c.kingdom.bonus.births * (c.kingdom.faith && c.kingdom.faith.birthK ? c.kingdom.faith.birthK : 1) : 1)) * (hungry ? 0.3 : 1) * (cold ? 0.5 : 1) * (this.crowdK ?? 1) * laws.births;
     if (Math.random() >= p) return;
     let r = Math.random() * weight, i = 0;
     while (i < women.length - 1 && (r -= ws[i]) > 0) i++;
@@ -175,7 +176,7 @@ export class Population {
     const k = c.kingdom, g = this.game;
     let adults = 0;
     for (const m of c.members) if (m.alive && !m.slave && m.ageGroup === 'adult') adults++;
-    let share = ARMY_SHARE[c.type.id] || 0.3;
+    let share = (ARMY_SHARE[c.type.id] || 0.3) * laws.army;
     const king = k && k.king;
     if (king && king.alive) share += (WARLIKE[king.persona.temper] || 0) + Math.min(0.1, king.level * 0.012);
     const war = k && g.diplomacy.relationsOf(k).some((r) => r.state === 'war');
@@ -220,7 +221,7 @@ export class Population {
     for (const u of g.units) {
       if (!u.alive) continue;
       // l'âge a déjà avancé (Time) : on regarde les étapes de la vie
-      if (u.age >= u.lifespan + (u.home && u.home.kingdom ? u.home.kingdom.bonus.life : 0)) { this.oldDeath(u); continue; } // médecine
+      if (u.age >= u.lifespan * laws.lifespan + (u.home && u.home.kingdom ? u.home.kingdom.bonus.life : 0)) { this.oldDeath(u); continue; } // médecine
       if (u.age === ADULT_AT) this.comeOfAge(u);
       else if (u.age === ELDER_AT && u.isCivilian) u.setLevel(u.level);
     }

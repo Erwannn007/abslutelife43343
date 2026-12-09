@@ -1,6 +1,7 @@
 import { OBJ, OBJECTS } from '../world/objects.js';
 import { TILES } from '../world/tiles.js';
 import { rand, pick } from '../core/rng.js';
+import { laws } from '../core/laws.js';
 
 // La foi : TU es leur dieu. Chaque royaume a un culte, et tout ce que tu fais (foudre, soin,
 // fureur, élévation, bénédiction, plantes) est lu comme un signe. Ils cherchent à te plaire :
@@ -418,7 +419,7 @@ export class Faith {
     p.by = by;
     p.c = by.home || k.capital;
     p.t0 = g.time;
-    p.until = g.time + PRAYER_TIME;
+    p.until = g.time + PRAYER_TIME * laws.patience;
     p.got = 0;
     p.heard = false;
     f.prayer = p;
@@ -432,7 +433,7 @@ export class Faith {
     const g = this.game, f = k.faith, P = f && f.prayer;
     if (!P) return;
     f.prayer = null;
-    f.nextPrayer = g.time + rand(35, 80);
+    f.nextPrayer = g.time + rand(35, 80) / laws.prayers;
     f.answered++;
     f.miracles++;
     f.streak = 0;
@@ -464,14 +465,14 @@ export class Faith {
   ignore(k) {
     const f = k.faith, P = f.prayer;
     f.prayer = null;
-    f.nextPrayer = this.game.time + rand(40, 90);
+    f.nextPrayer = this.game.time + rand(40, 90) / laws.prayers;
     f.ignored++;
     f.streak++;
     f.devotion = clamp(f.devotion - 3, 0, 100);
     f.favor = clamp(f.favor - 3, -100, 100);
     this.note(k, `n'a pas été entendu : « ${P.text} »`);
     this.emit('ignored', { k, p: P });
-    if (f.streak >= 4 && f.devotion < 15 && !f.doubt) {
+    if (f.streak >= 4 && f.devotion < 15 && !f.doubt && laws.doubt) {
       f.doubt = true;
       this.note(k, `doute ${godAs(f.god, 'de')}`);
       this.emit('doubt', { k });
@@ -629,7 +630,7 @@ export class Faith {
     let kind = 'pray';
     const angry = f.favor < -20, bloodK = (BLOODY[c.type.id] || 0) + (k.king && k.king.persona.temper === 'cruel' ? 0.3 : 0) + f.creed.blood / 100;
     const S = c.stock, rich = (S.gold || 0) >= 2 || (S.food || 0) >= 6 || (S.wool || 0) >= 3;
-    if (alt && angry && bloodK > 0.25 && f.creed.blood > -BELIEF && Math.random() < bloodK) kind = 'sacrifice';
+    if (laws.sacrifice && alt && angry && bloodK > 0.25 && f.creed.blood > -BELIEF && Math.random() < bloodK) kind = 'sacrifice';
     else if (alt && rich && (angry || f.creed.rites > 10 || Math.random() < 0.3 + Math.max(0, f.creed.rites) / 150) && f.creed.rites > -BELIEF) kind = 'offering';
     else if (site && Math.random() < 0.35) { x = site.tx + 0.5; y = site.ty + 0.5; }
     const r = { kind, n: kind === 'sacrifice' ? 2 : kind === 'offering' ? 2 : 2 + Math.min(3, Math.floor(c.population / 8)), left: 0, done: 0, x, y, until: g.time + 22, phase: rand(0, 6.28), paid: false };
@@ -653,7 +654,7 @@ export class Faith {
     const g = this.game;
     for (const k of g.kingdoms.alive) {
       const f = k.faith;
-      if (!f || f.doubt || f.devotion < 45) continue;
+      if (!f || !laws.faith || !laws.rites || f.doubt || f.devotion < 45) continue;
       for (const c of k.settlements) {
         if (c.dead || !this.altarOf(c) || c.population < 5) continue;
         const a = c.altar, r = { kind: 'feast', n: Math.min(8, c.population), left: 0, done: 0, x: a.tx + 0.5, y: a.ty + 0.5, until: g.time + 20, phase: rand(0, 6.28) };
@@ -680,8 +681,8 @@ export class Faith {
       if (g.time - f.lastSign > SILENCE) f.devotion -= 3;
       if (f.favor > 30) f.devotion += 1.5;
       f.devotion = clamp(f.devotion, 0, 100);
-      if (!f.doubt && f.devotion < 8) { f.doubt = true; this.note(k, `doute ${godAs(f.god, 'de')}`); this.emit('doubt', { k }); }
-      else if (f.doubt && f.devotion > 25) { f.doubt = false; this.emit('revival', { k }); }
+      if (!f.doubt && f.devotion < 8 && laws.doubt) { f.doubt = true; this.note(k, `doute ${godAs(f.god, 'de')}`); this.emit('doubt', { k }); }
+      else if (f.doubt && (f.devotion > 25 || !laws.doubt)) { f.doubt = false; this.emit('revival', { k }); }
       // le titre qu'ils te donnent : la croyance la plus forte
       let top = null, tv = BELIEF;
       for (const key of CREED_KEYS) if (Math.abs(f.creed[key]) >= tv) { tv = Math.abs(f.creed[key]); top = key; }
@@ -699,7 +700,7 @@ export class Faith {
       // effets du moment (lus par le travail et les naissances)
       this.refresh(k);
     }
-    this.holyWars(Y);
+    if (laws.holyWar && laws.war) this.holyWars(Y);
   }
 
   refresh(k) {
@@ -759,6 +760,11 @@ export class Faith {
     if ((this.t += dt) < STEP) return;
     this.t = 0;
     const g = this.game, now = g.time;
+    // loi du monde « Religion : non » : ni prières, ni rites (tes gestes restent lus)
+    if (!laws.faith) {
+      for (const k of g.kingdoms.alive) if (k.faith) { k.faith.prayer = null; for (const c of k.settlements) c.rite = null; }
+      return;
+    }
     for (const k of g.kingdoms.alive) {
       const f = this.of(k);
       if (!f) continue;
@@ -770,7 +776,7 @@ export class Faith {
         else if (this.gone(P, k)) { f.prayer = null; f.nextPrayer = now + rand(20, 40); }
         else if (now > P.until) this.ignore(k);
       } else if (now > f.nextPrayer && !f.doubt) {
-        f.nextPrayer = now + rand(30, 70);
+        f.nextPrayer = now + rand(30, 70) / laws.prayers;
         if (Math.random() < 0.35 + f.devotion / 100 + Math.max(0, -f.favor) / 200) this.pray(k);
       } else if (f.doubt && now > f.nextPrayer) f.nextPrayer = now + 60;
       // villages : autels, rites
@@ -781,8 +787,8 @@ export class Faith {
         if (f.doubt) continue;
         if (c._riteT === undefined || c._riteT === null) c._riteT = now + rand(4, 20);
         if (!c.rite && now > c._riteT) {
-          c._riteT = now + rand(...RITE_EVERY) * (1.4 - f.devotion / 140);
-          if (c.population >= 3) this.startRite(c, f);
+          c._riteT = now + rand(...RITE_EVERY) * (1.4 - f.devotion / 140) / Math.max(0.05, laws.rites);
+          if (c.population >= 3 && laws.rites > 0) this.startRite(c, f);
         }
       }
       // le prophète prêche

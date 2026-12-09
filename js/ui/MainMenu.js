@@ -4,6 +4,7 @@ import { TEX } from './theme.js';
 import { listSaves } from '../core/Storage.js';
 import { WORLD_KINDS } from '../world/generator.js';
 import { prefs, setPref, spriteStyle, setSpriteStyle } from '../core/prefs.js';
+import { changedLaws } from '../core/laws.js';
 
 // Écran titre : panneau de bois, parchemin des tailles de monde, bouton de mousse.
 export class MainMenu {
@@ -53,6 +54,11 @@ export class MainMenu {
     paintStyle();
     this.spriteRow = el('div', { class: 'menu-row' }, [styleBtn, toggle('heralds', 'Annonces')]);
 
+    // lois du monde : curseurs et interrupteurs (ui/WorldLaws.js), avec le nombre de lois changées
+    this.lawsBtn = el('button', { class: 'btn laws-btn', onclick: () => game.laws.open() });
+    this.paintLaws = () => { const n = changedLaws(); this.lawsBtn.textContent = n ? `Lois du monde · ${n} changée${n > 1 ? 's' : ''}` : 'Lois du monde'; this.lawsBtn.classList.toggle('on', n > 0); };
+    this.paintLaws();
+
     this.root = el('div', { class: 'menu-screen' }, [
       el('div', { class: 'panel menu' }, [
         el('div', { class: 'logo', html: 'ABSOLUTE<br>LIFE' }),
@@ -68,6 +74,7 @@ export class MainMenu {
           el('button', { class: 'btn green', text: 'Créer le monde', onclick: () => game.newWorld(this.size, this.kind) }),
           this.resumeBtn,
           el('div', { class: 'menu-row' }, [this.saveBtn, this.loadBtn]),
+          this.lawsBtn,
           this.prefRow,
           this.spriteRow,
         ]),
@@ -99,6 +106,7 @@ export class MainMenu {
   }
 
   show(canResume = false) {
+    this.paintLaws();
     this.resumeBtn.classList.toggle('hidden', !canResume);
     this.saveBtn.classList.toggle('hidden', !canResume);
     this.continueBtn.classList.add('hidden');

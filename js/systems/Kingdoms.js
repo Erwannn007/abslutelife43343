@@ -5,6 +5,7 @@ import { OBJ, OBJECTS } from '../world/objects.js';
 import { TILES } from '../world/tiles.js';
 import { pick, rand } from '../core/rng.js';
 import { driveOf } from '../entities/drives.js';
+import { laws } from '../core/laws.js';
 
 // Villages et royaumes, façon WorldBox.
 //  - chaque groupe posé loin des autres fonde son campement et son royaume ;
@@ -59,8 +60,8 @@ export class Kingdoms {
       if (c.dead || !c.kingdom) continue;
       if (c._ct === undefined) c._ct = Math.random() * COLONIZE_EVERY;
       if ((c._ct -= dt) > 0) continue;
-      c._ct = COLONIZE_EVERY;
-      this.colonize(c);
+      c._ct = COLONIZE_EVERY / Math.max(0.05, laws.expand);
+      if (laws.expand > 0) this.colonize(c);
     }
     if (this.t < PLAN_EVERY) return;
     this.t = 0;

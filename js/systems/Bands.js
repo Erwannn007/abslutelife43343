@@ -5,6 +5,7 @@ import { OBJECTS, OBJ } from '../world/objects.js';
 import { TILES } from '../world/tiles.js';
 import { rand, pick } from '../core/rng.js';
 import { CONFIG } from '../config.js';
+import { laws } from '../core/laws.js';
 
 // Le monde hors des royaumes, façon Kenshi : des bandes errantes et les ruines des villages morts.
 //
@@ -88,8 +89,8 @@ export class Bands {
     if (this.t < STEP) return;
     const step = this.t;
     this.t = 0;
-    if ((this.gt += step) >= GATHER_EVERY) { this.gt = 0; this.gather(); }
-    if ((this.at -= step) <= 0) { this.at = rand(ARRIVE_EVERY[0], ARRIVE_EVERY[1]); this.arrive(); }
+    if ((this.gt += step) >= GATHER_EVERY) { this.gt = 0; if (laws.bands) this.gather(); }
+    if ((this.at -= step) <= 0) { this.at = rand(ARRIVE_EVERY[0], ARRIVE_EVERY[1]); if (laws.bands) this.arrive(); }
     for (let i = this.list.length - 1; i >= 0; i--) this.think(this.list[i], step);
   }
 

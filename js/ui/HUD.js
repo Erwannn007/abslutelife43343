@@ -2,6 +2,7 @@ import { el } from './dom.js';
 import { UNIT_TYPES } from '../entities/unitTypes.js';
 import { CONFIG } from '../config.js';
 import { ICON_URL } from './theme.js';
+import { laws } from '../core/laws.js';
 import { FACTIONS } from '../entities/factions.js';
 
 // Haut de l'écran, comme WorldBox. À gauche : la date du monde (soleil ou lune), la
@@ -82,6 +83,8 @@ export class HUD {
     for (const u of this.game.units) if (u.alive) { n[u.type.id] = (n[u.type.id] || 0) + 1; all++; }
     if (this.popTxt.textContent !== String(all)) this.popTxt.textContent = all;
     const np = this.game.faith.prayers().length;
+    // loi du monde « Religion : non » : pas de bouton des prières
+    if (this.prayBtn.classList.contains('hidden') === laws.faith) this.prayBtn.classList.toggle('hidden', !laws.faith);
     if (np !== this.lastPray) { this.lastPray = np; this.prayBadge.textContent = np; this.prayBadge.classList.toggle('hidden', !np); this.prayBtn.classList.toggle('praying', np > 0); }
     for (const [id, c] of Object.entries(this.counters)) {
       const v = n[id] || 0;
