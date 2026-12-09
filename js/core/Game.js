@@ -45,6 +45,7 @@ import { Toolbar } from '../ui/Toolbar.js';
 import { UnitCard } from '../ui/UnitCard.js';
 import { Chronicle } from '../ui/Chronicle.js';
 import { RealmPanel } from '../ui/RealmPanel.js';
+import { Bands } from '../systems/Bands.js';
 import { RealmTip } from '../ui/RealmTip.js';
 import { WarPanel } from '../ui/WarPanel.js';
 import { SaveMenu } from '../ui/SaveMenu.js';
@@ -84,6 +85,7 @@ export class Game {
     this.trade = new Trade(this);     // marchands et caravanes
     this.contacts = new Contacts(this); // explorateurs, émissaires : qui connaît qui
     this.navy = new Navy(this);       // îles, ports, navires, batailles navales
+    this.bands = new Bands(this);     // bandes errantes (brigands, mercenaires, nomades) et ruines
     this.roads = new Roads(this);     // usure et pavage des routes         // animaux sauvages et domestiques, chasse, élevage
     this.animals = [];
     this.camps = [];
@@ -153,6 +155,7 @@ export class Game {
     this.projectiles.clear();
     this.nemesis.clear();
     this.peoples.reset();
+    this.bands.clear();
     if (this.realmTip) this.realmTip.clear();
     this.renderer.setWorld(world);
     this.grid.resize(world.w, world.h);
@@ -381,6 +384,7 @@ export class Game {
     this.diplomacy.update(dt);
     this.social.update(dt);
     this.peoples.update(dt);
+    this.bands.update(dt);
     this.navy.update(dt); // après les déplacements : les passagers suivent leur navire
     // on retire les disparus et les corps oubliés, sur place (pas de nouveau tableau à chaque pas)
     const U = this.units, ct = CONFIG.UNITS.corpseTime;

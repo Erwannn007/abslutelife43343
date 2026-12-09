@@ -7,6 +7,7 @@ import { renownTier } from '../systems/Nemesis.js';
 import { Unit } from '../entities/Unit.js';
 import { Camp } from '../entities/Camp.js';
 import { Kingdom } from '../entities/Kingdom.js';
+import { BAND_KINDS } from '../systems/Bands.js';
 
 // Chronique : les hauts faits du monde, sur des bandes de parchemin qui apparaissent puis
 // s'effacent. Trois niveaux d'importance :
@@ -275,6 +276,43 @@ export class Chronicle {
         case 'renown': this.add('up', [this.who(e.u), ` est désormais ${e.tier.toLowerCase()}`]); break;
       }
     });
+    // bandes errantes et ruines (systems/Bands.js)
+    game.bus.on('band', (e) => {
+      this.evAt = Chronicle.at(e);
+      const B = e.b ? this.band(e.b) : null, R = (k) => (k ? this.realm(k) : 'son royaume');
+      const kind = e.b ? BAND_KINDS[e.b.kind].label.toLowerCase() : '';
+      switch (e.kind) {
+        case 'formed': {
+          const why = { desert: 'Des déserteurs', conquest: 'Des vaincus qui refusent de ployer le genou', slave: "D'anciens esclaves sans foyer" }[e.why] || 'Des hors-la-loi';
+          this.add('fist', [why, ' se rassemblent derrière ', this.who(e.u), ' : ', B, ` (${kind}, ${e.n})`], e.n >= 3 ? 1 : 0);
+          break;
+        }
+        case 'arrive': this.add('people', [B, `, ${e.n} ${kind} venus d'ailleurs, arrivent sur ces terres`], 1); break;
+        case 'raid': this.add('sword', [B, ' attaque ', e.c.name, e.c.kingdom ? [' (', this.realm(e.c.kingdom), ')'] : ''].flat(), { lvl: 1, herald: `Brigands à ${e.c.name} !`, tone: 'war' }); break;
+        case 'sack': this.add('fist', [B, ' pille les réserves de ', e.c.name]); break;
+        case 'raid_end': this.add('sword', e.loot > 0 ? [B, ` s'enfuit de ${e.c ? e.c.name : 'là'} avec ${e.loot} de butin`] : [B, ` est repoussée de ${e.c ? e.c.name : 'là'}`]); break;
+        case 'robbed': this.add('coin', [B, ' détrousse ', this.who(e.v, true)]); break;
+        case 'hunt': this.add('sword', [`${e.c.name} envoie ${e.n} guerriers traquer `, B], 1); break;
+        case 'hired': this.add('coin', [B, ' se loue à ', R(e.k), ` pour ${e.price} pièces d'or`], 1); break;
+        case 'released': this.add('coin', [B, ' quitte le service de ', R(e.k)]); break;
+        case 'leave': this.add('coin', [B, ', impayée, quitte ', R(e.k)], 1); break;
+        case 'betray': this.add('skull', ['Trahison ! ', B, ', impayée, se retourne contre ', R(e.k)], { lvl: 2, herald: 'Les mercenaires trahissent !', tone: 'war' }); break;
+        case 'settle': this.add('crown', [B, ' cesse d\'errer : ', this.who(e.u), ' fonde ', R(e.k)], { lvl: 2, herald: `${e.b.name} fonde un royaume`, tone: 'gold' }); break;
+        case 'gone': this.add('skull', [B, " n'est plus : son dernier membre est tombé"], 1); break;
+        case 'leader': this.add('fist', [this.who(e.u), ' prend la tête de ', B]); break;
+        case 'lair': this.add('home', [B, ` fait son repaire dans les ruines de ${e.r.name}`]); break;
+        case 'desert': this.add('skull', [this.who(e.u), ' déserte ', R(e.k)]); break;
+        case 'exile': this.add('fist', [this.who(e.u), ' refuse de servir ', R(e.k), ' et prend le maquis']); break;
+        case 'ruin': this.add('skull', [`${e.r.name} n'est plus qu'une ruine`, e.r.realm ? ` (${e.r.realm})` : ''], 1); break;
+        case 'rebuilt': this.add('home', [R(e.k), ` rebâtit ${e.r.name} sur ses ruines`], 1); break;
+      }
+    });
+  }
+
+  band(b) {
+    const s = el('span', { text: b.name });
+    s.style.color = b.color;
+    return s;
   }
 
   who(u, plain = false) {

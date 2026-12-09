@@ -409,6 +409,7 @@ export class Kingdoms {
 
   // Plus personne : le campement est abandonné (les bâtiments restent, en ruine silencieuse).
   abandon(c) {
+    if (!c.dead) this.game.bands.makeRuin(c); // ses maisons s'écroulent (systems/Bands.js)
     c.dead = true;
     if (c.site) { this.game.world.setObj(c.site.tx, c.site.ty, 0); c.site = null; }
     this.unclaim(c);
@@ -507,8 +508,10 @@ export class Kingdoms {
     const adults = [...c.members].filter((m) => m.alive && m.role === 'civilian' && m.ageGroup === 'adult' && m !== k.king && m !== c.chief && !m.task);
     const men = adults.filter((m) => m.persona.sex === 'male'), women = adults.filter((m) => m.persona.sex === 'female');
     if (!men.length || !women.length) return;
-    const spot = this.colonySpot(c);
+    // une ruine à reprendre (village mort) passe avant une terre vierge
+    const spot = (Math.random() < 0.7 && g.bands.ruinSpot(c)) || this.colonySpot(c);
     if (!spot) { c._full = g.time + 60; return; }
+    if (spot.ruin) g.bands.clearRuin(spot.ruin);
     // un rêveur qui veut son propre village part le premier, avec son conjoint
     const A = g.ambitions, dreamer = adults.find((m) => A.wants(m, 'found') && m.spouse && adults.includes(m.spouse));
     const founder = dreamer || pick(men), wife = dreamer ? dreamer.spouse : founder.spouse && women.includes(founder.spouse) ? founder.spouse : pick(women);
@@ -537,6 +540,7 @@ export class Kingdoms {
     if (builders.length > 1) { const b = builders[1]; g.work.release(b); c.members.delete(b); nc.members.add(b); b.home = nc; }
     if (dreamer) nc.chief = dreamer;
     this.claim(nc);
+    if (spot.ruin) g.bands.rebuilt(spot.ruin, nc);
     g.bus.emit('realm', { kind: 'colony', k, c: nc, from: c, u: founder });
   }
 

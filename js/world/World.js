@@ -14,7 +14,7 @@ export class World {
     this.seed = seed;
     this.tiles = new Uint8Array(w * h);
     this.levels = new Uint8Array(w * h);
-    this.objs = new Uint8Array(w * h);
+    this.objs = new Uint16Array(w * h); // (plus de 256 sortes d'objets : maisons des démons, ruines…)
     this.objHp = new Uint8Array(w * h);  // ressources restantes dans l'objet
     this.reserved = new Map();           // case -> id de l'ouvrier qui s'en occupe
     this.owner = new Uint16Array(w * h); // case -> id de la colonie qui la possède (territoire)

@@ -117,7 +117,7 @@ export class Unit {
     this.duelT = this.faithfulTo = this.mastery = this.adoptedBy = this.regrets = this._kite =
     this._siegeNo = this._fD = this._fG = this._fH = this._fK = this._fL = this._fM = this._fV =
     this._fl = this.booty = this.mount = this.traitor = this.wallTarget = this.rebel =
-    this._horseComing = undefined;
+    this._horseComing = this.band = this.outlaw = this.outlawWhy = this.outlawT = undefined;
   }
 
   get displayName() { return this.epithet ? `${this.name} ${this.epithet}` : this.name; }

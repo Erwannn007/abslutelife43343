@@ -58,7 +58,8 @@ export class Diplomacy {
     if (this.past.length > 12) this.past.length = 12;
   }
 
-  kOf(u) { return u && u.home && !u.home.dead ? u.home.kingdom : null; }
+  // (une compagnie de mercenaires louée compte pour son employeur : systems/Bands.js)
+  kOf(u) { if (u && u.band) return u.band.hire || null; return u && u.home && !u.home.dead ? u.home.kingdom : null; }
 
   rel(a, b) {
     if (a === b) return { state: 'self', opinion: 100 };
@@ -94,6 +95,9 @@ export class Diplomacy {
     if (a === o) return false;
     if (a.duel === o || o.duel === a) return true;
     if (a.nemesis === o || o.nemesis === a) return true; // vengeance personnelle, même entre voisins
+    // bandes errantes (brigands, mercenaires sans contrat, nomades) : leurs propres règles
+    const ba = a.band && !a.band.hire ? a.band : null, bo = o.band && !o.band.hire ? o.band : null;
+    if (ba || bo) return this.game.bands.hostile(a, o, ba, bo);
     const ka = this.kOf(a), ko = this.kOf(o);
     if (ka && ko) {
       if (ka === ko) return false;
@@ -341,6 +345,11 @@ export class Diplomacy {
     if (by && by.alive) for (const m of [...c.members]) {
       if (!m.alive || m.slave || m.role === 'soldier' || m.type.faction === k.faction) continue;
       if (Math.random() < taste * 0.6) { g.work.release(m); g.slavery.capture(by, m); }
+    }
+    // les guerriers vaincus d'un autre peuple ne ploient pas tous le genou : certains prennent le maquis
+    for (const m of [...c.members]) {
+      if (!m.alive || m.role !== 'soldier' || m.slave || m.type.faction === k.faction || m.ruler) continue;
+      if (['brave', 'cruel', 'berserk'].includes(m.persona.temper) && Math.random() < 0.4) g.bands.exile(m, 'conquest');
     }
     g.world.ownerVersion++;
     g.nemesis.addRenown(by, 40);

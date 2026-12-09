@@ -231,7 +231,7 @@ export class Slavery {
     const pil = r.kind === 'pillage'; // raid viking (systems/Peoples.js) : butin d'abord, esclaves en plus
     // fin de la chasse : temps écoulé, prises suffisantes, cible disparue, ou trop blessé
     if (r.t <= 0 || r.taken >= (pil ? 6 : 3) || (pil && r.loot >= r.goal) || r.target.dead || !u.alive || u.hp < u.maxHp * 0.35) {
-      if (!r.over) { r.over = true; if (pil) this.game.peoples.pillageOver(r); else if (r.taken) this.emit('raidback', { c: r.from, target: r.target, n: r.taken, u }); }
+      if (!r.over) { r.over = true; if (pil) this.game.peoples.pillageOver(r); else if (r.taken && r.kind !== 'hunt') this.emit('raidback', { c: r.from, target: r.target, n: r.taken, u }); }
       u.raid = null;
     }
   }

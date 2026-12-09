@@ -3,6 +3,7 @@ import { LEVEL_XP } from '../entities/unitTypes.js';
 import { TRAITS } from '../entities/personality.js';
 import { MOVES } from '../systems/moves.js';
 import { RENOWN_TIERS, renownTier } from '../systems/Nemesis.js';
+import { BAND_KINDS } from '../systems/Bands.js';
 import { SCAR_LABELS } from '../render/models/common.js';
 import { siblingsOf, FRIEND, RIVAL } from '../systems/Social.js';
 import { AMBITIONS } from '../systems/Ambitions.js';
@@ -111,11 +112,11 @@ export class UnitCard {
   renderStatic(u) {
     this.img.src = this.game.sprites.iconOf(u);
     const k = u.home && u.home.kingdom;
-    this.faction.style.background = (k && k.color) || this.game.factionColor(u.faction);
+    this.faction.style.background = (u.band && u.band.color) || (k && k.color) || this.game.factionColor(u.faction);
     this.name.textContent = u.clan ? `${u.name} ${u.clan}` : u.name;
     this.ribbon.textContent = (u.type && u.type.name) || 'Fiche';
     this.epithet.textContent = u.epithet ? `« ${u.epithet} »` : '';
-    const rank = u.ruler ? `${u.ruler.kingTitle} · ` : k && k.captains.includes(u) ? 'Capitaine · ' : u.home && u.home.chief === u ? 'Chef du village · ' : '';
+    const rank = u.ruler ? `${u.ruler.kingTitle} · ` : u.band && u.band.leader === u ? `Chef${u.persona.sex === 'female' ? 'fe' : ''} de bande · ` : k && k.captains.includes(u) ? 'Capitaine · ' : u.home && u.home.chief === u ? 'Chef du village · ' : '';
     this.title.textContent = rank + (u.isCivilian ? `${u.title} · ${u.age} ans` : `${u.title} · Niv ${u.level} · ${u.age} ans`);
     this.xpRow.classList.toggle('hidden', u.isCivilian);
     const fem = u.persona.sex === 'female';
@@ -131,7 +132,11 @@ export class UnitCard {
     if (u.slave) bonds.push(`Esclave à ${u.slave.master.name} depuis l'an ${u.slave.since} · soumission ${Math.round(u.slave.submission * 100)} %`);
     if (u.formerSlave) bonds.push(`Ancien esclave de ${u.formerSlave.place}`);
     if (u.converted) bonds.push(`Né chez les ${UNIT_TYPES_PLURAL(u)}`);
-    if (u.raid) bonds.push(u.raid.kind === 'war' ? `En campagne contre ${u.raid.target.name}` : `En chasse aux esclaves vers ${u.raid.target.name}`);
+    if (u.band) {
+      const B = u.band, K = BAND_KINDS[B.kind];
+      bonds.push(`${B.name} · ${K.label}${B.hire ? ` au service de ${B.hire.name}` : ''} · ${B.members.length} membre${B.members.length > 1 ? 's' : ''}`);
+    } else if (u.outlaw) bonds.push('Hors-la-loi, sans foyer');
+    if (u.raid) bonds.push(u.raid.kind === 'war' ? `En campagne contre ${u.raid.target.name}` : u.raid.kind === 'hunt' ? `Traque ${u.raid.target.name}` : u.raid.kind === 'pillage' ? `En pillage vers ${u.raid.target.name}` : `En chasse aux esclaves vers ${u.raid.target.name}`);
     if (u.duel) bonds.push(`En duel contre ${u.duel.displayName}`);
     if (k) bonds.push(`${k.name}${k.king && k.king !== u ? ` (${k.kingTitle.toLowerCase()} ${k.king.name})` : ''}`);
     if (u.nemesis) bonds.push(`Ennemi juré : ${u.nemesis.displayName}`);
@@ -200,7 +205,7 @@ export class UnitCard {
     const u = this.unit;
     if (!u) return;
     const c = u.home;
-    const sig = `${!!u.duel}|${k0(u)}|${u.slave ? Math.round(u.slave.submission * 20) : '-'}|${!!u.raid}|${u.role}|${u.job}|${!!u.ruler}|${c && c.chief === u}|${c && c.name}|${u.children.length}|${c ? Object.values(c.stock).join(',') + c.population : ''}|${u.level}|${u.age}|${u.epithet}|${u.scars.length}|${u.memory.length}|${u.memory[0] && u.memory[0].t}|${u.nemesis && u.nemesis.id}|${this.familySig(u)}|${u.ambition ? u.ambition.kind + u.ambition.since : '-'}|${u.achieved ? u.achieved.length : 0}`;
+    const sig = `${!!u.duel}|${k0(u)}|${u.slave ? Math.round(u.slave.submission * 20) : '-'}|${!!u.raid}|${u.band ? u.band.id + (u.band.hire ? 'h' : '') + u.band.members.length : u.outlaw ? 'o' : ''}|${u.role}|${u.job}|${!!u.ruler}|${c && c.chief === u}|${c && c.name}|${u.children.length}|${c ? Object.values(c.stock).join(',') + c.population : ''}|${u.level}|${u.age}|${u.epithet}|${u.scars.length}|${u.memory.length}|${u.memory[0] && u.memory[0].t}|${u.nemesis && u.nemesis.id}|${this.familySig(u)}|${u.ambition ? u.ambition.kind + u.ambition.since : '-'}|${u.achieved ? u.achieved.length : 0}`;
     if (sig !== this.sig) { this.sig = sig; this.renderStatic(u); }
     if (u.remove || (!u.alive && !u.ko)) {
       this.state.textContent = u.remove ? ' · Disparu' : ' · Tombé au combat';

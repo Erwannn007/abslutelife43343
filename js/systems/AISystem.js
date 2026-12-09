@@ -53,7 +53,7 @@ export class AISystem {
       pool = grid.query(u.x, u.y, u.rebel ? 12 : home ? 10 : 12, this.qa);
     }
     let best = this.pickEnemy(u, pool);
-    if (!best && !u.raid && !u.rebel && !home) best = this.pickEnemy(u, grid.query(u.x, u.y, 32, this.qa)); // (jamais tout le monde)
+    if (!best && !u.raid && !u.rebel && !home && !u.band) best = this.pickEnemy(u, grid.query(u.x, u.y, 32, this.qa)); // (jamais tout le monde)
     return best;
   }
 
@@ -338,6 +338,7 @@ export class AISystem {
       const t = u.target;
       if (!t && u.raid && u.raid.kind === 'war' && this.siege(u)) continue;
       if (!t && u.raid) { this.marchTo(u, u.raid.target.x, u.raid.target.y, 2.5); continue; }
+      if (!t && u.band) { this.game.bands.steer(u); continue; } // bande errante : elle suit son but (systems/Bands.js)
       if (!t && u.raid === null && u.home && u.rebel == null && Math.hypot(u.x - u.home.x, u.y - u.home.y) > 9) { this.marchTo(u, u.home.x, u.home.y, 3); continue; }
       if (!t) { this.wander(u, dtU); continue; }
       const dx = t.x - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy) || 1;
@@ -464,6 +465,8 @@ export class AISystem {
       if (r.found || r.follow) { this.game.ambitions.arrive(u, r.follow || null); return; } // partis fonder un village
       if (r.camp && !r.camp.dead) { u.home = r.camp; r.camp.members.add(u); }
       else this.game.assignHome(u, u.isCivilian);
+      // plus de foyer où rentrer (village détruit) : il erre, hors-la-loi (systems/Bands.js)
+      if (!u.home && u.ageGroup !== 'child' && !u.band) { u.outlaw = true; u.outlawWhy = r.why === 'slave' || u.formerSlave ? 'slave' : 'exile'; u.outlawT = this.game.time; }
       return;
     }
     this.game.work.goTo(u, r.x, r.y, 1.2);

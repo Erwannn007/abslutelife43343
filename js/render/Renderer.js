@@ -281,6 +281,16 @@ export class Renderer {
       ctx.drawImage(img, Math.round(sx - img.width / 2), Math.round(sy - img.height));
       if (cap && war.has(k)) this.war.warFlag(ctx, Math.round(sx + img.width / 2) + 5 * u, Math.round(sy - img.height / 2) - u, u, W, H);
     }
+    // bandes errantes (systems/Bands.js) : un petit fanion à leurs couleurs au-dessus du groupe
+    if (far || !game.bands) return;
+    for (const b of game.bands.list) {
+      if (b.members.length < 2 || b.hire) continue;
+      const x = b.spot.x, y = b.spot.y, tx = Math.max(0, Math.min(w.w - 1, x | 0)), ty = Math.max(0, Math.min(w.h - 1, y | 0));
+      const sx = ((x - y) * 16 - left) * z, sy = ((x + y) * 8 - w.level(tx, ty) * 8 - 34 - top) * z;
+      if (sx < -200 || sy < -80 || sx > W + 200 || sy > H + 80) continue;
+      const img = this.label(null, b.name, b, Math.round(7 * dpr), Math.round(7 * dpr));
+      ctx.drawImage(img, Math.round(sx - img.width / 2), Math.round(sy - img.height));
+    }
   }
 
   label(title, sub, k, size, size2) {

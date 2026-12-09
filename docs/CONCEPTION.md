@@ -400,4 +400,8 @@ Et pour le monde :
    Prochaines idées : cavalerie montée, religions qui réagissent au dieu.
 6 octies. ✅ **Cour et surnoms** (fait) : onglet « Cour » du panneau des royaumes (tableau de
    hiérarchie, rivalités tracées, intrigues) ; une vingtaine de surnoms, dont des variantes par peuple.
+6 nonies. ✅ **Hors des royaumes, façon Kenshi** (fait) : bandes errantes (brigands, compagnies de
+   mercenaires, nomades) nées des déserteurs, des vaincus, des esclaves sans foyer ou venues
+   d'ailleurs ; rançons, traques, contrats, trahisons, bandes qui s'établissent en royaume ; les
+   villages morts tombent en ruine, servent de repaire, puis sont rebâtis.
 7. **Mode gestion** (plus tard) : prendre le contrôle d'un royaume.

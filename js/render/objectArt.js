@@ -198,8 +198,42 @@ function foodpile(v) {
   return raw(renderModel(parts, { w: 32, h: 30, ox: 16, oy: 22, scale: 1.4 }), 16, 22);
 }
 
+// ---- ruines d'un village mort : pans de murs écroulés, poutres calcinées, blocs tombés
+// (big : grande salle ; wall : simple éboulis de rempart)
+const CHAR = ramp('#1a120c', '#2e2016', '#4a3424', '#64482e');
+function ruin(v, big, wall) {
+  const parts = [], s = big ? 1.5 : 1;
+  const stone = (p) => (p.nz > 0.6 && p.ny < 0.2 && hash(p.x, p.y, 61 + v) < 0.35 ? MOSS[Math.min(3, p.shade)] : grain(25 + v)(p));
+  if (wall) {
+    for (let i = 0; i < 5; i++) {
+      const x = (i - 2) * 2.2 + (hash(i, v, 71) - 0.5), z = 0.8 + hash(i, v, 72) * 1.6;
+      parts.push({ a: [x, (hash(i, v, 73) - 0.5) * 2, z], r1: 1.1 + hash(i, v, 74) * 0.8, ramp: ROCK, group: i, tex: stone });
+    }
+    return raw(renderModel(parts, { w: 44, h: 32, ox: 22, oy: 24, scale: 1.3 }), 22, 24);
+  }
+  // deux pans de murs en équerre, cassés à des hauteurs différentes
+  const half = 3.6 * s;
+  const walls = [[[-half, -half], [half, -half]], [[-half, -half], [-half, half]]];
+  walls.forEach(([a, b], w) => {
+    const n = big ? 4 : 3;
+    for (let i = 0; i < n; i++) {
+      const t0 = i / n, t1 = (i + 1) / n, h = (2 + hash(i, v + w * 7, 81) * (big ? 7 : 5)) * (i === n - 1 ? 0.5 : 1);
+      const x0 = a[0] + (b[0] - a[0]) * t0, y0 = a[1] + (b[1] - a[1]) * t0, x1 = a[0] + (b[0] - a[0]) * t1, y1 = a[1] + (b[1] - a[1]) * t1;
+      for (let z = 0.8; z < h; z += 1.6) parts.push({ a: [x0, y0, z], b: [x1, y1, z], r1: 0.95, ramp: ROCK, group: w * 10 + i, tex: stone });
+    }
+  });
+  // poutre noircie tombée en travers, blocs au sol
+  parts.push({ a: [-half + 1, -half + 1, 3.5 * s], b: [half - 1, half * 0.4, 0.6], r1: 0.6, ramp: CHAR, group: 30, tex: grain(5) });
+  for (let i = 0; i < (big ? 6 : 4); i++) {
+    const a = hash(i, v, 91) * Math.PI * 2, d = 1 + hash(i, v, 92) * half;
+    parts.push({ a: [Math.cos(a) * d, Math.sin(a) * d, 0.7], r1: 0.7 + hash(i, v, 93) * 0.6, ramp: ROCK, group: 40 + i, tex: stone });
+  }
+  const W = big ? 80 : 60, H = big ? 70 : 52;
+  return raw(renderModel(parts, { w: W, h: H, ox: W / 2, oy: H - 12, scale: 1.3 }), W / 2, H - 12);
+}
+
 // Constructeurs bruts (buffers), utilisables aussi hors navigateur (outils de prévisualisation).
-export const BUILDERS = { oak, pine, bush, rock, pebble, stump, sapling, wheat, campfire, woodpile, stonepile, foodpile, IRON, GOLD };
+export const BUILDERS = { oak, pine, bush, rock, pebble, stump, sapling, wheat, campfire, woodpile, stonepile, foodpile, ruin, IRON, GOLD };
 
 // Toutes les images : SPRITES[art][variante][image]
 export function buildObjectArt() {
@@ -223,6 +257,9 @@ export function buildObjectArt() {
   S.woodpile = set((v) => woodpile(v));
   S.stonepile = set((v) => stonepile(v));
   S.foodpile = set((v) => foodpile(v));
+  S.ruin_s = set((v) => ruin(v, false, false));
+  S.ruin_l = set((v) => ruin(v, true, false));
+  S.ruin_w = set((v) => ruin(v, false, true));
   return S;
 }
 

@@ -1,5 +1,6 @@
 import { el } from './dom.js';
 import { bannerURL, ICON_URL } from './theme.js';
+import { BAND_KINDS } from '../systems/Bands.js';
 
 // Fenêtre des guerres (bouton épées, en haut à droite), façon WorldBox :
 // - les guerres en cours : qui attaque qui, depuis quand, forces en présence (soldats),
@@ -62,7 +63,8 @@ export class WarPanel {
     const g = this.game;
     if (!this.isOpen) return;
     const wars = this.wars(), D = g.diplomacy;
-    const sig = `${(D.past || []).length}|` + wars.map((r) => `${r.a.id}-${r.b.id}:${JSON.stringify(r.dead || {})}:${JSON.stringify(r.taken || {})}:${D.power(r.a)}:${D.power(r.b)}`).join('|') + g.clock.year;
+    const sig = `${(D.past || []).length}|` + wars.map((r) => `${r.a.id}-${r.b.id}:${JSON.stringify(r.dead || {})}:${JSON.stringify(r.taken || {})}:${D.power(r.a)}:${D.power(r.b)}`).join('|') + g.clock.year
+      + '|' + g.bands.list.map((b) => `${b.id}${b.mode}${b.members.length}${b.hire ? b.hire.id : ''}${b.kind}`).join(',') + g.bands.ruins.length;
     if (sig === this.sig) return;
     this.sig = sig;
 
@@ -70,6 +72,13 @@ export class WarPanel {
     rows.push(el('div', { class: 'realm-title', text: `Guerres en cours (${wars.length})` }));
     if (!wars.length) rows.push(el('div', { class: 'inset realm-empty', text: 'Aucune guerre : le monde est en paix.' }));
     for (const r of wars.sort((x, y) => (y.losses || 0) - (x.losses || 0))) rows.push(this.row(r));
+    // bandes errantes (systems/Bands.js) : toucher une bande = caméra sur elle
+    const bands = g.bands.list;
+    if (bands.length) {
+      rows.push(el('div', { class: 'realm-title', text: `Bandes errantes (${bands.length})` }));
+      for (const b of bands) rows.push(this.bandRow(b));
+    }
+    if (g.bands.ruins.length) rows.push(el('div', { class: 'realm-sub war-ruins', text: `Ruines : ${g.bands.ruins.map((r) => r.name).join(', ')}` }));
     const past = (D.past || []).filter((p) => p.a && p.b);
     if (past.length) {
       rows.push(el('div', { class: 'realm-title', text: 'Guerres terminées' }));
@@ -82,6 +91,35 @@ export class WarPanel {
       }
     }
     this.list.replaceChildren(...rows);
+  }
+
+  bandRow(b) {
+    const g = this.game, K = BAND_KINDS[b.kind];
+    const doing = b.hire ? ['au service de ', this.name(b.hire)]
+      : b.mode === 'raid' && b.target ? [`attaque ${b.target.name}`]
+      : b.mode === 'settle' ? ['cherche une terre où s\'établir']
+      : b.mode === 'lair' && b.lair ? [`gagne les ruines de ${b.lair.name}`]
+      : [b.lair ? `rôde autour des ruines de ${b.lair.name}` : 'erre'];
+    const flag = el('div', { class: 'realm-flag' });
+    flag.style.backgroundImage = `url("${bannerURL(b.banner)}")`;
+    const name = el('b', { text: b.name });
+    name.style.color = b.color;
+    const lead = b.leader;
+    return el('div', { class: 'inset war-row band-row', onclick: () => {
+      const x = b.spot.x, y = b.spot.y;
+      g.camera.glideTo((x - y) * 16, (x + y) * 8);
+      if (lead && lead.alive) g.select(lead);
+      this.hide();
+    } }, [
+      el('div', { class: 'war-sides' }, [
+        flag,
+        el('div', { class: 'war-mid' }, [
+          name,
+          el('div', { class: 'realm-sub', text: `${K.label} · ${b.members.length} membre${b.members.length > 1 ? 's' : ''}${lead ? ` · chef : ${lead.name}` : ''}` }),
+          el('div', { class: 'realm-sub' }, doing),
+        ]),
+      ]),
+    ]);
   }
 
   row(r) {

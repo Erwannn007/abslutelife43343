@@ -188,6 +188,8 @@ function encodeDoc(game, E) {
     kingdoms: game.kingdoms.list.map((k) => E.val(k)),
     rels: [...game.diplomacy.rels.values()].map((r) => E.val(r)),
     returning: game.nemesis.returning.map((r) => E.val(r)),
+    bands: game.bands.list.map((b) => E.val(b)),
+    ruins: game.bands.ruins.map((r) => E.val(r)),
     growing: E.val(new Map(game.work.growing)),
     fauna: game.fauna.encode(E), // troupeaux, meutes, bêtes des villages
     timers: { pop: round(game.population.t), popN: game.population.n || 0, king: round(game.kingdoms.t), dip: round(game.diplomacy.t), sl: round(game.slavery.t) },
@@ -273,7 +275,9 @@ export function deserialize(game, bytes) {
   const world = new World(W.w, W.h, W.seed);
   world.tiles = typed(W.tiles, Uint8Array);
   world.levels = typed(W.levels, Uint8Array);
-  world.objs = typed(W.objs, Uint8Array);
+  // anciennes sauvegardes : un octet par case (les objets au-delà de 255 y étaient perdus)
+  const ob = W.objs && '$b' in W.objs ? raw[W.objs.$b] : null;
+  world.objs = ob && ob.byteLength === W.w * W.h ? Uint16Array.from(new Uint8Array(ob.buffer, ob.byteOffset, ob.byteLength)) : typed(W.objs, Uint16Array);
   world.objHp = typed(W.objHp, Uint8Array);
   world.owner = typed(W.owner, Uint16Array);
   if (W.road) { world.road = typed(W.road, Uint8Array); world.pave = typed(W.pave, Uint8Array); }
@@ -312,6 +316,8 @@ export function deserialize(game, bytes) {
   const kingdoms = doc.kingdoms.map((x) => D.val(x));
   const rels = doc.rels.map((x) => D.val(x));
   const returning = doc.returning.map((x) => D.val(x));
+  const bands = (doc.bands || []).map((x) => D.val(x));
+  const ruins = (doc.ruins || []).map((x) => D.val(x));
   const growing = D.val(doc.growing);
 
   // 3) le contenu de chaque entité, dans l'ordre exact de l'écriture (objets partagés)
@@ -352,6 +358,9 @@ export function deserialize(game, bytes) {
   game.diplomacy.gen++;
   for (const r of rels) if (r && r.a && r.b) game.diplomacy.rels.set(r.a.id < r.b.id ? r.a.id * 65536 + r.b.id : r.b.id * 65536 + r.a.id, r);
   game.nemesis.returning = returning.filter((r) => r && r.u);
+  game.bands.list = bands.filter((b) => b && b.members);
+  game.bands.ruins = ruins.filter((r) => r && r.tiles);
+  game.bands.nextId = game.bands.list.reduce((m, b) => Math.max(m, b.id + 1), 1);
   game.work.growing = growing instanceof Map ? growing : new Map();
   game.fauna.decode(doc.fauna, D);
   const T = doc.timers || {};

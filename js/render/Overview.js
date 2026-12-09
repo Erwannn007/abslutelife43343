@@ -121,7 +121,7 @@ export class Overview {
     for (const bt of game.boats || []) if (bt.alive !== false) dot((bt.sx - left) * z, (bt.sy - top) * z, '#cc9e68', R + 2);
     for (const u of game.units) {
       if (!u.alive || u.aboard) continue;
-      const kg = u.home && u.home.kingdom;
+      const kg = u.band ? u.band.hire || u.band : u.home && u.home.kingdom;
       dot((u.sx - left) * z, (u.sy - top) * z, kg && kg.color ? kg.color : '#f4ecd8');
     }
   }

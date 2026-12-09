@@ -396,6 +396,41 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   sprites dans `buildingArt.js` (`WALLS`). Siège : `AISystem.siege` + coup `siege` →
   `Kingdoms.hitWall`. Planche : `node tools/walls.mjs out.png [zoom] [rayon]`.
 
+## 3 ter-bis-00. Hors des royaumes : bandes errantes et ruines (façon Kenshi)
+
+- **Système** `systems/Bands.js` (`game.bands`, après `peoples` dans `Game.update`). **Bandes**
+  (`bands.list`, objets ordinaires sauvegardés par `Save.js` : `doc.bands`) : `{ kind, name, leader,
+  members, spot (centre, aussi cible des traques), goal, mode (roam raid lair settle), target, stock,
+  loot, hire, until, foes, lair, banner, color }`. Membre : `u.band` (et `u.home = null`).
+  `brigand` (ennemis de tous : rançonnent les villages plus faibles qu'eux, au moins 3 ; détroussent
+  les marchands ; repaire dans une ruine), `mercenary` (louée par un royaume en guerre, payée en or
+  chaque année, se joint à ses campagnes `raid.kind === 'war'` ; impayée : part ou trahit et se fait
+  brigande), `nomad` (paisible, finit par s'établir). Toute bande riche et lasse d'errer peut
+  **s'établir** (`settle` : la moitié pose les armes, `foundCamp`, le chef devient souverain).
+- **Origines** : hors-la-loi `u.outlaw` (+ `outlawWhy`, `outlawT`) réunis par `gather` toutes les 2 s :
+  déserteurs (`year` : royaume qui perd sa guerre ou a faim, `exile(u, 'desert')`), vaincus qui ne
+  ploient pas le genou (`Diplomacy.conquer` → `exile(u, 'conquest')`), esclaves libérés sans foyer
+  (`AISystem.runHome`) ; bandes venues d'ailleurs (`arrive`, `ARRIVE_EVERY`, `maxBands()` selon la
+  taille du monde). Les soldats posés par l'outil ne sont jamais des hors-la-loi.
+- **Hostilité** : `Diplomacy.hostile` → `bands.hostile(a, o, ba, bo)` pour une bande non louée ;
+  `Diplomacy.kOf(u)` = `band.hire` pour une compagnie louée (elle compte pour son employeur).
+  `b.foes` : royaumes qui la traquent. **Traque** : un village pillé envoie ses guerriers
+  (`raid = { kind: 'hunt', target: b.spot }`, fin dans `Slavery.updateRaid`).
+- **IA** : `AISystem` → `bands.steer(u)` quand il n'a ni adversaire ni campagne ; un membre de
+  bande ne cherche pas d'ennemi à 32 cases.
+- **Ruines** : `Kingdoms.abandon` → `bands.makeRuin(c)` : maisons `ruin_s`, grande salle `ruin_l`,
+  remparts `ruin_w` (objets en fin de `OBJECTS`, traversables, art `ruin()` dans `objectArt.js`),
+  tas et chantier effacés ; registre `bands.ruins` (`MAX_RUINS`) avec les restes des réserves.
+  Une bande en fait son repaire (`mode: 'lair'`, elle fouille les décombres) ; un village voisin la
+  reprend (`Kingdoms.colonize` → `ruinSpot`, `clearRuin`, `rebuilt` : matériaux récupérés, ancien nom).
+- **Affichage** : couleurs de la bande sur les sprites plats (`flatDescOf`, employeur si louée),
+  points de la vue de carte, fanion au-dessus du groupe (`Renderer.drawLabels`), section « Bandes
+  errantes » et liste des ruines dans `ui/WarPanel.js`, ligne de bande dans `UnitCard`. Événements
+  `band` (Chronicle) : `formed arrive raid sack raid_end robbed hunt hired released leave betray settle
+  gone leader lair desert exile ruin rebuilt`.
+- La carte des objets est un `Uint16Array` (plus de 256 sortes d'objets) ; une ancienne sauvegarde
+  (un octet par case) est relue telle quelle.
+
 ## 3 ter-bis-0. Connaissance des royaumes
 
 - **Système** `systems/Contacts.js` : `k.known` (Set, sauvegardé), `knows(a, b)`, `linked(a, b)`,

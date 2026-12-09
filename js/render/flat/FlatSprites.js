@@ -25,7 +25,8 @@ export function flatDescOf(u) {
     d.key = `A|${u.gfx.key}`;
     return d;
   }
-  const k = u.home && !u.home.dead ? u.home.kingdom : null;
+  // bande errante : ses couleurs (une compagnie louée porte celles de son employeur)
+  const k = u.band ? u.band.hire || u.band : u.home && !u.home.dead ? u.home.kingdom : null;
   const ban = k && k.banner ? k.banner : (FACTIONS[u.faction] || FACTIONS.kingdom).banner;
   const v = u.variant || {}, tier = Math.min(4, Math.ceil(u.level / 2));
   const d = {
@@ -116,7 +117,7 @@ export class FlatSprites {
   // Image à afficher pour un individu ou une bête (null : pas de sprite plat, ex. navire).
   forUnit(u) {
     if (!u.species && !u.type) return null;
-    const kg = u.home && !u.home.dead ? u.home.kingdom : null;
+    const kg = u.band ? u.band.hire || u.band : u.home && !u.home.dead ? u.home.kingdom : null;
     if (u._fG !== u.gfx || u._fV !== u.variant || u._fK !== kg || u._fL !== u.load || u._fM !== u.mount) {
       u._fD = this.descOf(u); u._fG = u.gfx; u._fV = u.variant; u._fK = kg; u._fL = u.load; u._fM = u.mount;
     }

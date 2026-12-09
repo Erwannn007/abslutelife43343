@@ -65,6 +65,10 @@ const addPorts = (people) => { for (let o = 0; o < 4; o++) OBJECTS.push({ id: OB
 for (const people of [...FIRST, ...SECOND]) addPorts(people);
 // troisième vague : un peuple à la fois, tout en fin de liste (les numéros d'avant ne bougent pas)
 for (const people of THIRD) { addBase(people); addMarket(people); addPorts(people); }
+// ruines des villages morts (systems/Bands.js) : on les traverse comme des rochers ; en fin de liste
+for (const [key, name] of [['ruin_s', 'Ruine'], ['ruin_l', 'Grande ruine'], ['ruin_w', 'Éboulis']]) {
+  OBJECTS.push({ id: OBJECTS.length, key, name, art: key, solid: true, pass: true, ruin: true, res: {} });
+}
 
 // Ce que chaque métier récolte (clés d'objets), et ce que ça rapporte.
 export const HARVEST = {
