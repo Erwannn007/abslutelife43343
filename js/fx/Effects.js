@@ -18,10 +18,11 @@ export class Effects {
     this.ghosts = [];
     this.bolts = [];
     this.scorch = []; // brûlures au sol (foudre)
+    this.beams = [];  // rayons de lumière (bénédiction)
     this.flashT = 0;  // éclair blanc sur tout l'écran
   }
 
-  clear() { this.parts.length = 0; this.texts.length = 0; this.rings.length = 0; this.ghosts.length = 0; this.bolts.length = 0; this.scorch.length = 0; this.flashT = 0; }
+  clear() { this.parts.length = 0; this.texts.length = 0; this.rings.length = 0; this.ghosts.length = 0; this.bolts.length = 0; this.scorch.length = 0; this.beams.length = 0; this.flashT = 0; }
 
   // Onde au sol (ellipse iso en pointillés qui s'étend et s'efface).
   ring(x, y, r, color, life = 0.4) { this.rings.push({ x, y, r, color, life, max: life }); }
@@ -49,6 +50,13 @@ export class Effects {
       this.scorch.push({ x, y, seed: (Math.random() * 1e6) | 0, life: 8, max: 8 });
       if (this.scorch.length > 24) this.scorch.shift();
     }
+  }
+
+  // Rayon de lumière qui tombe du ciel (bénédiction) : colonne à deux tons qui s'élargit puis
+  // s'efface, avec des grains d'or qui montent.
+  beam(x, y, h = 150, color = '#ffe07a', light = '#fff6d8') {
+    this.beams.push({ x, y, h, color, light, life: 1.1, max: 1.1 });
+    this.sparkle(x, y, [color, light, '#ffffff'], 18);
   }
 
   // Étincelles qui montent (soin, montée de niveau…).
@@ -181,6 +189,7 @@ export class Effects {
     for (let i = this.ghosts.length - 1; i >= 0; i--) if ((this.ghosts[i].life -= dt) <= 0) this.ghosts.splice(i, 1);
     for (let i = this.bolts.length - 1; i >= 0; i--) if ((this.bolts[i].life -= dt) <= 0) this.bolts.splice(i, 1);
     for (let i = this.scorch.length - 1; i >= 0; i--) if ((this.scorch[i].life -= dt) <= 0) this.scorch.splice(i, 1);
+    for (let i = this.beams.length - 1; i >= 0; i--) if ((this.beams[i].life -= dt) <= 0) this.beams.splice(i, 1);
     if (this.flashT > 0) this.flashT = Math.max(0, this.flashT - dt);
     const T = this.texts;
     for (let i = T.length - 1; i >= 0; i--) {
@@ -223,6 +232,18 @@ export class Effects {
         const a = (i / n) * Math.PI * 2;
         b.fillRect(Math.round(r.x + Math.cos(a) * rad), Math.round(r.y + Math.sin(a) * rad * 0.5), 1, 1);
       }
+    }
+    for (const be of this.beams) {
+      const k = be.life / be.max, grow = Math.min(1, (1 - k) * 6), w = Math.max(1, Math.round(10 * grow * (0.6 + 0.4 * k)));
+      const x0 = Math.round(be.x - w / 2), top = Math.round(be.y - be.h);
+      b.globalAlpha = Math.min(1, k * 1.5) * 0.45;
+      b.fillStyle = be.color;
+      b.fillRect(x0 - 2, top, w + 4, be.h);
+      b.globalAlpha = Math.min(1, k * 1.5) * 0.85;
+      b.fillStyle = be.light;
+      b.fillRect(x0 + 1, top, Math.max(1, w - 2), be.h);
+      // tache de lumière au sol
+      b.fillRect(x0 - 4, Math.round(be.y) - 1, w + 8, 3);
     }
     for (const bo of this.bolts) {
       const k = bo.life / bo.max;

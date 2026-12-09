@@ -232,8 +232,44 @@ function ruin(v, big, wall) {
   return raw(renderModel(parts, { w: W, h: H, ox: W / 2, oy: H - 12, scale: 1.3 }), W / 2, H - 12);
 }
 
+// ---- foi : autel de pierre à vasque de bronze et flamme sacrée (3 images) ; sanctuaire :
+// pierre levée coiffée d'or, cercle de petites pierres
+const MARBLE = ramp('#5e5a66', '#8e8a96', '#c4c0c8', '#eeeaf0');
+const BRONZE = ramp('#4a2a10', '#8a5420', '#c08038', '#e8b060');
+const HOLY = [[255, 246, 216], [255, 224, 122], [255, 196, 70], [255, 255, 255]];
+function altar(v, f) {
+  const parts = [];
+  const stone = grain(41 + v);
+  // socle en deux gradins
+  for (const [x, y] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2], [0, 0]]) parts.push({ a: [x * 1.1, y * 1.1, 0.8], r1: 1.6, ramp: ROCK, group: 1, tex: stone });
+  parts.push({ a: [-2, 0, 2.2], b: [2, 0, 2.2], r1: 1.5, ramp: MARBLE, group: 2, tex: stone }, { a: [0, -2, 2.2], b: [0, 2, 2.2], r1: 1.5, ramp: MARBLE, group: 2, tex: stone });
+  parts.push({ a: [0, 0, 3.2], b: [0, 0, 4.4], r1: 0.7, r2: 0.6, ramp: MARBLE, group: 3 });
+  // vasque
+  parts.push({ a: [-1.2, 0, 5.2], b: [1.2, 0, 5.2], r1: 1.2, ramp: BRONZE, group: 4 });
+  const SC = 1.7, buf = renderModel(parts, { w: 40, h: 50, ox: 20, oy: 38, scale: SC });
+  // flamme sacrée dorée, dessinée à la main
+  const fl = makeBuffer(40, 50), top = 38 - Math.round(6.4 * SC);
+  for (let k = 0; k < 9; k++) {
+    const x = 20 + Math.round(Math.sin(k * 1.9 + f * 2.3) * 2.5), h = 6 + ((hash(k, f, 63 + v) * 8) | 0);
+    for (let j = 0; j < h; j++) fl.set(x + Math.round(Math.sin(j * 0.8 + f + k) * 0.6), top - j, HOLY[Math.min(3, Math.floor((1 - j / h) * 3.2))]);
+  }
+  for (let i = 0; i < fl.data.length; i += 4) if (fl.data[i + 3]) { buf.data[i] = fl.data[i]; buf.data[i + 1] = fl.data[i + 1]; buf.data[i + 2] = fl.data[i + 2]; buf.data[i + 3] = 255; }
+  return raw(buf, 20, 38);
+}
+const GILT = ramp('#6b4a10', '#b0851e', '#e0b23a', '#ffe07a');
+function shrine(v) {
+  const parts = [], stone = (p) => (p.nz > 0.6 && hash(p.x, p.y, 51 + v) < 0.3 ? MOSS[Math.min(3, p.shade)] : grain(47 + v)(p));
+  // pierre levée effilée, coiffe d'or
+  parts.push({ a: [0, 0, 0.5], b: [0.3, 0, 10], r1: 2, r2: 1.2, ramp: MARBLE, group: 1, tex: grain(43 + v) });
+  parts.push({ a: [0.35, 0, 11.2], r1: 1.35, ramp: GILT, group: 2 });
+  // bande gravée dorée
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; parts.push({ a: [0.15 + Math.cos(a) * 1.6, Math.sin(a) * 1.6, 5.6], r1: 0.45, ramp: GILT, group: 3 }); }
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + v; parts.push({ a: [Math.cos(a) * 3.4, Math.sin(a) * 3, 0.5], r1: 0.75, ramp: ROCK, group: 10 + i, tex: stone }); }
+  return raw(renderModel(parts, { w: 40, h: 56, ox: 20, oy: 44, scale: 1.6 }), 20, 44);
+}
+
 // Constructeurs bruts (buffers), utilisables aussi hors navigateur (outils de prévisualisation).
-export const BUILDERS = { oak, pine, bush, rock, pebble, stump, sapling, wheat, campfire, woodpile, stonepile, foodpile, ruin, IRON, GOLD };
+export const BUILDERS = { oak, pine, bush, rock, pebble, stump, sapling, wheat, campfire, woodpile, stonepile, foodpile, ruin, altar, shrine, IRON, GOLD };
 
 // Toutes les images : SPRITES[art][variante][image]
 export function buildObjectArt() {
@@ -260,6 +296,8 @@ export function buildObjectArt() {
   S.ruin_s = set((v) => ruin(v, false, false));
   S.ruin_l = set((v) => ruin(v, true, false));
   S.ruin_w = set((v) => ruin(v, false, true));
+  S.altar = set(altar, 3);
+  S.shrine = set((v) => shrine(v));
   return S;
 }
 

@@ -46,7 +46,8 @@ export class Camp {
     this._in = this._inT = this._inK = this._pT = this._pN = this._pop = this._rT = this._rN = this._rP = this._vil = this._cap =
     this._bvT = this._bvN = this._r = this._ct = this.shores = this._herd = this._sex =
     this._horses = this.tamed = this._pillT = this._full = this._wolvesY = this._landed =
-    this.streets = this.badSpots = this.routes = this.betrayed = this.raidCd = this._blocked = undefined;
+    this.streets = this.badSpots = this.routes = this.betrayed = this.raidCd = this._blocked =
+    this.altar = this.priest = this.rite = this._riteT = undefined; // foi : autel, prêtre, rite en cours
   }
 
   // (gardés le temps d'un pas de simulation, ou jusqu'à ce qu'un bâtiment s'ajoute :

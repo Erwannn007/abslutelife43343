@@ -97,6 +97,7 @@ export class Renderer {
       game.effects.drawWorld(b);
       if (game.cursorOn && game.cursor && game.tool && game.tool.radius && game.mode === 'play') this.drawCursor(b, game, t);
       this.drawBars(b, game);
+      if (game.faith && game.mode === 'play') game.faith.drawBubbles(b, t); // bulles de prière
       b.setTransform(1, 0, 0, 1, 0, 0);
     }
     ctx.imageSmoothingEnabled = false;

@@ -150,7 +150,8 @@ export class Diplomacy {
         // le rêve du souverain : conquérir ce voisin-là, ou faire prospérer son royaume en paix
         const dream = att.king && att.king.ambition;
         const aggr = 0.12 + (PEOPLE_AGGR[att.type.id] || 0) + (att.king ? AGGR[att.king.persona.temper] || 0 : 0)
-          + (dream && dream.kind === 'conquest' && dream.target === def ? 0.45 : 0) - (dream && dream.kind === 'prosper' ? 0.1 : 0);
+          + (dream && dream.kind === 'conquest' && dream.target === def ? 0.45 : 0) - (dream && dream.kind === 'prosper' ? 0.1 : 0)
+          + g.faith.warLean(att); // ce qu'ils croient que leur dieu aime : la guerre ou la paix
         for (const [x, y] of [[a, b], [b, a]]) if (x.king && x.king.ambition && x.king.ambition.kind === 'conquest' && x.king.ambition.target === y) r.opinion = Math.max(-100, r.opinion - 8);
         const strong = this.power(att) >= Math.max(1, this.power(def) * 0.8);
         if (Y >= r.truce && r.opinion < -25 && strong && Math.random() < aggr) this.declare(att, def, r);
@@ -158,7 +159,7 @@ export class Diplomacy {
       } else if (r.state === 'war') {
         const years = Y - r.since;
         // au moins une année entière de guerre avant de parler de paix
-        if (years >= 1 && this.game.time - (r.startT || 0) >= 60 && Math.random() < 0.15 + 0.12 * (years - 1) + Math.min(0.3, r.losses * 0.02)) this.peace(r);
+        if (years >= 1 && this.game.time - (r.startT || 0) >= 60 && Math.random() < 0.15 + 0.12 * (years - 1) + Math.min(0.3, r.losses * 0.02) + Math.max(0, -(g.faith.warLean(a) + g.faith.warLean(b)))) this.peace(r);
       } else if (r.state === 'alliance' && r.opinion < 10) {
         r.state = 'peace'; r.since = Y; this.emit('breakup', { a, b });
       }

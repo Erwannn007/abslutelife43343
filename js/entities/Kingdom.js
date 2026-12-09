@@ -41,7 +41,7 @@ export class Kingdom {
     this.tradeGold = 0;
     // champs posés plus tard par les systèmes : déclarés ici, même « forme » d'objet pour tous
     this.hive = this._bonus = this._rc = this._rcG = this._ports = this.bankLast = this.known =
-    this.marchCd = undefined;
+    this.marchCd = this.faith = undefined; // faith : culte, ferveur, croyances (systems/Faith.js)
   }
 
   // effets cumulés des techniques (cache, refait à chaque découverte)

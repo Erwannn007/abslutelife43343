@@ -37,10 +37,13 @@ export class HUD {
     const menuBtn = el('button', { class: 'btn', onclick: () => game.openMenu() }, [el('img', { src: ICON_URL.menu, alt: 'Menu' })]);
     this.realmBtn = el('button', { class: 'btn', onclick: () => game.realms.toggle() }, [el('img', { src: ICON_URL.crown, alt: 'Royaumes' })]);
     this.warBtn = el('button', { class: 'btn', onclick: () => game.wars.toggle() }, [el('img', { src: ICON_URL.war, alt: 'Guerres' })]);
+    // tes fidèles : le nombre de prières qui attendent ta réponse (systems/Faith.js)
+    this.prayBadge = el('span', { class: 'hud-badge hidden', text: '0' });
+    this.prayBtn = el('button', { class: 'btn pray-btn', title: 'Tes fidèles', onclick: () => game.faithPanel.toggle() }, [el('img', { src: ICON_URL.pray, alt: 'Prières' }), this.prayBadge]);
 
     this.root = el('div', { class: 'hud-top hidden' }, [
       el('div', { class: 'hud-left' }, [el('div', { class: 'hud-btns' }, [this.dateTag, this.pauseBtn, this.speedBtn]), this.peoples]),
-      el('div', { class: 'hud-btns' }, [this.warBtn, this.realmBtn, menuBtn]),
+      el('div', { class: 'hud-btns' }, [this.prayBtn, this.warBtn, this.realmBtn, menuBtn]),
     ]);
     game.ui.append(this.root);
     setInterval(() => this.refresh(), 250);
@@ -78,6 +81,8 @@ export class HUD {
     let all = 0;
     for (const u of this.game.units) if (u.alive) { n[u.type.id] = (n[u.type.id] || 0) + 1; all++; }
     if (this.popTxt.textContent !== String(all)) this.popTxt.textContent = all;
+    const np = this.game.faith.prayers().length;
+    if (np !== this.lastPray) { this.lastPray = np; this.prayBadge.textContent = np; this.prayBadge.classList.toggle('hidden', !np); this.prayBtn.classList.toggle('praying', np > 0); }
     for (const [id, c] of Object.entries(this.counters)) {
       const v = n[id] || 0;
       if (v === this.last[id]) continue;

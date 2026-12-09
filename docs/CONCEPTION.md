@@ -404,4 +404,15 @@ Et pour le monde :
    mercenaires, nomades) nées des déserteurs, des vaincus, des esclaves sans foyer ou venues
    d'ailleurs ; rançons, traques, contrats, trahisons, bandes qui s'établissent en royaume ; les
    villages morts tombent en ruine, servent de repaire, puis sont rebâtis.
+6 decies. ✅ **La foi : tu es leur dieu** (fait, `systems/Faith.js`) : chaque royaume a son culte et
+   te donne un nom (le Très-Haut, le Grand Kami, Tengri…). Ils lisent tes gestes comme des signes :
+   la foudre est ta colère (ils apprennent que tu détestes ce que faisaient les frappés, et leurs
+   ennemis croient que tu combats à leurs côtés), le soin ta miséricorde, la fureur et l'élévation
+   ton goût de la guerre, la nouvelle **Bénédiction** (rayon de lumière) ce qui te plaît. Ils
+   cherchent à te plaire : prières précises à exaucer (guérir le souverain, la victoire, délivrer
+   d'une bande, bénir un champion, des récoltes, un signe), autels et prêtres, offrandes, sacrifices
+   chez les peuples sanguinaires quand ils te croient en colère, fêtes de saison, sanctuaires là où
+   tu as répondu, élus et prophètes, doute quand tu te tais, guerre sainte contre ceux que tu
+   foudroies sans cesse ; leurs croyances changent leur conduite (guerre ou paix, travail,
+   naissances, clémence). Fenêtre « Tes fidèles » et onglet « Foi ».
 7. **Mode gestion** (plus tard) : prendre le contrôle d'un royaume.

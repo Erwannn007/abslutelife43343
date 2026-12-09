@@ -1,3 +1,4 @@
+import { godAs } from '../systems/Faith.js';
 import { el } from './dom.js';
 import { LEVEL_XP } from '../entities/unitTypes.js';
 import { TRAITS } from '../entities/personality.js';
@@ -139,6 +140,11 @@ export class UnitCard {
     if (u.raid) bonds.push(u.raid.kind === 'war' ? `En campagne contre ${u.raid.target.name}` : u.raid.kind === 'hunt' ? `Traque ${u.raid.target.name}` : u.raid.kind === 'pillage' ? `En pillage vers ${u.raid.target.name}` : `En chasse aux esclaves vers ${u.raid.target.name}`);
     if (u.duel) bonds.push(`En duel contre ${u.duel.displayName}`);
     if (k) bonds.push(`${k.name}${k.king && k.king !== u ? ` (${k.kingTitle.toLowerCase()} ${k.king.name})` : ''}`);
+    // la foi : prêtre, prophète, élu de son dieu (systems/Faith.js)
+    const god = k && k.faith ? k.faith.god : null;
+    if (god && u.prophet) bonds.push(`${fem ? 'Prophétesse' : 'Prophète'} ${godAs(god, 'de')}`);
+    else if (god && (u.deeds.graces || 0) >= 2) bonds.push(`${fem ? 'Élue' : 'Élu'} ${godAs(god, 'de')}`);
+    if (god && u.priest) bonds.push(`Sert ${god}`);
     if (u.nemesis) bonds.push(`Ennemi juré : ${u.nemesis.displayName}`);
     if (u.sparedBy && !u.nemesis) bonds.push(`Doit la vie à ${u.sparedBy.displayName}`);
     this.bonds.textContent = bonds.join(' · ');

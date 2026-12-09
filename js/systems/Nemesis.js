@@ -24,6 +24,9 @@ export function renownTier(u) {
 // label : [masculin, féminin], fonction(u), et `people` : variantes propres à un peuple.
 // Ajouter un surnom : une entrée ici (son rang = sa place) ; l'individu retient son `id`.
 const EPITHETS = [
+  // la foi (systems/Faith.js) : le prophète et l'élu passent devant tout
+  { id: 'prophet', label: ['le Prophète', 'la Prophétesse'], test: (u) => !!u.prophet },
+  { id: 'chosen', label: ['l\'Élu', 'l\'Élue'], test: (u) => (u.deeds.graces || 0) >= 2 },
   { id: 'regicide', label: ['le Régicide', 'la Régicide'], test: (u) => (u.deeds.regicides || 0) > 0 },
   { id: 'kingslayer', label: ['Tueur de rois', 'Tueuse de rois'], test: (u) => (u.deeds.kingKills || 0) > 0,
     people: { samurai: ['Tueur de shoguns', 'Tueuse de shoguns'], mongol: ['Tueur de khans', 'Tueuse de khans'] } },
@@ -45,6 +48,7 @@ const EPITHETS = [
   { id: 'bane', label: (u) => `Fléau des ${UNIT_TYPES[baneOf(u)].plural}`, test: (u) => !!baneOf(u) },
   { id: 'headhunter', label: ['Coupeur de têtes', 'Coupeuse de têtes'], test: (u) => (u.deeds.chiefKills || 0) >= 2 },
   { id: 'rebel', label: ['le Rebelle', 'la Rebelle'], test: (u) => (u.deeds.revolts || 0) > 0 },
+  { id: 'smitten', label: ['le Foudroyé', 'la Foudroyée'], test: (u) => (u.deeds.smitten || 0) > 0 },
   { id: 'scarred', label: ['le Balafré', 'la Balafrée'], test: (u) => u.scars.length > 0 },
   { id: 'slaver', label: ["Chasseur d'esclaves", "Chasseuse d'esclaves"], test: (u) => (u.deeds.captures || 0) >= 6,
     people: { goblin: ['Marchand de chair', 'Marchande de chair'] } },
@@ -162,7 +166,7 @@ export class Nemesis {
 
   // Le vainqueur choisit le sort du vaincu.
   decide(a, t) {
-    let p = FINISH[a.persona.temper] ?? 0.5;
+    let p = (FINISH[a.persona.temper] ?? 0.5) - this.game.faith.mercyLean(a); // un dieu clément retient la lame
     if (t.renown > a.renown) p += 0.15;           // un trophée à prendre
     if (a.nemesis === t) p = 1;                   // pas de pitié pour son ennemi juré
     if (a.duel === t || t.duel === a) return 'finish'; // un duel pour le trône se finit à mort

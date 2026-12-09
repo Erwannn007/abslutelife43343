@@ -6,6 +6,7 @@ import { statsAt, LEVEL_XP, MAX_LEVEL } from './unitTypes.js';
 import { rollPersonality, applyPersonality, TEMPERAMENTS, SIZES, TRAITS } from './personality.js';
 import { MOVES } from '../systems/moves.js';
 import { pick } from '../core/rng.js';
+import { priestTitle } from '../systems/Faith.js';
 
 let NEXT_ID = 1;
 // après un chargement : les nouveaux individus reprennent la numérotation après les anciens
@@ -117,7 +118,8 @@ export class Unit {
     this.duelT = this.faithfulTo = this.mastery = this.adoptedBy = this.regrets = this._kite =
     this._siegeNo = this._fD = this._fG = this._fH = this._fK = this._fL = this._fM = this._fV =
     this._fl = this.booty = this.mount = this.traitor = this.wallTarget = this.rebel =
-    this._horseComing = this.band = this.outlaw = this.outlawWhy = this.outlawT = undefined;
+    this._horseComing = this.band = this.outlaw = this.outlawWhy = this.outlawT =
+    this.priest = this.prophet = this._act = this._fk = undefined; // foi : prêtre, prophète, geste lu par le dieu
   }
 
   get displayName() { return this.epithet ? `${this.name} ${this.epithet}` : this.name; }
@@ -162,6 +164,7 @@ export class Unit {
     if (this.role === 'slave') return 'Esclave';
     if (this.ageGroup !== 'adult') return AGE_LABEL[this.ageGroup][f];
     if (this.mission) return this.mission.kind === 'envoy' ? 'Émissaire' : f ? 'Exploratrice' : 'Explorateur';
+    if (this.priest) return priestTitle(this);
     if (!JOBS[this.job]) return 'Villageois';
     // maître de son métier (ambition réalisée)
     return this.mastery === this.job ? `${f ? 'Maîtresse' : 'Maître'} ${JOBS[this.job].label[f].toLowerCase()}` : JOBS[this.job].label[f];

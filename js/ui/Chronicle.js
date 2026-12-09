@@ -8,6 +8,7 @@ import { Unit } from '../entities/Unit.js';
 import { Camp } from '../entities/Camp.js';
 import { Kingdom } from '../entities/Kingdom.js';
 import { BAND_KINDS } from '../systems/Bands.js';
+import { godAs } from '../systems/Faith.js';
 
 // Chronique : les hauts faits du monde, sur des bandes de parchemin qui apparaissent puis
 // s'effacent. Trois niveaux d'importance :
@@ -305,6 +306,35 @@ export class Chronicle {
         case 'exile': this.add('fist', [this.who(e.u), ' refuse de servir ', R(e.k), ' et prend le maquis']); break;
         case 'ruin': this.add('skull', [`${e.r.name} n'est plus qu'une ruine`, e.r.realm ? ` (${e.r.realm})` : ''], 1); break;
         case 'rebuilt': this.add('home', [R(e.k), ` rebâtit ${e.r.name} sur ses ruines`], 1); break;
+      }
+    });
+    // la foi : tu es leur dieu (systems/Faith.js)
+    game.bus.on('faith', (e) => {
+      this.evAt = Chronicle.at(e);
+      const k = e.k, R = (x) => this.realm(x), god = k && k.faith ? k.faith.god : 'le dieu';
+      const G = (how) => { const s = el('span', { text: godAs(god, how) }); s.style.color = '#ffe07a'; return s; };
+      switch (e.kind) {
+        case 'prayer': this.add('pray', [R(k), ' te prie : « ', e.p.text, ' »'], e.herald ? { lvl: 1, herald: 'Une prière monte vers toi', tone: 'gold' } : 0); break;
+        case 'answered': this.add('pray', [R(k), ' crie au miracle : ', G(), ' a exaucé sa prière !'], { lvl: 2, herald: 'Prière exaucée', tone: 'gold' }); break;
+        case 'ignored': this.add('pray', ['Le silence ', G('de'), ' inquiète ', R(k)]); break;
+        case 'altar': this.add('temple', [`${e.c.place} dresse un autel `, G('à')]); break;
+        case 'shrine': this.add('temple', [R(k), ' élève un sanctuaire là où ', G(), ' s\'est montré']); break;
+        case 'offering': this.add('coin', [`${e.c.place} fait offrande ${e.what === 'gold' ? 'd\'or ' : ''}`, G('à')]); break;
+        case 'sacrifice': this.add('skull', [R(k), ' sacrifie ', this.who(e.u), ' pour apaiser ', G()], 1); break;
+        case 'wrath': this.add('bolt', [R(k), ' tremble : ', G(), ' est en colère']); break;
+        case 'omen': this.add('bolt', ['La foudre tombe sur les terres de ', R(k), ' : un présage']); break;
+        case 'ally': this.add('bolt', [R(k), ' voit ', G(), ' frapper ', R(e.foe), ' à ses côtés'], 1); break;
+        case 'smite_king': this.add('bolt', [G('Cap'), ' a frappé ', this.who(e.u), e.dead ? ', qui n\'a pas survécu' : ', qui a survécu'], { lvl: 2, herald: e.dead ? 'Le ciel foudroie un souverain' : 'Le ciel frappe un souverain', tone: 'war' }); break;
+        case 'chosen': this.add('grace', [this.who(e.u), ' est touché par ta grâce : l\'élu ', G('de')], 1); break;
+        case 'prophet': this.add('grace', [this.who(e.u), ` se lève : ${e.u.persona.sex === 'female' ? 'prophétesse' : 'prophète'} `, G('de'), ' chez ', R(k)], { lvl: 2, herald: 'Un prophète se lève', tone: 'gold' }); break;
+        case 'prophet_dead': this.add('skull', [R(k), ' pleure son prophète ', this.who(e.u)], 1); break;
+        case 'creed': this.add('scroll', [R(k), ' croit désormais que ', G(), ` aime ${e.what}`], 1); break;
+        case 'doubt': this.add('pray', [R(k), ' doute ', G('de')], 1); break;
+        case 'revival': this.add('pray', [R(k), e.fear ? ' tremble et revient ' : ' revient ', G('à')], 1); break;
+        case 'feast': this.add('star', [`Fête de saison à ${e.c.place} en l'honneur `, G('de')]); break;
+        case 'blamed': this.add('crown', [R(k), ' accuse ', this.who(e.u), ' d\'avoir offensé ', G()], 1); break;
+        case 'cursed': this.add('skull', [R(k), ' est maudit : ', G(), ' le frappe sans relâche'], 1); break;
+        case 'holywar': this.add('war', [R(k), ' part en guerre sainte contre ', R(e.foe), ', maudit ', G('de')], { lvl: 2, herald: 'Guerre sainte', tone: 'war' }); break;
       }
     });
   }

@@ -116,7 +116,7 @@ export class Population {
     if (!weight) return;
     // l'hiver, sans laine pour vêtir les petits, on attend le printemps (moins de naissances)
     const cold = this.game.clock.isWinter && !(c.stock.wool > 0);
-    const p = Math.min(0.5, BIRTH_RATE * (FERTILITY[c.type.id] ?? 1) * weight * (c.kingdom ? c.kingdom.bonus.births : 1)) * (hungry ? 0.3 : 1) * (cold ? 0.5 : 1) * (this.crowdK ?? 1);
+    const p = Math.min(0.5, BIRTH_RATE * (FERTILITY[c.type.id] ?? 1) * weight * (c.kingdom ? c.kingdom.bonus.births * (c.kingdom.faith && c.kingdom.faith.birthK ? c.kingdom.faith.birthK : 1) : 1)) * (hungry ? 0.3 : 1) * (cold ? 0.5 : 1) * (this.crowdK ?? 1);
     if (Math.random() >= p) return;
     let r = Math.random() * weight, i = 0;
     while (i < women.length - 1 && (r -= ws[i]) > 0) i++;

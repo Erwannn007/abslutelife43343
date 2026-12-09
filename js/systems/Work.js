@@ -193,6 +193,12 @@ export class WorkSystem {
   // ---- trouver du travail
   findTask(u) {
     const job = u.job, c = u.home, w = this.game.world;
+    // un rite au village (prière, offrande, fête : systems/Faith.js) : le prêtre y va toujours
+    const r = c.rite;
+    if (r && r.left > 0 && this.game.time < r.until && job !== 'merchant' && (u.priest || Math.random() < 0.55)) {
+      const t = this.game.faith.riteTask(u, r);
+      if (t) return t;
+    }
     if (job === 'builder') {
       // un chantier ? on s'y met, à côté des poteaux ; sinon on rafistole le campement
       if (c.site) {
@@ -282,7 +288,9 @@ export class WorkSystem {
     if (T.tx != null) u.face(T.tx + 0.5 - u.x, T.ty + 0.5 - u.y);
     else if (T.face) u.face(T.face[0], T.face[1]);
     else if (T.animal) u.face(T.animal.x - u.x, T.animal.y - u.y);
-    T.work += dt;
+    // un dieu qui aime le travail (et un peuple qui se croit béni) : on travaille avec ardeur
+    const K = u.home && u.home.kingdom;
+    T.work += dt * (K && K.faith && K.faith.workK && T.kind !== 'rite' ? K.faith.workK : 1);
     // les chevaux du village tirent la charrue : le paysan va plus vite
     if (T.work < (T.time ?? WORK_TIME[T.anim] * (T.anim === 'mine' && u.type.mine ? u.type.mine : 1) * (T.anim === 'hoe' && u.home && u.home._horses ? 0.6 : 1) * (T.kind === 'build' && u.home ? (u.home.kingdom ? u.home.kingdom.bonus.build : 1) / driveOf(u.home.type).build : 1))) return;
 
@@ -305,6 +313,10 @@ export class WorkSystem {
     } else if (T.kind === 'fish') {
       if (Math.random() < 0.65) { u.loadN = 3; this.release(u); u.setLoad('food'); g.effects.bits(sx, sy - 10, ['#8cc6ee', '#ffffff', '#b8c4d0'], 6); }
       else this.release(u);
+    } else if (T.kind === 'rite') {
+      // prière, offrande, sacrifice : fini
+      this.release(u);
+      g.faith.riteDone(u, T);
     } else if (T.trade) {
       // arrivé au marché d'en face (on vend, on rachète) ou de retour au village
       if (g.trade.finish(u, T)) { u.state = 'idle'; u.setAnim(u.load ? 'carry' : 'idle'); T.work = 0; T.walk = 0; }

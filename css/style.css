@@ -726,3 +726,40 @@ img.save-thumb { background: none; }
 .court-plot { line-height: 1.4; color: var(--cream); }
 .court-plot.nemesis, .court-plot.crown { color: #ffb0a8; }
 .court-who { cursor: pointer; text-decoration: underline; }
+
+/* ---- la foi (ui/Faith.js) : bouton des prières, fenêtre « Tes fidèles », onglet Foi */
+.hud-badge { position: absolute; top: -5px; right: -5px; min-width: 14px; height: 14px; padding: 0 2px; font-size: 8px; line-height: 14px; text-align: center; color: var(--ink); background: #ffe07a; box-shadow: 0 0 0 2px var(--ink); }
+.pray-btn.praying img { animation: pray-glow 1.2s steps(2) infinite; }
+@keyframes pray-glow { 50% { filter: brightness(1.5) drop-shadow(0 0 2px #ffe07a); } }
+.realm-tabs { grid-template-columns: repeat(5, 1fr); }
+.faith-sum { padding: 5px 6px; display: flex; flex-direction: column; gap: 3px; line-height: 1.4; }
+.faith-sum img { width: 12px; height: 12px; vertical-align: -2px; }
+.faith-prayer { display: flex; gap: 6px; align-items: flex-start; padding: 4px; cursor: pointer; }
+.faith-prayer:active { transform: translateY(1px); }
+.faith-quote { color: #fff0a8; line-height: 1.35; }
+.faith-hint { line-height: 1.35; }
+.faith-time { display: flex; align-items: center; gap: 4px; }
+.faith-time img { width: 10px; height: 10px; }
+.bar-fill.gold { background: linear-gradient(#ffe07a 0 50%, #e0a020 50%); }
+.bar-fill.good { background: linear-gradient(#a3d96f 0 50%, #4a923d 50%); }
+.bar-fill.bad { background: linear-gradient(#ff8a7a 0 50%, #d0303a 50%); }
+.faith-head { display: flex; gap: 6px; align-items: center; margin-bottom: 3px; }
+.faith-head img { width: 18px; height: 18px; flex: none; }
+.faith-head b { color: var(--gold); font-weight: normal; }
+.faith-gauges { display: flex; flex-direction: column; gap: 2px; }
+.faith-gauge { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 5px; }
+.faith-gauge b { font-weight: normal; min-width: 22px; text-align: right; }
+.faith-mood { color: var(--cream); }
+.faith-mood.good { color: #a3d96f; }
+.faith-mood.bad { color: #ff8a7a; }
+.faith-mood.doubt { color: #9aa1ae; }
+.faith-belief { color: var(--cream); }
+.faith-stars { color: #ffe07a; display: inline-block; min-width: 26px; }
+.faith-log { line-height: 1.35; color: var(--cream); }
+.faith-realm { align-items: flex-start; }
+@media (max-width: 400px) {
+  .hud-btns { gap: 3px; }
+  .hud-btns .btn { width: 36px; height: 36px; }
+  .hud-btns .btn img { width: 18px; height: 18px; }
+  .world-date { height: 36px; }
+}

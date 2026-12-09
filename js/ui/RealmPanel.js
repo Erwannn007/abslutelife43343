@@ -5,6 +5,7 @@ import { RELATION_LABEL } from '../systems/Diplomacy.js';
 import { AGES, TECHS, TECH_KEYS } from '../entities/tech.js';
 import { GOODS } from '../systems/Trade.js';
 import { courtTab, courtSig } from './Court.js';
+import { faithTab, faithSig } from './Faith.js';
 
 // Panneau des royaumes (bouton couronne). Chaque royaume : bannière, nom, âge, souverain,
 // chiffres, et la recherche en cours. Toucher un royaume le déplie en trois onglets :
@@ -15,7 +16,7 @@ import { courtTab, courtSig } from './Court.js';
 //  - Commerce : bilan, caravanes en route (toucher : suivre le marchand), routes
 //               commerciales (toucher : voir les deux villages), réseau de routes, et un
 //               bouton pour afficher les routes commerciales sur la carte.
-const TABS = [['realm', 'Royaume', 'crown'], ['court', 'Cour', 'star'], ['tech', 'Savoir', 'scroll'], ['trade', 'Commerce', 'coin']];
+const TABS = [['realm', 'Royaume', 'crown'], ['court', 'Cour', 'star'], ['faith', 'Foi', 'pray'], ['tech', 'Savoir', 'scroll'], ['trade', 'Commerce', 'coin']];
 
 export class RealmPanel {
   constructor(game) {
@@ -34,7 +35,9 @@ export class RealmPanel {
   }
 
   toggle() { this.root.classList.contains('hidden') ? this.show() : this.hide(); }
-  show() { if (this.game.wars) this.game.wars.hide(); this.root.classList.remove('hidden'); this.sig = ''; this.refresh(); }
+  show() { if (this.game.wars) this.game.wars.hide(); if (this.game.faithPanel) this.game.faithPanel.hide(); this.root.classList.remove('hidden'); this.sig = ''; this.refresh(); }
+  // ouvre le panneau déplié sur un royaume, à un onglet (fenêtre de la foi)
+  openOn(k, tab = 'realm') { this.open = k; this.tab = tab; this.techSel = null; this.show(); }
   hide() { this.root.classList.add('hidden'); this.game.routeView = null; }
 
   goTo(c) {
@@ -51,7 +54,7 @@ export class RealmPanel {
     const g = this.game, ks = g.kingdoms.alive.sort((a, b) => b.population - a.population);
     const rels = [...g.diplomacy.rels.values()].map((r) => r.state[0] + Math.round(r.opinion / 10)).join('');
     const sig = rels + ks.map((k) => `${k.id}:${k.population}:${k.slaves().length}:${k.captains.map((c) => c.id).join('.')}:${k.settlements.length}:${k.king && k.king.id}:${k.settlements.map((s) => s.buildings.length + s.name).join()}:${k.age}:${(k.techs || []).length}:${k.research}:${Math.floor((k.lore || 0) / Math.max(1, (TECHS[k.research] || { cost: 10 }).cost) * 20)}`).join('|')
-      + (this.open ? `${this.open.id}${this.tab}${this.techSel}${this.tab === 'trade' ? this.tradeSig(this.open) : ''}${this.tab === 'court' ? courtSig(g, this.open) : ''}${this.tab === 'realm' ? this.open.settlements.map((s) => Object.values(s.stock).join('.')).join() : ''}` : '') + (g.routeView ? g.routeView.id : '');
+      + (this.open ? `${this.open.id}${this.tab}${this.techSel}${this.tab === 'trade' ? this.tradeSig(this.open) : ''}${this.tab === 'court' ? courtSig(g, this.open) : ''}${this.tab === 'faith' ? faithSig(g, this.open) : ''}${this.tab === 'realm' ? this.open.settlements.map((s) => Object.values(s.stock).join('.')).join() : ''}` : '') + (g.routeView ? g.routeView.id : '');
     if (sig === this.sig) return;
     this.sig = sig;
     if (!ks.length) { this.list.replaceChildren(el('div', { class: 'inset realm-empty', text: 'Aucun royaume. Posez des villageois (niveau « Villag. ») pour en fonder un.' })); return; }
@@ -87,7 +90,7 @@ export class RealmPanel {
       class: `realm-tab${this.tab === id ? ' on' : ''}`,
       onclick: (e) => { e.stopPropagation(); this.tab = id; this.techSel = null; this.redraw(); },
     }, [el('img', { src: ICON_URL[icon], alt: '' }), label])));
-    const body = this.tab === 'tech' ? this.techTab(k) : this.tab === 'trade' ? this.tradeTab(k) : this.tab === 'court' ? courtTab(this, k) : this.realmTab(k, rel);
+    const body = this.tab === 'tech' ? this.techTab(k) : this.tab === 'trade' ? this.tradeTab(k) : this.tab === 'court' ? courtTab(this, k) : this.tab === 'faith' ? faithTab(this, k) : this.realmTab(k, rel);
     return el('div', {}, [box, tabs, el('div', { class: 'inset realm-towns' }, body)]);
   }
 

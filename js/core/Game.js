@@ -34,6 +34,7 @@ import { Tech } from '../systems/Tech.js';
 import { Trade } from '../systems/Trade.js';
 import { Roads } from '../systems/Roads.js';
 import { Peoples } from '../systems/Peoples.js';
+import { Faith } from '../systems/Faith.js';
 import { Camp } from '../entities/Camp.js';
 import { rollJob } from '../entities/jobs.js';
 import { MAX_LEVEL as MAX_HEIGHT } from '../world/tiles.js';
@@ -48,6 +49,7 @@ import { RealmPanel } from '../ui/RealmPanel.js';
 import { Bands } from '../systems/Bands.js';
 import { RealmTip } from '../ui/RealmTip.js';
 import { WarPanel } from '../ui/WarPanel.js';
+import { FaithPanel } from '../ui/Faith.js';
 import { SaveMenu } from '../ui/SaveMenu.js';
 import { serialize, deserialize } from '../systems/Save.js';
 import { writeSave, readSave, askPersistence } from './Storage.js';
@@ -86,6 +88,7 @@ export class Game {
     this.contacts = new Contacts(this); // explorateurs, émissaires : qui connaît qui
     this.navy = new Navy(this);       // îles, ports, navires, batailles navales
     this.bands = new Bands(this);     // bandes errantes (brigands, mercenaires, nomades) et ruines
+    this.faith = new Faith(this);     // la foi : le joueur est leur dieu (prières, rites, croyances)
     this.roads = new Roads(this);     // usure et pavage des routes         // animaux sauvages et domestiques, chasse, élevage
     this.animals = [];
     this.camps = [];
@@ -117,6 +120,7 @@ export class Game {
     this.realms = new RealmPanel(this);
     this.realmTip = new RealmTip(this); // fiche d'un royaume en vue de carte
     this.wars = new WarPanel(this);   // fenêtre des guerres et vue guerre
+    this.faithPanel = new FaithPanel(this); // tes fidèles : prières et religions
     this.saves = new SaveMenu(this);
     this.setupAutosave();
     const onResize = () => this.renderer.resize();
@@ -177,6 +181,7 @@ export class Game {
     this.hud.hide();
     this.realms.hide();
     if (this.wars) this.wars.hide();
+    if (this.faithPanel) this.faithPanel.hide();
     this.toolbar.hide();
     this.chronicle.hide();
     this.menu.show(false);
@@ -225,6 +230,7 @@ export class Game {
     this.card.show(null);
     this.realms.hide();
     this.wars.hide();
+    this.faithPanel.hide();
     deserialize(this, bytes);
     this.navy.reset(this.world); // îles et mers ; personne n'est resté en mer
     this.enterPlay();
@@ -385,6 +391,7 @@ export class Game {
     this.diplomacy.update(dt);
     this.social.update(dt);
     this.peoples.update(dt);
+    this.faith.update(dt);
     this.bands.update(dt);
     this.navy.update(dt); // après les déplacements : les passagers suivent leur navire
     // on retire les disparus et les corps oubliés, sur place (pas de nouveau tableau à chaque pas)

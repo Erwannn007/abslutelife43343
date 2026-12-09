@@ -492,6 +492,35 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   (naissances). Un nouveau rêve : une entrée dans `AMBITIONS` + son geste dans `pursue`.
 - Événements `ambition` : `done frustrated giveup unfulfilled` (chronique).
 
+## 3 ter ter bis. La foi : le joueur est leur dieu
+
+- **Système** `systems/Faith.js` (`game.faith`, après `peoples` dans `Game.update`, un passage par
+  seconde). État par royaume `k.faith` (objet ordinaire, sauvegardé tout seul) : `god` / `cult`
+  (`GODS` par peuple ; dans une phrase : `godAs(nom, 'de' | 'à' | 'ô' | 'Cap')`), `devotion` (ferveur
+  0–100), `favor` (ce qu'ils croient que tu penses d'eux, -100–100), `fear`, `creed` (ce qu'ils croient
+  que tu aimes : `war work rites blood mercy family`, signé, `CREED`), `prayer`, `prophet`, `sites`
+  (sanctuaires), `log` (journal de l'onglet Foi), `doubt`, `cursed`, `workK` / `birthK` (effets).
+- **Lecture des gestes** (appelés par `tools/tools.js`) : `onBolt` (colère : faveur et croyances en
+  baisse pour ce que faisaient les frappés, `activityOf` / `mark` lus **avant** le coup ; témoins en
+  guerre contre eux : « le dieu combat à nos côtés »), `onHeal` (clémence), `onFury` / `onRaise`
+  (guerre), `onGrace` (pouvoir **Bénédiction**, rayon `effects.beam` : ce que faisaient les bénis
+  plaît), `onPlant`. Deux grâces = élu (`u.deeds.graces`), survivant de la foudre `u.deeds.smitten` ;
+  surnoms `prophet chosen smitten` (Nemesis).
+- **Prières** (`wish`) : `heal` (souverain blessé ou vieux), `victory`, `band`, `champion`, `punish`,
+  `harvest` (3 plantes), `sign` ; portées par le prêtre (bulle `drawBubbles` au-dessus de lui), une
+  année pour répondre (`answer` : miracle, sanctuaire `holySite`, croyance ; `ignore` : doute).
+- **Rites** (`c.rite`, passager ; `Work.findTask` donne `riteTask`, fin `riteDone`) : prière, offrande
+  (réserves), sacrifice d'esclave (peuples `BLOODY`, dieu cru en colère), fête de saison. Autel
+  `c.altar` (objet `altar`, flamme sacrée), prêtre `c.priest` / `u.priest` (`priestTitle`), prophète.
+- **Effets** : `warLean(k)` (Diplomacy : guerre ou paix), `mercyLean(u)` (Nemesis : épargner),
+  `workK` (Work), `birthK` (Population) ; maudits (`favor` très bas) : le peuple accuse son souverain ;
+  souvent foudroyé = « maudit », guerre sainte des dévots (`holyWars`, `r.holy`).
+- **Interface** `ui/Faith.js` : bouton mains jointes du HUD (nombre de prières), fenêtre `FaithPanel`
+  (toucher une prière : caméra + bon pouvoir choisi, `goToPrayer`), onglet « Foi » du panneau des
+  royaumes (`faithTab`, `RealmPanel.openOn(k, 'faith')`). Chronique : bus `faith`
+  (`prayer answered ignored altar shrine offering sacrifice wrath omen ally smite_king chosen prophet
+  prophet_dead creed doubt revival feast blamed cursed holywar`).
+
 ## 3 ter quater. Commerce, routes, âges et technologie
 
 - **Routes** (`world/World.js`) : `world.road` (usure 0–255) et `world.pave` ; seuils `TRAIL`,
@@ -617,7 +646,7 @@ familles), pouvoir choisi encadré de rouge et rappelé à gauche de l'écran av
 `buildCategories()` renvoie `{ id, label, icon, level?, brush?, groups?, tools }` : `terrain` (peindre
 les 7 sols, relever / creuser, taille du pinceau `game.brushSize` → `BRUSH_SIZES`, outils
 `terrainTool({ cell })`), `peoples` (+ sélecteur de niveau), `animals`, `nature` (planter : `world.setObj`, défricher), `powers` (foudre
-`effects.bolt`, soin, fureur `o.buff`, élévation, gomme). `PAN` (« Regarder ») toujours en tête ;
+`effects.bolt`, bénédiction `effects.beam`, soin, fureur `o.buff`, élévation, gomme ; chacun prévient `game.faith`). `PAN` (« Regarder ») toujours en tête ;
 `game.tools` = liste à plat, `game.toolCats` = catégories. Un outil pinceau se fait avec
 `brush({ id, label, icon(game), spacing, act(game, w) })`. Une catégorie nouvelle : une entrée
 dans `buildCategories()` + son icône dans `ICONS` de `theme.js` (`#` couleur, `+` bois).

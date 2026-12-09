@@ -33,7 +33,7 @@ const UNIT_SKIP = new Set([
   'moveCd', 'hitIdx', 'state', 'still', 'shoutT', 'fleeT', 'fleeing', 'raging', 'cheer', 'backoff', 'sinceHit',
   'morale', 'taskWait', 'stuckT', 'taunted', 'remove', 'z', 'aboard', 'mount',
 ]);
-const CAMP_SKIP = new Set(['type', 'shores']);
+const CAMP_SKIP = new Set(['type', 'shores', 'rite']);
 const KINGDOM_SKIP = new Set(['type']);
 // ce qu'on garde d'un défunt dont un vivant se souvient
 const GHOST = ['id', 'name', 'epithet', 'epithetRank', 'epithetId', 'clan', 'persona', 'role', 'job', 'level', 'age', 'renown', 'kills', 'scars', 'oldAge', 'civSeed', 'lifespan'];

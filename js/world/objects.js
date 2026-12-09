@@ -70,6 +70,11 @@ for (const [key, name] of [['ruin_s', 'Ruine'], ['ruin_l', 'Grande ruine'], ['ru
   OBJECTS.push({ id: OBJECTS.length, key, name, art: key, solid: true, pass: true, ruin: true, res: {} });
 }
 
+// foi (systems/Faith.js) : autel du village (flamme sacrée) et sanctuaire là où le dieu a répondu ;
+// en fin de liste. L'autel bloque (comme le feu de camp), on traverse le sanctuaire.
+OBJECTS.push({ id: OBJECTS.length, key: 'altar', name: 'Autel', art: 'altar', solid: true, fire: true, holy: true, res: {} });
+OBJECTS.push({ id: OBJECTS.length, key: 'shrine', name: 'Sanctuaire', art: 'shrine', solid: true, pass: true, holy: true, res: {} });
+
 // Ce que chaque métier récolte (clés d'objets), et ce que ça rapporte.
 export const HARVEST = {
   lumberjack: ['oak', 'pine'],

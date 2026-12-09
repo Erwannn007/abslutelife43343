@@ -89,6 +89,7 @@ function plantTool(key, label) {
       game.world.setObj(c[0], c[1], o.id);
       const sx = (c[0] - c[1]) * 16, sy = (c[0] + c[1]) * 8 + 8 - game.world.groundZ(c[0] + 0.5, c[1] + 0.5);
       game.effects.bits(sx, sy, o.solid && !o.sway ? ['#9aa3b4', '#626b7c'] : ['#73b84d', '#a3d96f', '#6e4424'], 5);
+      if (o.sway) game.faith.onPlant(c[0] + 0.5, c[1] + 0.5); // la terre qui donne : un signe pour ceux qui ont faim
     },
   });
 }
@@ -103,7 +104,7 @@ function clearTool() {
         const tx = Math.floor(w.x + dx + 0.5), ty = Math.floor(w.y + dy + 0.5);
         if (!W.contains(tx, ty)) continue;
         const o = OBJECTS[W.obj(tx, ty)];
-        if (!o || o.building || o.fire || /pile$/.test(o.key) || /^(wall|gate)/.test(o.key)) continue;
+        if (!o || o.building || o.fire || o.holy || /pile$/.test(o.key) || /^(wall|gate)/.test(o.key)) continue;
         W.setObj(tx, ty, 0);
         const sx = (tx - ty) * 16, sy = (tx + ty) * 8 + 8 - W.groundZ(tx + 0.5, ty + 0.5);
         game.effects.dust(sx, sy, 5);
@@ -117,7 +118,7 @@ function clearTool() {
 export const BRUSH_SIZES = [1, 2, 3, 5, 8];
 const T = TILE_BY_KEY;
 // objets que l'éditeur ne touche jamais (villages, remparts, feux, tas)
-const kept = (o) => o && (o.building || o.fire || /pile$/.test(o.key) || /^(wall|gate)/.test(o.key));
+const kept = (o) => o && (o.building || o.fire || o.holy || /pile$/.test(o.key) || /^(wall|gate)/.test(o.key));
 
 function tileIcon(key) {
   if (!ICONS.has(`t|${key}`)) {
@@ -344,13 +345,17 @@ function lightning() {
       fx.sparks(sx, sy, 14);
       fx.dust(sx, sy, 10);
       game.shake(5);
+      const hit = [];
       around(game, w.x, w.y, R, (o) => {
         const n = Math.round(80 + o.maxHp * 0.75); // un héros robuste peut y survivre
         if (o.animal) { game.fauna.damage(o, n, null); return; }
+        hit.push(o);
+        game.faith.mark(o); // son royaume et ce qu'il faisait, lus avant qu'il tombe
         o.hp -= n;
         o.flash = 0.2;
         if (o.hp <= 0) game.combat.kill(o, null, { noKO: true });
       });
+      game.faith.onBolt(w.x, w.y, hit); // colère divine pour les uns, signe de faveur pour leurs ennemis
       // la foudre fend les arbres
       const tx = Math.floor(w.x), ty = Math.floor(w.y), W = game.world;
       if (W.contains(tx, ty)) {
@@ -369,11 +374,14 @@ function blessing() {
       const fx = game.effects, [sx, sy] = isoOf(game, w.x, w.y);
       fx.ring(sx, sy, 44, '#9dffa8', 0.6);
       fx.sparkle(sx, sy, ['#9dffa8', '#e0ffd0', '#ffffff'], 14);
+      const touched = [];
       around(game, w.x, w.y, 2, (o) => {
+        if (!o.animal) touched.push(o);
         if (o.hp >= o.maxHp) return;
         o.hp = o.maxHp;
         fx.sparkle(o.sx, o.sy, ['#9dffa8', '#e0ffd0'], 6);
       });
+      game.faith.onHeal(w.x, w.y, touched); // miséricorde
     },
   });
 }
@@ -385,14 +393,15 @@ function fury() {
     act(game, w) {
       const fx = game.effects, [sx, sy] = isoOf(game, w.x, w.y);
       fx.ring(sx, sy, 44, '#ff4a3a', 0.6);
-      let n = 0;
+      const got = [];
       for (const o of game.grid.query(w.x, w.y, 2)) {
         if (!o.alive || Math.hypot(o.x - w.x, o.y - w.y) > 2) continue;
         o.buff = { damage: 1.6, speed: 1.3, guard: 0, left: 12, color: '#ff4a3a' };
         fx.ember(o.sx, o.sy - 10, '#ff6a50');
-        n++;
+        got.push(o);
       }
-      if (n) fx.text(sx, sy - 40, 'Fureur !', '#ff6a50', true);
+      if (got.length) fx.text(sx, sy - 40, 'Fureur !', '#ff6a50', true);
+      game.faith.onFury(w.x, w.y, got); // le dieu aime la guerre
     },
   });
 }
@@ -404,12 +413,38 @@ function ascension() {
     act(game, w) {
       const fx = game.effects, [sx, sy] = isoOf(game, w.x, w.y);
       fx.ring(sx, sy, 40, '#ffe07a', 0.6);
+      const got = [];
       for (const o of game.grid.query(w.x, w.y, 1.6)) {
         if (!o.alive || o.role !== 'soldier' || o.level >= MAX_LEVEL || Math.hypot(o.x - w.x, o.y - w.y) > 1.6) continue;
         o.setLevel(o.level + 1);
         fx.levelUp(o.sx, o.sy);
         fx.text(o.sx, o.sy - 46, `${o.title} !`, '#ffe07a', true);
+        got.push(o);
       }
+      game.faith.onRaise(w.x, w.y, got);
+    },
+  });
+}
+
+// Bénédiction : un rayon de lumière. Ce que faisaient les bénis plaît au dieu (ils le croient :
+// la guerre, le travail, les offrandes, les sacrifices, les enfants…), ils sont un peu soignés,
+// et deux bénédictions font un élu. Touché, celui qui prie sait que le dieu l'entend.
+function grace() {
+  return brush({
+    id: 'power:grace', tap: true, label: 'Bénédiction', spacing: 1.4, reach: 1,
+    icon: () => ICON_URL.grace,
+    act(game, w) {
+      const fx = game.effects, [sx, sy] = isoOf(game, w.x, w.y);
+      fx.beam(sx, sy, 150);
+      fx.ring(sx, sy, 34, '#ffe07a', 0.7);
+      const got = [];
+      for (const o of game.grid.query(w.x, w.y, 1.5)) {
+        if (!o.alive || Math.hypot(o.x - w.x, o.y - w.y) > 1.5) continue;
+        o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.3);
+        fx.sparkle(o.sx, o.sy, ['#ffe07a', '#fff6d8'], 5);
+        got.push(o);
+      }
+      game.faith.onGrace(w.x, w.y, got);
     },
   });
 }
@@ -441,7 +476,7 @@ export function buildCategories() {
         plantTool('rock', 'Rocher'), plantTool('iron', 'Filon de fer'), plantTool('gold', "Filon d'or"), clearTool(),
       ],
     },
-    { id: 'powers', label: 'Pouvoirs', icon: 'bolt', tools: [lightning(), blessing(), fury(), ascension(), eraser()] },
+    { id: 'powers', label: 'Pouvoirs', icon: 'bolt', tools: [lightning(), grace(), blessing(), fury(), ascension(), eraser()] },
   ];
 }
 

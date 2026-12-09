@@ -22,7 +22,7 @@ export class WarPanel {
 
   get isOpen() { return !this.root.classList.contains('hidden'); }
   toggle() { this.isOpen ? this.hide() : this.show(); }
-  show() { this.game.realms.hide(); this.root.classList.remove('hidden'); this.sig = ''; this.refresh(); }
+  show() { this.game.realms.hide(); if (this.game.faithPanel) this.game.faithPanel.hide(); this.root.classList.remove('hidden'); this.sig = ''; this.refresh(); }
   hide() { this.root.classList.add('hidden'); }
 
   wars() {
