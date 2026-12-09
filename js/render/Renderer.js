@@ -119,6 +119,7 @@ export class Renderer {
     if (tip && tip.k && !tip.k.fallen) this.overview.drawFocus(ctx, tip.k, tip.foes(tip.k), left, top, z, performance.now());
     else this.overview.dropFocus();
     // pas de nuit ni de météo sur la carte (lisible à toute heure, comme dans WorldBox)
+    if (game.cursorOn && game.cursor && game.tool && game.tool.radius && game.mode === 'play') this.overview.drawCursor(ctx, game, left, top, z, t);
     if (game.kingdoms && game.mode === 'play') { this.war.draw(ctx, game, this.world, left, top, z, this.dpr, true); this.drawRealmNames(ctx, game, left, top, z); }
     if (game.effects.flashT > 0) { ctx.globalAlpha = (game.effects.flashT / 0.14) * 0.35; ctx.fillStyle = '#e6f4ff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
   }

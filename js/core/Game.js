@@ -317,9 +317,10 @@ export class Game {
     const fn = this.tool && this.tool[phase];
     if (!fn && phase !== 'hover') return;
     const p = this.camera.screenToWorld(sx, sy);
-    // le point touché est sur le relief : on corrige par la hauteur du sol (quelques itérations)
+    // le point touché est sur le relief : on corrige par la hauteur du sol (quelques itérations),
+    // sauf en vue de carte, qui est à plat (Overview)
     let w = fromIso(p.x, p.y);
-    for (let i = 0; i < 3 && this.world; i++) w = fromIso(p.x, p.y + this.world.groundZ(w.x, w.y));
+    if (!this.renderer.mapView) for (let i = 0; i < 3 && this.world; i++) w = fromIso(p.x, p.y + this.world.groundZ(w.x, w.y));
     this.cursor = w; // aperçu du pinceau (Renderer.drawCursor)
     if (fn) fn.call(this.tool, this, w, p);
   }

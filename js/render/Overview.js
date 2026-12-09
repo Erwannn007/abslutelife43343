@@ -129,6 +129,33 @@ export class Overview {
     }
   }
 
+  // Aperçu du pinceau sur la carte (à plat) : cases voilées, contour doré sur les arêtes du bord.
+  // Dessiné en coordonnées de cases (une case = un carré 1 × 1) par la même transformation iso.
+  drawCursor(ctx, game, left, top, z, t) {
+    const w = this.world, r = game.tool.radius(game), R = r + 0.45;
+    const x0 = Math.floor(game.cursor.x), y0 = Math.floor(game.cursor.y);
+    const inside = (dx, dy) => dx * dx + dy * dy <= R * R && w.contains(x0 + dx, y0 + dy);
+    const a = 16 * z, c = 8 * z, e = Math.min(0.45, 2.5 / c); // trait : ~2,5 pixels d'écran
+    ctx.setTransform(a, c, -a, c, -left * z, -top * z);
+    ctx.globalAlpha = 0.2 + 0.08 * Math.sin(t * 6);
+    ctx.fillStyle = '#fff6d8';
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (inside(dx, dy)) ctx.fillRect(x0 + dx, y0 + dy, 1, 1);
+    ctx.globalAlpha = 1;
+    for (const [col, k] of [['#3a2408', 1.8], ['#ffe07a', 1]]) {
+      ctx.fillStyle = col;
+      const f = e * k;
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (!inside(dx, dy)) continue;
+        const x = x0 + dx, y = y0 + dy;
+        if (!inside(dx, dy - 1)) ctx.fillRect(x, y, 1, f);
+        if (!inside(dx, dy + 1)) ctx.fillRect(x, y + 1 - f, 1, f);
+        if (!inside(dx - 1, dy)) ctx.fillRect(x, y, f, 1);
+        if (!inside(dx + 1, dy)) ctx.fillRect(x + 1 - f, y, f, 1);
+      }
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
   // Royaume choisi (k) éclairci, ses ennemis (foes) en rouge qui clignote lentement.
   // Masques à la taille de l'image de carte, refaits quand le choix ou la carte change.
   drawFocus(ctx, k, foes, left, top, z, now) {

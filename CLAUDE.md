@@ -212,7 +212,8 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
   Relief par ombrage (bord éclairé en haut à gauche, ombre en bas à droite là où le sol descend), forêts,
   territoires voilés à liseré vif d'un demi-pixel de case, maisons du royaume en sombre ; refaite quand le
   terrain ou les frontières changent (1,5 s au plus). La carte n'a pas de hauteur : points, marques de
-  guerre, fanions et `RealmTip.at` s'y posent à plat. Êtres = points (gens : couleur du royaume, bêtes, navires),
+  guerre, fanions, `RealmTip.at` et le pinceau (`Game.useTool` sans correction de hauteur, aperçu
+  `Overview.drawCursor`) s'y posent à plat. Êtres = points (gens : couleur du royaume, bêtes, navires),
   `drawRealmNames` : un fanion par royaume (nom, habitants ; sans chevauchement), ni nuit ni météo.
   **Fiche de royaume** (`ui/RealmTip.js`, `game.realmTip`) : en vue de carte (`Renderer.mapView`), survoler
   un territoire à la souris (`Input.move`) ou le toucher avec « Regarder » (`Input.up` → `pick`, fiche
