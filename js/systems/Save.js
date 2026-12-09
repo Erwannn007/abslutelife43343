@@ -36,7 +36,7 @@ const UNIT_SKIP = new Set([
 const CAMP_SKIP = new Set(['type', 'shores']);
 const KINGDOM_SKIP = new Set(['type']);
 // ce qu'on garde d'un défunt dont un vivant se souvient
-const GHOST = ['id', 'name', 'epithet', 'epithetRank', 'clan', 'persona', 'role', 'job', 'level', 'age', 'renown', 'kills', 'scars', 'oldAge', 'civSeed', 'lifespan'];
+const GHOST = ['id', 'name', 'epithet', 'epithetRank', 'epithetId', 'clan', 'persona', 'role', 'job', 'level', 'age', 'renown', 'kills', 'scars', 'oldAge', 'civSeed', 'lifespan'];
 
 const unitNumMap = (m) => { for (const [k, x] of m) if (!(k instanceof Unit) || typeof x !== 'number') return false; return true; };
 const isPlain = (v) => { const p = Object.getPrototypeOf(v); return p === Object.prototype || p === null; };

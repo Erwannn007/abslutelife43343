@@ -38,7 +38,8 @@ export class Unit {
     // ---- Nemesis : histoire de l'individu
     this.renown = 0;
     this.epithet = null;
-    this.epithetRank = null;
+    this.epithetRank = null; // (anciennes sauvegardes)
+    this.epithetId = null;   // surnom porté (rang : Nemesis.EPITHETS)
     this.memory = [];      // souvenirs marquants (les plus récents d'abord)
     this.scars = [];       // cicatrices visibles
     this.nemesis = null;   // ennemi juré à abattre (vengeance)

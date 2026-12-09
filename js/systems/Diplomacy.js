@@ -315,6 +315,7 @@ export class Diplomacy {
     c.party.push(m);
     m.traitor = true;
     m.refreshLook();
+    g.nemesis.checkEpithet(m);
     g.effects.text(m.sx, m.sy - 42, pick(['Je me rends ! Je suis avec vous !', 'Je change de camp !', 'Pitié… je combats pour vous !']), '#c8a0ff');
     this.emit('treason', { u: m, from: old && old.kingdom, k });
   }
@@ -343,7 +344,7 @@ export class Diplomacy {
     }
     g.world.ownerVersion++;
     g.nemesis.addRenown(by, 40);
-    if (by) { by.deeds.conquests = (by.deeds.conquests || 0) + 1; }
+    if (by) { by.deeds.conquests = (by.deeds.conquests || 0) + 1; g.nemesis.checkEpithet(by); }
     const wr = this.rel(k, old);
     if (wr.state === 'war') { if (!wr.taken) wr.taken = {}; wr.taken[k.id] = (wr.taken[k.id] || 0) + 1; }
     this.emit('conquest', { c, k, old, u: by });
@@ -407,6 +408,7 @@ export class Diplomacy {
       // ses enfants n'oublieront pas
       for (const ch of king.children || []) if (ch.alive && ch.ageGroup !== 'child' && ch !== m) ch.nemesis = m;
       m.plotOn = k;
+      m.deeds.regicides = (m.deeds.regicides || 0) + 1;
       this.emit('assassin', { k, u: m, king });
       g.combat.kill(king, m, { noKO: true });
       m.plotOn = null;

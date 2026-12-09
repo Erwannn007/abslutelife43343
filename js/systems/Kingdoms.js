@@ -458,7 +458,9 @@ export class Kingdoms {
       killer.duel = null;
       if (killer.plotOn === k) { killer.plotOn = null; k.king = null; this.setRuler(k, killer); return; }
       k.king = null;
+      killer.deeds.usurped = (killer.deeds.usurped || 0) + 1;
       this.setRuler(k, killer);
+      this.game.nemesis.checkEpithet(killer);
       this.game.bus.emit('war', { kind: 'usurp', k, u: killer, old: u });
       return;
     }

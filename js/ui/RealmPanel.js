@@ -4,16 +4,18 @@ import { bannerURL, ICON_URL } from './theme.js';
 import { RELATION_LABEL } from '../systems/Diplomacy.js';
 import { AGES, TECHS, TECH_KEYS } from '../entities/tech.js';
 import { GOODS } from '../systems/Trade.js';
+import { courtTab, courtSig } from './Court.js';
 
 // Panneau des royaumes (bouton couronne). Chaque royaume : bannière, nom, âge, souverain,
 // chiffres, et la recherche en cours. Toucher un royaume le déplie en trois onglets :
-//  - Royaume  : hiérarchie, relations, villages (toucher un village y amène la caméra) ;
+//  - Royaume  : souverain, relations, villages (toucher un village y amène la caméra) ;
+//  - Cour     : tableau de hiérarchie façon Nemesis (ui/Court.js) ;
 //  - Savoir   : frise des âges, recherche en cours, toutes les techniques par âge (toucher
 //               une technique affiche ce qu'elle change) ;
 //  - Commerce : bilan, caravanes en route (toucher : suivre le marchand), routes
 //               commerciales (toucher : voir les deux villages), réseau de routes, et un
 //               bouton pour afficher les routes commerciales sur la carte.
-const TABS = [['realm', 'Royaume', 'crown'], ['tech', 'Savoir', 'scroll'], ['trade', 'Commerce', 'coin']];
+const TABS = [['realm', 'Royaume', 'crown'], ['court', 'Cour', 'star'], ['tech', 'Savoir', 'scroll'], ['trade', 'Commerce', 'coin']];
 
 export class RealmPanel {
   constructor(game) {
@@ -49,7 +51,7 @@ export class RealmPanel {
     const g = this.game, ks = g.kingdoms.alive.sort((a, b) => b.population - a.population);
     const rels = [...g.diplomacy.rels.values()].map((r) => r.state[0] + Math.round(r.opinion / 10)).join('');
     const sig = rels + ks.map((k) => `${k.id}:${k.population}:${k.slaves().length}:${k.captains.map((c) => c.id).join('.')}:${k.settlements.length}:${k.king && k.king.id}:${k.settlements.map((s) => s.buildings.length + s.name).join()}:${k.age}:${(k.techs || []).length}:${k.research}:${Math.floor((k.lore || 0) / Math.max(1, (TECHS[k.research] || { cost: 10 }).cost) * 20)}`).join('|')
-      + (this.open ? `${this.open.id}${this.tab}${this.techSel}${this.tab === 'trade' ? this.tradeSig(this.open) : ''}${this.tab === 'realm' ? this.open.settlements.map((s) => Object.values(s.stock).join('.')).join() : ''}` : '') + (g.routeView ? g.routeView.id : '');
+      + (this.open ? `${this.open.id}${this.tab}${this.techSel}${this.tab === 'trade' ? this.tradeSig(this.open) : ''}${this.tab === 'court' ? courtSig(g, this.open) : ''}${this.tab === 'realm' ? this.open.settlements.map((s) => Object.values(s.stock).join('.')).join() : ''}` : '') + (g.routeView ? g.routeView.id : '');
     if (sig === this.sig) return;
     this.sig = sig;
     if (!ks.length) { this.list.replaceChildren(el('div', { class: 'inset realm-empty', text: 'Aucun royaume. Posez des villageois (niveau « Villag. ») pour en fonder un.' })); return; }
@@ -85,7 +87,7 @@ export class RealmPanel {
       class: `realm-tab${this.tab === id ? ' on' : ''}`,
       onclick: (e) => { e.stopPropagation(); this.tab = id; this.techSel = null; this.redraw(); },
     }, [el('img', { src: ICON_URL[icon], alt: '' }), label])));
-    const body = this.tab === 'tech' ? this.techTab(k) : this.tab === 'trade' ? this.tradeTab(k) : this.realmTab(k, rel);
+    const body = this.tab === 'tech' ? this.techTab(k) : this.tab === 'trade' ? this.tradeTab(k) : this.tab === 'court' ? courtTab(this, k) : this.realmTab(k, rel);
     return el('div', {}, [box, tabs, el('div', { class: 'inset realm-towns' }, body)]);
   }
 
@@ -121,8 +123,7 @@ export class RealmPanel {
     };
     const board = [];
     if (k.king && k.king.alive) board.push(face(k.king, k.kingTitle, true));
-    const caps = k.captains.filter((c) => c.alive);
-    if (caps.length) board.push(el('div', { class: 'realm-caps' }, caps.map((c) => face(c, `Capitaine · niv ${c.level}`))));
+    board.push(el('button', { class: 'btn court-open', text: 'Voir la cour et ses intrigues', onclick: (e) => { e.stopPropagation(); this.tab = 'court'; this.redraw(); } }));
     const relLines = rel.map((r) => {
       const line = el('div', { class: `realm-rel ${r.state}` }, [
         el('b', { text: r.state === 'peace' && r.opinion < -20 ? 'Méfiance' : RELATION_LABEL[r.state] }),

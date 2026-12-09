@@ -74,6 +74,7 @@ export class Slavery {
     g.nemesis.remember(a, 'enslaved', t);
     g.nemesis.addRenown(a, 6);
     a.deeds.captures = (a.deeds.captures || 0) + 1;
+    g.nemesis.checkEpithet(a);
     if (a.raid) a.raid.taken++;
     g.effects.text(a.sx, a.sy - 42, pick(['Aux fers !', 'Tu travailleras pour nous.', 'Enchaînez-le !', 'À genoux, esclave.']), '#d8c39a');
     g.effects.bits(t.sx, t.sy - 12, ['#474d58', '#9aa1ae', '#6c7380'], 8);
@@ -136,6 +137,7 @@ export class Slavery {
       u.setLevel(Math.max(1, u.level));
       u.hp = u.maxHp;
       u.deeds.revolts = (u.deeds.revolts || 0) + 1;
+      this.game.nemesis.checkEpithet(u);
       u.home = s.from && !s.from.dead ? s.from : null;
       u.rebel = { camp: c, t: 40 }; // ils frappent leurs maîtres avant de rentrer
       this.game.effects.text(u.sx, u.sy - 40, pick(['Brisons nos chaînes !', 'Liberté !', 'Plus jamais !']), '#ffb070');

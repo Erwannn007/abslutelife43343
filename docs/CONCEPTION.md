@@ -398,4 +398,6 @@ Et pour le monde :
      demi-coupoles, croissant d'or et minaret ; remparts à tours rondes coiffées de plomb.
      Souverain : Sultan / Sultane. Marchands et banquiers dans l'âme (marché, monnaie).
    Prochaines idées : cavalerie montée, religions qui réagissent au dieu.
+6 octies. ✅ **Cour et surnoms** (fait) : onglet « Cour » du panneau des royaumes (tableau de
+   hiérarchie, rivalités tracées, intrigues) ; une vingtaine de surnoms, dont des variantes par peuple.
 7. **Mode gestion** (plus tard) : prendre le contrôle d'un royaume.

@@ -351,9 +351,18 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
 - **Colonie** (`entities/Camp.js`) : stock, bâtiments, chantier, capacité, territoire
   (`world.owner`), chef. **Royaume** (`entities/Kingdom.js`) : nom, couleur, capitale,
   colonies, souverain (`u.ruler` → couronne via la variante). Noms dans `entities/names.js`.
+- **Surnoms** (`EPITHETS` dans `systems/Nemesis.js`, du plus prestigieux au plus modeste, l'infamie
+  passe devant) : régicide, tueur de rois, briseur de chaînes, conquérant, usurpateur, traître,
+  mangeur d'hommes, boucher, coupeur de têtes, rebelle, chasseur d'esclaves… ; variantes par peuple
+  (`people`, ex. *Hitokiri*, *Hache-Sanglante*). On garde `u.epithetId` (`epithetRank` = anciennes
+  sauvegardes) ; un exploit nouveau : un compteur dans `u.deeds` + `nemesis.checkEpithet(u)`.
 - **Système** `systems/Kingdoms.js` : chantiers, bâtisseurs, village, territoire, succession,
   colonies. Villageois guidés par A* (`World.findPath`).
-- Interface : panneau des royaumes `ui/RealmPanel.js` (bouton couronne). Sur la carte
+- Interface : panneau des royaumes `ui/RealmPanel.js` (bouton couronne), onglets `realm` / `court` /
+  `tech` / `trade`. **Cour** (`ui/Court.js`, tableau de hiérarchie façon Nemesis) : souverain et
+  héritier, capitaines, chefs de village, champions (renommée ≥ « Connu »), ennemis jurés venus
+  d'ailleurs ; traits SVG entre les portraits (`links` : `rank nemesis crown rival friend kin`) et
+  liste des intrigues ; toucher un portrait = fiche + caméra. Sur la carte
   (`Renderer.drawBorders`) : voile du royaume plus soutenu sur deux bandes le long de la
   frontière, frontière épaisse avec liseré sombre ; `drawLabels` : fanions de nom au-dessus
   des villages (la capitale porte le nom du royaume ; très dézoomé, capitales seules).

@@ -19,21 +19,56 @@ export function renownTier(u) {
   return k;
 }
 
-// Surnoms, du plus prestigieux au plus modeste. Un individu garde le plus prestigieux obtenu.
-// label : [masculin, féminin] ou fonction(u).
+// Surnoms, du plus prestigieux au plus modeste. Un individu garde le plus prestigieux obtenu
+// (l'infamie colle à la peau : « le Traître » passe devant « le Boucher »).
+// label : [masculin, féminin], fonction(u), et `people` : variantes propres à un peuple.
+// Ajouter un surnom : une entrée ici (son rang = sa place) ; l'individu retient son `id`.
 const EPITHETS = [
+  { id: 'regicide', label: ['le Régicide', 'la Régicide'], test: (u) => (u.deeds.regicides || 0) > 0 },
+  { id: 'kingslayer', label: ['Tueur de rois', 'Tueuse de rois'], test: (u) => (u.deeds.kingKills || 0) > 0,
+    people: { samurai: ['Tueur de shoguns', 'Tueuse de shoguns'], mongol: ['Tueur de khans', 'Tueuse de khans'] } },
   { id: 'chainbreaker', label: ['Briseur de chaînes', 'Briseuse de chaînes'], test: (u) => (u.deeds.chainKills || 0) >= 3 },
   { id: 'legendslayer', label: ['Tueur de légendes', 'Tueuse de légendes'], test: (u) => u.deeds.legendKills > 0 },
+  { id: 'conqueror', label: ['le Conquérant', 'la Conquérante'], test: (u) => (u.deeds.conquests || 0) >= 2,
+    people: { mongol: ['le Fléau des steppes', 'le Fléau des steppes'], roman: ['Imperator', 'Imperatrix'] } },
+  { id: 'usurper', label: ["l'Usurpateur", "l'Usurpatrice"], test: (u) => (u.deeds.usurped || 0) > 0 },
   { id: 'avenger', label: ['le Vengeur', 'la Vengeresse'], test: (u) => u.deeds.vengeances > 0 },
+  { id: 'traitor', label: ['le Traître', 'la Traîtresse'], test: (u) => !!u.traitor },
   { id: 'giantslayer', label: ['Tueur de géants', 'Tueuse de géants'], test: (u) => u.deeds.giantKills > 0 },
-  { id: 'undying', label: ["l'Increvable", "l'Increvable"], test: (u) => u.deeds.returns >= 2 },
-  { id: 'butcher', label: ['le Boucher', 'la Bouchère'], test: (u) => u.kills >= 10 },
+  { id: 'maneater', label: ["Mangeur d'hommes", "Mangeuse d'hommes"], test: (u) => BEASTLY.has(u.type.id) && menKilled(u) >= 6 },
+  { id: 'undying', label: ["l'Increvable", "l'Increvable"], test: (u) => u.deeds.returns >= 2,
+    people: { undead: ["l'Éternel", "l'Éternelle"] } },
+  { id: 'butcher', label: ['le Boucher', 'la Bouchère'], test: (u) => u.kills >= 10,
+    people: { samurai: ['Hitokiri', 'Hitokiri'], viking: ['Hache-Sanglante', 'Hache-Sanglante'], undead: ['le Faucheur', 'la Faucheuse'],
+      demon: ['le Dévoreur', 'la Dévoreuse'], orc: ['Broyeur de crânes', 'Broyeuse de crânes'], egypt: ["Main d'Anubis", "Main d'Anubis"],
+      elf: ['Flèche-Noire', 'Flèche-Noire'], insect: ['le Moissonneur', 'la Moissonneuse'] } },
   { id: 'bane', label: (u) => `Fléau des ${UNIT_TYPES[baneOf(u)].plural}`, test: (u) => !!baneOf(u) },
+  { id: 'headhunter', label: ['Coupeur de têtes', 'Coupeuse de têtes'], test: (u) => (u.deeds.chiefKills || 0) >= 2 },
+  { id: 'rebel', label: ['le Rebelle', 'la Rebelle'], test: (u) => (u.deeds.revolts || 0) > 0 },
   { id: 'scarred', label: ['le Balafré', 'la Balafrée'], test: (u) => u.scars.length > 0 },
+  { id: 'slaver', label: ["Chasseur d'esclaves", "Chasseuse d'esclaves"], test: (u) => (u.deeds.captures || 0) >= 6,
+    people: { goblin: ['Marchand de chair', 'Marchande de chair'] } },
   { id: 'executioner', label: ['le Bourreau', 'la Bourrelle'], test: (u) => u.deeds.executions >= 3 },
   { id: 'merciful', label: ['le Clément', 'la Clémente'], test: (u) => u.deeds.spares >= 3 },
   { id: 'coward', label: ['le Lâche', 'la Lâche'], test: (u) => u.deeds.flees >= 3 && u.kills <= 1 },
 ];
+const EPITHET_RANK = new Map(EPITHETS.map((e, i) => [e.id, i]));
+// anciennes sauvegardes : `epithetRank` était la place dans cette liste-ci
+const OLD_EPITHETS = ['chainbreaker', 'legendslayer', 'avenger', 'giantslayer', 'undying', 'butcher', 'bane', 'scarred', 'executioner', 'merciful', 'coward'];
+
+export function epithetRankOf(u) {
+  if (u.epithetId) return EPITHET_RANK.get(u.epithetId) ?? Infinity;
+  if (u.epithetRank != null && OLD_EPITHETS[u.epithetRank]) return EPITHET_RANK.get(OLD_EPITHETS[u.epithetRank]);
+  return Infinity;
+}
+
+// peuples « monstrueux » : à force de tuer des gens, on les dit mangeurs d'hommes
+const BEASTLY = new Set(['orc', 'bear', 'demon', 'insect', 'lizard', 'goblin']);
+function menKilled(u) {
+  let n = 0;
+  for (const [id, k] of Object.entries(u.deeds.killsByType)) if (!BEASTLY.has(id)) n += k;
+  return n;
+}
 
 function baneOf(u) {
   for (const [id, n] of Object.entries(u.deeds.killsByType)) if (n >= 5 && id !== u.type.id) return id;
@@ -69,14 +104,15 @@ export class Nemesis {
   }
 
   checkEpithet(u) {
-    for (let i = 0; i < EPITHETS.length; i++) {
+    const cur = epithetRankOf(u);
+    for (let i = 0; i < EPITHETS.length && i < cur; i++) {
       const e = EPITHETS[i];
       if (!e.test(u)) continue;
-      if (u.epithetRank == null || i < u.epithetRank) {
-        u.epithetRank = i;
-        u.epithet = typeof e.label === 'function' ? e.label(u) : e.label[u.persona.sex === 'female' ? 1 : 0];
-        this.emit('epithet', { u });
-      }
+      const L = (e.people && e.people[u.type.id]) || e.label;
+      u.epithetId = e.id;
+      u.epithetRank = null;
+      u.epithet = typeof L === 'function' ? L(u) : L[u.persona.sex === 'female' ? 1 : 0];
+      this.emit('epithet', { u });
       return;
     }
   }
@@ -96,6 +132,8 @@ export class Nemesis {
     d.killsByType[t.type.id] = (d.killsByType[t.type.id] || 0) + 1;
     if (t.level - a.level >= 3) d.giantKills++;
     if (renownTier(t) >= 3) d.legendKills++;
+    if (t.ruler && t.ruler.king === t) d.kingKills = (d.kingKills || 0) + 1;
+    else if (t.home && t.home.chief === t) d.chiefKills = (d.chiefKills || 0) + 1;
     this.remember(a, 'killed', t);
     this.addRenown(a, 8 + 12 * Math.max(0, t.level - a.level) + t.renown * 0.25);
     if (a.nemesis === t) this.avenged(a, t);
