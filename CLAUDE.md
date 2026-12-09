@@ -526,7 +526,8 @@ Toute nouvelle matière : 4 tons, même luminosité d'ombre et même saturation 
 - **Registre** `core/laws.js` : `LAW_GROUPS` (Vie, Royaumes, Guerre, Foi), chaque loi `{ id, label, desc,
   steps | bool, def }` ; objet `laws` lu directement par les systèmes, `setLaw`, `resetLaws`, `changedLaws`,
   gardé sur l'appareil (`localStorage`, comme `prefs`), valable pour toutes les parties.
-- Lectures : `births` `lifespan` `army` (Population), `work` `nature` (Work), `animals` (`Fauna.spring`),
+- Lectures : `births` `lifespan` (Population), `army` = taille des armées (`Population.armyTarget` : part et
+  plafond des soldats ; `Diplomacy.maybeMarch` : sous ×1 seuls les meilleurs partent, à ×3 et plus aucun garde ne reste), `work` `nature` (Work), `animals` (`Fauna.spring`),
   `expand` (`Kingdoms.update`), `lore` (Tech), `war` (`Diplomacy.declare` refuse toute guerre), `aggr`,
   `damage` (CombatSystem), `slavery` (`wantsCapture`, `maybeRaid`), `bands` (`gather`, `arrive`),
   `pillage` (raids vikings), `faith` `prayers` `patience` `rites` `doubt` `sacrifice` `holyWar` (Faith ;

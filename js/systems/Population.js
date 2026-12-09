@@ -185,7 +185,8 @@ export class Population {
     // un campement qui se bâtit garde ses bras pour le travail (une garde, pas une armée) :
     // l'armée grossit avec le village (grande salle, maisons) ; la guerre fait tout changer
     if (!war) share *= c.isVillage ? Math.min(1, 0.55 + c.count('house') * 0.1) : 0.35;
-    return Math.max(adults >= 3 ? 1 : 0, Math.round(adults * Math.min(0.6, share)));
+    // loi « Taille des armées » : au-delà de ×1, le plafond monte aussi (levée en masse, jusqu'à 90 %)
+    return Math.max(adults >= 3 ? 1 : 0, Math.round(adults * Math.min(laws.army > 1 ? Math.min(0.9, 0.6 + (laws.army - 1) * 0.1) : 0.6, share)));
   }
 
   enlist(c) {

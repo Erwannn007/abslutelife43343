@@ -20,10 +20,10 @@ export const LAW_GROUPS = [
   { id: 'realms', label: 'Royaumes', icon: 'crown', laws: [
     { id: 'expand', label: 'Expansion', desc: 'Envie de fonder des colonies', steps: MUL, def: 1 },
     { id: 'lore', label: 'Recherche', desc: 'Vitesse du savoir et des âges', steps: MUL, def: 1 },
-    { id: 'army', label: 'Part de soldats', desc: 'Villageois qui prennent les armes', steps: [0.25, 0.5, 0.75, 1, 1.5, 2], def: 1 },
   ] },
   { id: 'war', label: 'Guerre', icon: 'war', laws: [
     { id: 'war', label: 'Guerres', desc: 'Les royaumes se déclarent la guerre', bool: true, def: true },
+    { id: 'army', label: 'Taille des armées', desc: 'Soldats levés et partis en campagne', steps: [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5], def: 1 },
     { id: 'aggr', label: 'Soif de guerre', desc: 'Envie d\'attaquer ses voisins', steps: MUL, def: 1 },
     { id: 'damage', label: 'Violence des coups', desc: 'Dégâts des combats', steps: SOFT, def: 1 },
     { id: 'slavery', label: 'Esclavage', desc: 'Captures et chasses aux esclaves', bool: true, def: true },

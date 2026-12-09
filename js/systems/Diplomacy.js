@@ -230,8 +230,10 @@ export class Diplomacy {
     // on garde un défenseur par village quand on en a assez, les autres partent
     const all = k.members().filter((m) => m.role === 'soldier' && !m.raid && !m.duel && m.hp > m.maxHp * 0.6 && m !== k.king);
     const keep = new Set();
-    if (all.length >= k.settlements.length + 2) for (const s of k.settlements) { const d = all.find((m) => m.home === s && !keep.has(m)); if (d) keep.add(d); }
-    const army = all.filter((m) => !keep.has(m));
+    if (all.length >= k.settlements.length + 2 && laws.army < 3) for (const s of k.settlements) { const d = all.find((m) => m.home === s && !keep.has(m)); if (d) keep.add(d); }
+    let army = all.filter((m) => !keep.has(m));
+    // loi « Taille des armées » : petites armées = seuls les meilleurs partent, les autres gardent les villages
+    if (laws.army < 1 && army.length > 2) army = army.sort((a, b) => g.kingdoms.score(b) - g.kingdoms.score(a)).slice(0, Math.max(2, Math.ceil(army.length * laws.army)));
     // trop peu de guerriers : le souverain prend lui-même la tête de l'armée
     const king = k.king;
     if (army.length < 2 && king && king.alive && king.role === 'soldier' && !king.raid && !king.duel && king.hp > king.maxHp * 0.6) army.push(king);
